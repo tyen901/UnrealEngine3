@@ -4,9 +4,6 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#if UE3_RETAIL_TD && UE3_RETAIL_BINK_MOVIES
-#include "UnCodecs.h"
-#endif
 
 /*-----------------------------------------------------------------------------
 UTextureMovie
@@ -241,38 +238,6 @@ void UTextureMovie::Serialize(FArchive& Ar)
 	Super::Serialize(Ar);
 	Data.Serialize( Ar, this );
 }
-
-#if UE3_RETAIL_TD
-namespace UE3::RetailEditor
-{
-UBOOL HydrateRetailTextureMovie(UTextureMovie& Movie)
-{
-#if UE3_RETAIL_BINK_MOVIES
-	const INT Size = Movie.Data.GetBulkDataSize();
-	UClass* Codec = UCodecMovieBink::StaticClass();
-	if (Size < 4 || Movie.DecoderClass != Codec ||
-		!Movie.Data.IsAvailableForUse() || Movie.Data.IsStoredInSeparateFile() ||
-		((Movie.Data.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) && !Movie.Data.IsBulkDataLoaded()))
-	{
-		warnf(NAME_Error, TEXT("Unsupported inline Bink texture source: %s"), *Movie.GetFullName());
-		return FALSE;
-	}
-	const void* Bytes = Movie.Data.Lock(LOCK_READ_WRITE);
-	const UBOOL Valid = appMemcmp(Bytes, "BIK", 3) == 0;
-	// The write lock detached the original stream from the cooked linker.
-	// Keep that allocation on unlock and save it inline.
-	Movie.Data.ClearBulkDataFlags(Movie.Data.GetBulkDataFlags());
-	Movie.Data.Unlock();
-	if (!Valid)
-		warnf(NAME_Error, TEXT("Invalid inline Bink texture source: %s"), *Movie.GetFullName());
-	return Valid;
-#else
-	warnf(NAME_Error, TEXT("Native Bink decoder is unavailable for %s"), *Movie.GetFullName());
-	return FALSE;
-#endif
-}
-}
-#endif
 
 /** 
 * Creates a new codec and checks to see if it has a valid stream.

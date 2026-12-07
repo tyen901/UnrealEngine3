@@ -100,29 +100,7 @@ FCookerConformSource LoadCookerConformSource(const FFilename& DestinationFilenam
 
 UPackage* LoadPackageForCooking(const TCHAR* Filename, const FCookPackagesOptions& Options, UGuidCache& GuidCache)
 {
-	// Planning records physical filenames. Read a sparse locale by its logical
-	// name so the linker can supply neutral exports missing from that language.
-	const FFilename Input(Filename);
-	const FString Stem = Input.GetBaseFilename();
-	const INT Split = Stem.InStr(TEXT("_"), TRUE);
-	const UBOOL HasLanguage = Split != INDEX_NONE &&
-		appGetRetailCookedLanguageExtensions().ContainsItem(Stem.Mid(Split + 1).ToUpper());
-	const FString Name = HasLanguage ? Stem.Left(Split) : Stem;
-	FString Selected;
-	UBOOL Sparse = FALSE;
-	if (GPackageFileCache->FindPackageFile(*Name, NULL, Selected) &&
-		FFilename(Selected).GetBaseFilename() != Name &&
-		(!HasLanguage || FFilename(Selected).GetBaseFilename() == Stem))
-	{
-		TScopedPointer<FArchive> Reader(GFileManager->CreateFileReader(*Selected));
-		if (Reader)
-		{
-			FPackageFileSummary Summary;
-			*Reader << Summary;
-			Sparse = !Reader->IsError() && (Summary.PackageFlags & PKG_SparseLocalizedSource) != 0;
-		}
-	}
-	UPackage* Package = UObject::LoadPackage(NULL, Sparse ? *Name : Filename, LOAD_None);
+	UPackage* Package = UObject::LoadPackage(NULL, Filename, LOAD_None);
 	const DWORD DebugScriptFlags = PKG_ContainsScript | PKG_ContainsDebugInfo;
 	if (Package && (Package->PackageFlags & DebugScriptFlags) != DebugScriptFlags)
 	{

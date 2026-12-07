@@ -176,10 +176,6 @@ const TCHAR* ImportDefaultProperties(
 /**
  * Parameters for ImportObjectProperties
  */
-enum ET3DObjectPass { T3D_Normal, T3D_Allocate, T3D_Apply };
-UBOOL ImportT3DHierarchy(UObject* Owner, const TCHAR* Text, ET3DObjectPass Pass,
-	FFeedbackContext* Warn, TArray<UObject*>* Imported = NULL);
-
 struct FImportObjectParams
 {
 	/** the location to import the property values to */
@@ -2265,21 +2261,15 @@ class ULevelExporterSTL : public UExporter
 
 class UPackageExporterT3D : public UExporter
 {
-#if UE3_RETAIL_TD
-	DECLARE_CLASS_INTRINSIC(UPackageExporterT3D,UExporter,0,Editor)
-#else
 	DECLARE_CLASS_INTRINSIC(UPackageExporterT3D,UExporter,0,UnrealEd)
-#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
 	 */
 	void InitializeIntrinsicPropertyValues();
 	UBOOL ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags=0 );
-#if !UE3_RETAIL_TD
 	virtual void ExportPackageObject(FExportPackageParams& ExpPackageParams);
 	virtual void ExportPackageInners(FExportPackageParams& ExpPackageParams);
-#endif
 };
 
 class UTextureExporterPCX : public UExporter

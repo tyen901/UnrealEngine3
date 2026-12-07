@@ -2176,6 +2176,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// shipping PC game implies seekfreeloading for non-commandlets/editor
 	GUseSeekFreeLoading = !bHasEditorToken;
 
+	if (ParseParam(CmdLine, TEXT("NOSEEKFREELOADING")))
+	{
+		GUseSeekFreeLoading = FALSE;
+	}
+
 #else
 	GUseSeekFreeLoading = ParseParam(CmdLine, TEXT("SEEKFREELOADING")) && !bHasEditorToken;
 	// If there is no game content folder, presume we're running cooked
@@ -2185,11 +2190,6 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		GUseSeekFreeLoading = TRUE;
 	}
 #endif
-
-	if (ParseParam(CmdLine, TEXT("NOSEEKFREELOADING")))
-	{
-		GUseSeekFreeLoading = FALSE;
-	}
 
 	// PC Server mode is "lean and mean", does not support editor, and only runs with cooked data
 	GIsSeekFreePCServer = ParseParam(CmdLine, TEXT("SEEKFREELOADINGSERVER")) && !bHasEditorToken;

@@ -5819,10 +5819,6 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
  */
 void USystem::PerformPeriodicCacheCleanup(UBOOL bForceDeleteDownloadCache)
 {
-	// Without a configured directory the search would target the process working directory.
-	if (!CachePath.Len())
-		return;
-
 	TArray<FString> TempFiles; 
 	// if we desired, delete ALL files in the cache
 	if (bForceDeleteDownloadCache)
@@ -5939,9 +5935,6 @@ struct FCacheInfo
  */
 void USystem::CleanCache(INT MaxSize, DOUBLE ExpirationSeconds)
 {
-	if (!GSys->CachePath.Len() || !GSys->CacheExt.Len())
-		return;
-
 	// first, find all of the cache files
 	TArray<FString> CacheFiles;
 	GFileManager->FindFiles(CacheFiles, *(GSys->CachePath * TEXT("*") + GSys->CacheExt), TRUE, FALSE);

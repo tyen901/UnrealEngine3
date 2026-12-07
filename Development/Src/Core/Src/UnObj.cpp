@@ -4,7 +4,6 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
-#include "UnFullObjectExport.h"
 
 #if PS3
 #include "../../PS3/Inc/FMallocPS3.h"
@@ -1585,16 +1584,6 @@ void UObject::SerializeNetIndex(FArchive& Ar)
 		Ar << InNetIndex;
 		if (Ar.IsLoading())
 		{
-#if UE3_RETAIL_TD
-			// A packed carrier's indices cannot be installed in a different
-			// editable owner; the native save will assign that owner's indices.
-			if (_Linker && ULinkerLoad::PackedForcedExportResolver &&
-				(_Linker->Summary.PackageFlags & PKG_Cooked) && _Linker->LinkerRoot != GetOutermost())
-			{
-				SetNetIndex(INDEX_NONE);
-				return;
-			}
-#endif
 #if SUPPORTS_SCRIPTPATCH_CREATION
 			//@script patcher
 			if (GIsScriptPatcherActive || _Linker == NULL || _Linker->LinkerRoot == NULL || (_Linker->LinkerRoot->PackageFlags & PKG_Cooked))
@@ -1608,11 +1597,7 @@ void UObject::SerializeNetIndex(FArchive& Ar)
 			// set net index from linker
 			else if (_Linker != NULL && _LinkerIndex != INDEX_NONE)
 			{
-#if UE3_RETAIL_TD
-				SetNetIndex(_Linker->GetRetailSourceNetIndex(_LinkerIndex));
-#else
 				SetNetIndex(_LinkerIndex);
-#endif
 			}
 		}
 	}
@@ -2129,7 +2114,7 @@ void UObject::ExportProperties
 							if( bExportObject )
 							{
 								UObject* Obj = ((UObject**)Arr->GetData())[DynamicArrayIndex];
-								if( Obj && !Obj->HasAnyFlags(RF_TagImp) && (!(PortFlags & PPF_FullObjectHierarchy) || Obj->GetOuter() == Parent) )
+								if( Obj && !Obj->HasAnyFlags(RF_TagImp) )
 								{
 									// only export the BEGIN OBJECT block for a component if Parent is the component's Outer....when importing subobject definitions,
 									// (i.e. BEGIN OBJECT), whichever BEGIN OBJECT block a component's BEGIN OBJECT block is located within is the object that will be
@@ -2185,7 +2170,7 @@ void UObject::ExportProperties
 						if ( bExportObject )
 						{
 							UObject* Obj = *(UObject **)((BYTE*)Object + Property->Offset + PropertyArrayIndex*Property->ElementSize);
-							if( Obj && !Obj->HasAnyFlags(RF_TagImp) && (!(PortFlags & PPF_FullObjectHierarchy) || Obj->GetOuter() == Parent) )
+							if( Obj && !Obj->HasAnyFlags(RF_TagImp) )
 							{
 								// only export the BEGIN OBJECT block for a component if Parent is the component's Outer....when importing subobject definitions,
 								// (i.e. BEGIN OBJECT), whichever BEGIN OBJECT block a component's BEGIN OBJECT block is located within is the object that will be
@@ -7579,10 +7564,6 @@ void UObject::ResetLoaders( UObject* InPkg )
 
 	// Top level package to reset loaders for.
 	UObject*		TopLevelPackage = InPkg ? InPkg->GetOutermost() : NULL;
-#if UE3_RETAIL_TD
-	if (TopLevelPackage)
-		ULinkerLoad::ResetRetailLocaleSources(Cast<UPackage>(TopLevelPackage));
-#endif
 	// Linker to reset/ detach.
 	ULinkerLoad*	LinkerToReset	= NULL;
 

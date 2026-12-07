@@ -190,43 +190,6 @@ static_assert(offsetof(UAnimSequence,CompressedByteStream) == 0x98);
 static_assert(offsetof(UAnimSequence,CompressedOffsetPtr) == 0xa4);
 static_assert(offsetof(UAnimSequence,CompressedStreamPtr) == 0xa8);
 
-#if UE3_RETAIL_TD
-UBOOL UAnimSequence::DecodeCompressedRawTracks(TArray<FRawAnimSequenceTrack>& Tracks) const
-{
-	check(!Tracks.Num());
-	if (!CompressedTrackOffsets.Num())
-		return !CompressedByteStream.Num();
-	if (!CompressedByteStream.Num())
-		return FALSE;
-
-	const BYTE* Stream = CompressedByteStream.GetData();
-	const INT TrackCount = CompressedTrackOffsets.Num() / CompressedTrackOffsetCount;
-	Tracks.AddZeroed(TrackCount);
-	for (INT I = 0; I < TrackCount; ++I)
-	{
-		const INT* Offsets = CompressedTrackOffsets.GetData() + I * CompressedTrackOffsetCount;
-		FRawAnimSequenceTrack& Track = Tracks(I);
-		const INT Positions = Offsets[1];
-		const INT Rotations = Offsets[3];
-		Track.PosKeys.Add(Positions);
-		Track.RotKeys.Add(Rotations);
-		for (INT Key = 0; Key < Positions; ++Key)
-			Track.PosKeys(Key) = ReadPacked<FVector>(Stream + Offsets[0] + Key * sizeof(FVector));
-		for (INT Key = 0; Key < Rotations; ++Key)
-			Track.RotKeys(Key) = ReadRotation(Stream + Offsets[2], Rotations, RotationCompressionFormat, Key);
-
-		// Retail's stream is constant-rate. Keep each channel's own sample count,
-		// with the last editable key coinciding with the non-looping endpoint.
-		const INT Times = Max(Positions, Rotations);
-		Track.KeyTimes.Add(Times);
-		const FLOAT Interval = Times > 1 ? SequenceLength / FLOAT(Times - 1) : 0.f;
-		for (INT Key = 0; Key < Times; ++Key)
-			Track.KeyTimes(Key) = Key == Times - 1 && Times > 1 ? SequenceLength : Key * Interval;
-	}
-	return TRUE;
-}
-#endif
-
 UBOOL UAnimSequence::CropRawAnimData(FLOAT CurrentTime, UBOOL bFromStart)
 {
 	if ((GetOutermost()->PackageFlags & PKG_Cooked) || RawAnimData.Num() == 0 ||
@@ -847,10 +810,7 @@ void UAnimSequence::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 
 	if (!IsTemplate())
 	{
-#if UE3_RETAIL_TD
-		if (GIsImportingT3D && !RebuildCompressedRawTracks())
-			warnf(NAME_Error, TEXT("Invalid animation tracks in T3D for %s"), *GetPathName());
-#elif !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FixUpBadAnimNotifiers();
 #endif
 		MarkPackageDirty();
@@ -914,12 +874,13 @@ void UAnimSequence::GetBoneAtom(FBoneAtom& OutAtom, INT TrackIndex, FLOAT Time, 
 		OutAtom.SetIdentity();
 		return;
 	}
-	const FTrackSamplingPosition T = TrackPosition(Track.PosKeys.Num(),SequenceLength,Time,bLooping);
-	const FTrackSamplingPosition R = TrackPosition(Track.RotKeys.Num(),SequenceLength,Time,bLooping);
-	const FVector& T0 = Track.PosKeys(T.Key0);
-	const FQuat& R0 = Track.RotKeys(R.Key0);
-	OutAtom.SetComponents(R.Key0 == R.Key1 ? R0 : BlendTrackRotation(R0,Track.RotKeys(R.Key1),R.Alpha),
-		T.Key0 == T.Key1 ? T0 : Lerp(T0,Track.PosKeys(T.Key1),T.Alpha));
+	const FTrackSamplingPosition Keys = TrackPosition(Track.KeyTimes.Num(),SequenceLength,Time,bLooping);
+	const FVector& T0 = Track.PosKeys(Min(Keys.Key0,Track.PosKeys.Num() - 1));
+	const FVector& T1 = Track.PosKeys(Min(Keys.Key1,Track.PosKeys.Num() - 1));
+	const FQuat& R0 = Track.RotKeys(Min(Keys.Key0,Track.RotKeys.Num() - 1));
+	const FQuat& R1 = Track.RotKeys(Min(Keys.Key1,Track.RotKeys.Num() - 1));
+	OutAtom.SetComponents(Keys.Key0 == Keys.Key1 ? R0 : BlendTrackRotation(R0,R1,Keys.Alpha),
+		Keys.Key0 == Keys.Key1 ? T0 : Lerp(T0,T1,Keys.Alpha));
 #else
 	// If the caller didn't request that raw animation data be used . . .
 	if ( !bUseRawData )

@@ -70,9 +70,6 @@ public:
 	void InitCompressed( const void* InCompressedData, INT InCompressedSize, INT InWidth, INT InHeight );
 	void InitRaw( const void* InRawData, INT InRawSize, INT InWidth, INT InHeight );
 
-	/** Synchronously encode caller-owned four-byte pixels, without retaining a raw copy. */
-	static void CompressRaw(const BYTE* Pixels, INT Width, INT Height, TArray<BYTE>& Output, UBOOL bFast);
-
 	const TArray<BYTE>& GetRawData();
 	const TArray<BYTE>& GetCompressedData();
 

@@ -328,12 +328,14 @@ UObject* USoundSurroundFactory::FactoryCreateBinary(UClass*, UObject* InParent, 
 	}
 
 	const FName BaseName(*ChannelName.LeftChop(3));
-	UObject* Existing = FindObject<UObject>(InParent, *BaseName.ToString());
-	USoundNodeWave* Sound = Cast<USoundNodeWave>(Existing);
-	if (Existing && !Sound)
+	USoundNodeWave* Sound = NULL;
+	for (TObjectIterator<USoundNodeWave> It; It; ++It)
 	{
-		Warn->Logf(NAME_Error, TEXT("Surround wave name already belongs to %s"), *Existing->GetFullName());
-		return NULL;
+		if (It->GetFName() == BaseName)
+		{
+			Sound = *It;
+			break;
+		}
 	}
 	if (!Sound)
 	{

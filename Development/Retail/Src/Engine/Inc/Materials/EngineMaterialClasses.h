@@ -2958,12 +2958,12 @@ class UMaterialInterface : public USurface
 {
 public:
     //## BEGIN PROPS MaterialInterface
-    FColor BakerColor;
-    FLOAT BakerBleedBounceAmount;
-    FLOAT BakerBleedEmissiveAmount;
-    FLOAT BakerAlpha;
-    class UTexture* BakerAlphaTexture;
     FStringNoInit PreviewMesh;
+    class UTexture* BakerAlphaTexture;
+    FLOAT BakerAlpha;
+    FLOAT BakerBleedEmissiveAmount;
+    FLOAT BakerBleedBounceAmount;
+    FColor BakerColor;
     //## END PROPS MaterialInterface
 
     virtual UBOOL GetParameterDesc(FName ParameterName,FString& OutDesc);
@@ -4095,8 +4095,6 @@ public:
 	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
 	void PreSave();
 	virtual void Serialize(FArchive& Ar);
-	virtual void ExportCustomProperties(FOutputDevice& Out, UINT Indent) override;
-	virtual void ImportCustomProperties(const TCHAR* SourceText, FFeedbackContext* Warn) override;
 	virtual void PostLoad();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void BeginDestroy();
@@ -4975,8 +4973,8 @@ VERIFY_CLASS_OFFSET_NODIE(UMaterialFunction,MaterialFunction,FunctionEditorComme
 VERIFY_CLASS_OFFSET_NODIE(UMaterialFunction,MaterialFunction,FunctionExpressions)
 #endif
 VERIFY_CLASS_SIZE_NODIE(UMaterialFunction)
-VERIFY_CLASS_OFFSET_NODIE(UMaterialInterface,MaterialInterface,BakerColor)
-VERIFY_CLASS_OFFSET_NODIE(UMaterialInterface,MaterialInterface,PreviewMesh)
+VERIFY_CLASS_OFFSET_NODIE(UMaterialInterface,MaterialInterface,ParentRefFence)
+VERIFY_CLASS_OFFSET_NODIE(UMaterialInterface,MaterialInterface,MobileLandscapeMonochomeLayerColors)
 VERIFY_CLASS_SIZE_NODIE(UMaterialInterface)
 VERIFY_CLASS_OFFSET_NODIE(UMaterial,Material,PhysMaterial)
 #if WITH_EDITORONLY_DATA

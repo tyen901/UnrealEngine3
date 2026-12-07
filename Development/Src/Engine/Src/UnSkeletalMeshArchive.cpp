@@ -1286,8 +1286,7 @@ void USkeletalMesh::PostLoad()
 			}
 		}
 	}
-	// A headless authoring run has no GPU precision requirement.
-	if (!GUsingNullRHI && !GIsCooking && !bUseFullPrecisionUVs && !GVertexElementTypeSupport.IsSupported(VET_Half2))
+	if (!GIsCooking && !bUseFullPrecisionUVs && !GVertexElementTypeSupport.IsSupported(VET_Half2))
 	{
 		bUseFullPrecisionUVs = TRUE;
 		for (INT Idx = 0; Idx < LODModels.Num(); ++Idx)
@@ -2112,81 +2111,3 @@ void FStaticLODModel::BuildVertexBuffers(const class USkeletalMesh* Mesh, UBOOL 
 	}
 #endif
 }
-
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-namespace UE3::RetailEditor
-{
-UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Mesh)
-{
-	for (INT L = 0; L < Mesh.LODModels.Num(); ++L)
-	{
-		FStaticLODModel& Model = Mesh.LODModels(L);
-		const FSkeletalMeshVertexBuffer& GPU = Model.VertexBufferGPUSkin;
-		for (INT C = 0; C < Model.Chunks.Num(); ++C)
-		{
-			FSkelMeshChunk& Chunk = Model.Chunks(C);
-			if (Chunk.RigidVertices.Num() == Chunk.NumRigidVertices &&
-				Chunk.SoftVertices.Num() == Chunk.NumSoftVertices)
-				continue; // PC packages commonly retain both editable arrays.
-
-			const UINT Count = GPU.GetNumVertices();
-			const UINT Base = Chunk.BaseVertexIndex;
-			const UINT UVs = GPU.GetNumTexCoords();
-			if (Base > Count || UINT(Chunk.NumRigidVertices) > Count - Base ||
-				UINT(Chunk.NumSoftVertices) > Count - Base - Chunk.NumRigidVertices ||
-				(Chunk.RigidVertices.Num() && Chunk.RigidVertices.Num() != Chunk.NumRigidVertices) ||
-				(Chunk.SoftVertices.Num() && Chunk.SoftVertices.Num() != Chunk.NumSoftVertices) ||
-				!UVs || UVs > RETAIL_SKIN_VERTEX_UVS)
-			{
-				warnf(NAME_Error, TEXT("Cannot restore skeletal vertices for %s LOD %d chunk %d"), *Mesh.GetPathName(), L, C);
-				return FALSE;
-			}
-
-			const auto RestoreVertex = [&](auto& V, UINT Index) -> const FGPUSkinVertexBase&
-			{
-				const FGPUSkinVertexBase& P = *GPU.GetVertexPtr(Index);
-				V.Position = GPU.GetVertexPosition(&P);
-				V.TangentX = P.TangentX;
-				V.TangentZ = P.TangentZ;
-				V.TangentY = (FVector(P.TangentZ) ^ FVector(P.TangentX)).SafeNormal() *
-					(P.TangentZ.Vector.W < 128 ? -1.f : 1.f);
-				for (UINT UV = 0; UV < UVs; ++UV)
-					V.UVs[UV] = GPU.GetVertexUV(Index, UV);
-				V.Color = FColor(255,255,255);
-				return P;
-			};
-			if (!Chunk.RigidVertices.Num() && Chunk.NumRigidVertices)
-			{
-				Chunk.RigidVertices.AddZeroed(Chunk.NumRigidVertices);
-				for (INT I = 0; I < Chunk.NumRigidVertices; ++I)
-				{
-					FRigidSkinVertex& V = Chunk.RigidVertices(I);
-					const FGPUSkinVertexBase& P = RestoreVertex(V, Base + I);
-					INT Slot = 0;
-					while (Slot < MAX_INFLUENCES && P.InfluenceWeights[Slot] != 255)
-						++Slot;
-					if (Slot == MAX_INFLUENCES)
-					{
-						warnf(NAME_Error, TEXT("No rigid bone for %s LOD %d vertex %u"), *Mesh.GetPathName(), L, Base + I);
-						return FALSE;
-					}
-					V.Bone = P.InfluenceBones[Slot];
-				}
-			}
-			if (!Chunk.SoftVertices.Num() && Chunk.NumSoftVertices)
-			{
-				Chunk.SoftVertices.AddZeroed(Chunk.NumSoftVertices);
-				for (INT I = 0; I < Chunk.NumSoftVertices; ++I)
-				{
-					FSoftSkinVertex& V = Chunk.SoftVertices(I);
-					const FGPUSkinVertexBase& P = RestoreVertex(V, Base + Chunk.NumRigidVertices + I);
-					appMemcpy(V.InfluenceBones, P.InfluenceBones, sizeof(V.InfluenceBones));
-					appMemcpy(V.InfluenceWeights, P.InfluenceWeights, sizeof(V.InfluenceWeights));
-				}
-			}
-		}
-	}
-	return TRUE;
-}
-}
-#endif

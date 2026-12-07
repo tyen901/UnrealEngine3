@@ -17,15 +17,6 @@
 #define STATICMESH_VERSION 18
 #endif
 
-#if UE3_RETAIL_TD
-class UStaticMesh;
-namespace UE3::RetailEditor
-{
-	// The editable mesh already owns the reference-remapped native LODs.
-	UBOOL HydrateRetailStaticMesh(UStaticMesh& Mesh);
-}
-#endif
-
 /**
  * FStaticMeshTriangle
  *
@@ -1110,8 +1101,7 @@ public:
 	* @param bRemoveDegenerates	Whether to remove degenerate triangles or keep them
 	*/
 #if UE3_RETAIL_TD
-	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent,
-		const TArray<FVector>* CornerNormals = NULL);
+	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent);
 #else
 	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& kDOPBuildTriangles, UBOOL BuildKDop, class UStaticMesh* Parent, UBOOL bSingleTangentSetOverride, UBOOL bRemoveDegenerates, UBOOL bSilent);
 #endif
@@ -1590,7 +1580,7 @@ public:
 	// UStaticMesh interface.
 
 #if UE3_RETAIL_TD
-	void Build(const TArray<TArray<FVector> >* LODCornerNormals = NULL);
+	void Build();
 	void StripShadowVolumeData();
 	void EndDeferredProcessing();
 #else

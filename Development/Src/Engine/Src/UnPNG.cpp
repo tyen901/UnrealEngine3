@@ -305,32 +305,34 @@ void FPNGHelper::Uncompress()
 
 void FPNGHelper::Compress()
 {
-	if (!CompressedData.Num())
-		CompressRaw(RawData.GetData(), Width, Height, CompressedData, FALSE);
-}
+	if( !CompressedData.Num() )
+	{
+		// thread safety
+		FScopeLock PNGLock(&GPNGSection);
 
-void FPNGHelper::CompressRaw(const BYTE* Pixels, INT Width, INT Height, TArray<BYTE>& Output, UBOOL bFast)
-{
-	check(Pixels && Width > 0 && Height > 0);
-	FScopeLock PNGLock(&GPNGSection);
-	Output.Reset();
+		check( RawData.Num() );
 
-	png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, user_error_fn, user_warning_fn);
-	check(png_ptr);
-	png_infop info_ptr = png_create_info_struct(png_ptr);
-	check(info_ptr);
+		png_structp png_ptr	= png_create_write_struct( PNG_LIBPNG_VER_STRING, this, user_error_fn, user_warning_fn );
+		check( png_ptr );
 
-	png_set_compression_level(png_ptr, bFast ? Z_BEST_SPEED : Z_BEST_COMPRESSION);
-	if (bFast)
-		png_set_filter(png_ptr, PNG_FILTER_TYPE_BASE, PNG_FILTER_SUB);
-	png_set_write_fn(png_ptr, &Output, user_write_data, user_flush_data);
-	png_set_IHDR(png_ptr, info_ptr, Width, Height, 8, PNG_COLOR_TYPE_RGB_ALPHA, PNG_INTERLACE_NONE,
-		PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
-	png_write_info(png_ptr, info_ptr);
-	for (INT Y = 0; Y < Height; ++Y)
-		png_write_row(png_ptr, const_cast<BYTE*>(Pixels + Y * Width * 4));
-	png_write_end(png_ptr, info_ptr);
-	png_destroy_write_struct(&png_ptr, &info_ptr);
+		png_infop info_ptr	= png_create_info_struct( png_ptr );
+		check( info_ptr );
+		
+		png_set_compression_level( png_ptr, Z_BEST_COMPRESSION );
+		png_set_write_fn( png_ptr, this, user_write_data, user_flush_data );
+
+		png_set_IHDR( png_ptr, info_ptr, Width, Height, 8, PNG_COLOR_TYPE_RGB_ALPHA, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT );
+
+		png_bytep* row_pointers = (png_bytep*) png_malloc( png_ptr, Height*sizeof(png_bytep) );
+		for( INT i=0; i<Height; i++ )
+			row_pointers[i]= &RawData(i * Width * 4);
+		png_set_rows( png_ptr, info_ptr, row_pointers );
+
+		png_write_png( png_ptr, info_ptr, PNG_TRANSFORM_IDENTITY, NULL );
+
+		png_free( png_ptr, row_pointers );
+		png_destroy_write_struct( &png_ptr, &info_ptr );
+	}
 }
 
 const TArray<BYTE>& FPNGHelper::GetRawData()
@@ -356,9 +358,10 @@ void FPNGHelper::user_read_data( png_structp png_ptr, png_bytep data, png_size_t
 
 void FPNGHelper::user_write_data( png_structp png_ptr, png_bytep data, png_size_t length )
 {
-	TArray<BYTE>& Output = *static_cast<TArray<BYTE>*>(png_get_io_ptr(png_ptr));
-	const INT Offset = Output.Add(length);
-	appMemcpy(&Output(Offset), data, length);
+	FPNGHelper* ctx = (FPNGHelper*) png_get_io_ptr( png_ptr );
+
+	INT Offset = ctx->CompressedData.Add( length );
+	appMemcpy( &ctx->CompressedData(Offset), data, length );
 }
 
 void FPNGHelper::user_flush_data( png_structp png_ptr )

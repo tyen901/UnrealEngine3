@@ -407,7 +407,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/PackageLoadingCommandlets.cpp"
         "${stock_ue3}/UnrealEd/Src/UAnalyzeScriptCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UBatchExportCommandlet.cpp"
-        "${stock_ue3}/UnrealEd/Src/UBatchImportCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UExamineOutersCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorUtilityCommandlets.cpp"
         "${stock_ue3}/UnrealEd/Src/UStripSourceCommandlet.cpp"
@@ -961,7 +960,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set_property(SOURCE
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
-        "${stock_ue3}/UnrealEd/Src/UBatchImportCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdObject.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdBrushFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdFonixFactory.cpp"
@@ -979,12 +977,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnEdTran.cpp"
         "${stock_ue3}/UnrealEd/Src/FEdObjectPropagator.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/UnrealEd/Inc")
-    set(retail_squish "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/nvtt/src/src/nvtt/squish")
-    set_property(SOURCE "${stock_ue3}/Engine/Src/Texture2D.cpp" "${retail_squish}/alpha.cpp"
-        APPEND PROPERTY INCLUDE_DIRECTORIES "${retail_squish}")
     target_sources(UE3RetailRuntime PRIVATE
-        "${retail_squish}/alpha.cpp"
-        "${retail_squish}/colourblock.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"

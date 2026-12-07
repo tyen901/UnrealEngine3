@@ -42,13 +42,6 @@ public:
 };
 
 #if UE3_RETAIL_NATIVE_LOOKUP
-namespace UE3::RetailEditor
-{
-	// Make the original texture self-contained before detaching its packed linker.
-	UBOOL HydrateRetailTexture2D(UTexture2D& Texture,
-		const FString& PackedRoot, const FString& PackedBulkPackage);
-}
-
 namespace UE3::RetailTextureCompression
 {
 	/** Writes one natively encoded BC1/BC2/BC3 mip, without a DDS container. */

@@ -272,16 +272,10 @@ void UUnrealEdEngine::SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient*
 
 void UE3::RetailUnrealEd::ClearEditorSelection()
 {
-	if (GUnrealEd)
-	{
-		GUnrealEd->SelectNone(FALSE, FALSE, FALSE);
-	}
+	GUnrealEd->SelectNone(FALSE, FALSE, FALSE);
 }
 
 void UE3::RetailUnrealEd::SelectImportedActor(AActor* Actor)
 {
-	if (GUnrealEd)
-	{
-		GUnrealEd->SelectActor(Actor, TRUE, NULL, FALSE);
-	}
+	GUnrealEd->SelectActor(Actor, TRUE, NULL, FALSE);
 }

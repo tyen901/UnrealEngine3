@@ -614,7 +614,7 @@ FString ULinker::GetExportPathName(INT ExportIndex, const TCHAR* FakeRoot,UBOOL 
 	UBOOL bForcedExport = FALSE;
 	for ( PACKAGE_INDEX LinkerIndex = ExportIndex + 1; LinkerIndex != ROOTPACKAGE_INDEX; LinkerIndex = ExportMap(LinkerIndex - 1).OuterIndex )
 	{ 
-		const FObjectExport& Export = ExportMap(LinkerIndex-1);
+		const FObjectExport Export = ExportMap(LinkerIndex-1);
 
 		// don't append a dot in the first iteration
 		if ( Result.Len() > 0 )
@@ -788,23 +788,6 @@ void ULinker::BeginDestroy()
 #if SUPPORTS_SCRIPTPATCH_LOADING
 //@script patcher
 FScriptPatcher* ULinkerLoad::ScriptPatcher = NULL;
-#endif
-
-#if UE3_RETAIL_TD
-ULinkerLoad::FPackedForcedExportResolver ULinkerLoad::PackedForcedExportResolver = NULL;
-ULinkerLoad::FPackedForcedExportResolver ULinkerLoad::PackedScriptExportResolver = NULL;
-ULinkerLoad::FPackedExportOverlay ULinkerLoad::PackedExportOverlay = NULL;
-
-UClass* ULinkerLoad::ResolvePackedExportClass(INT ExportIndex)
-{
-	const PACKAGE_INDEX ClassIndex = ExportMap(ExportIndex).ClassIndex;
-	return ClassIndex == UCLASS_INDEX ? UClass::StaticClass() : Cast<UClass>(IndexToObject(ClassIndex));
-}
-
-#endif
-
-#if UE3_RETAIL_TD
-#include "RetailLocalizedSource.inl"
 #endif
 
 namespace ULinkerDefs
@@ -3264,25 +3247,6 @@ UBOOL ULinkerLoad::VerifyImportInner(INT ImportIndex, FString& WarningSuffix)
 			//@script patcher (LOAD_RemappedPackage)
 			Pkg = CreatePackage(NULL, *Top->ObjectName.ToString(), (LoadFlags&LOAD_RemappedPackage) != 0 );
 
-#if UE3_RETAIL_TD
-			if (FLocaleSourceView* View = LocaleSourceView(Import.SourceLinker))
-			{
-				const FObjectImport& ParentImport = ImportMap(-Import.OuterIndex - 1);
-				if (ParentImport.SourceIndex == INDEX_NONE && ParentImport.OuterIndex != ROOTPACKAGE_INDEX)
-					return TRUE; // An unresolved nested outer is not the top-level package.
-				const INT Parent = ParentImport.SourceIndex == INDEX_NONE ? INDEX_NONE :
-					(*View->RowIds.Find(Import.SourceLinker))(ParentImport.SourceIndex);
-				const INT Id = View->Find(Parent, Import.ObjectName, Import.ClassName, Import.ClassPackage);
-				const FLocaleSourceRow* Row = Id == INDEX_NONE ? NULL : &View->Nodes(Id).Row;
-				if (Row && (Row->Linker->ExportMap(Row->Index).ObjectFlags & RF_Public))
-				{
-					Import.SourceLinker = Row->Linker;
-					Import.SourceIndex = Row->Index;
-					return FALSE;
-				}
-				return TRUE;
-			}
-#endif
 			// Find this import within its existing linker.
 			INT iHash = HashNames( Import.ObjectName, Import.ClassName, Import.ClassPackage) & (ARRAY_COUNT(ExportHash)-1);
 
@@ -3481,17 +3445,6 @@ void ULinkerLoad::LoadAllObjects( UBOOL bForcePreload )
 		}
 	}
 
-#if UE3_RETAIL_TD
-	if (FLocaleSourceView* View = LocaleSourceView(this))
-		if (View->Primary == this)
-			for (INT I = 0; I < View->Fallbacks.Num(); ++I)
-			{
-				const FLocaleSourceRow& R = View->Fallbacks(I);
-				UObject* Object = R.Linker->CreateExport(R.Index);
-				if (Object && (bForcePreload || Object->IsA(UClass::StaticClass()) || Object->IsTemplate()))
-					R.Linker->Preload(Object);
-			}
-#endif
 	// Mark package as having been fully loaded.
 	if( LinkerRoot )
 	{
@@ -3578,21 +3531,6 @@ UObject* ULinkerLoad::Create( UClass* ObjectClass, FName ObjectName, UObject* Ou
 	// then I believe you'd want to set OuterIndex to 0 when Outer is NULL, but then that could get confused with
 	// loading A.A (they both have OuterIndex of 0, according to Ron)
 	check(Outer);
-#if UE3_RETAIL_TD
-	if (FLocaleSourceView* View = LocaleSourceView(this))
-	{
-		const INT Parent = View->ObjectId(Outer);
-		const INT Id = View->Find(Parent, ObjectName, ObjectClass->GetFName(), ObjectClass->GetOutermost()->GetFName(), ObjectClass);
-		if (Id != INDEX_NONE)
-		{
-			const FLocaleSourceRow& Row = View->Nodes(Id).Row;
-			return (LoadFlags & LOAD_Verify) ? INVALID_OBJECT : Row.Linker->CreateExport(Row.Index);
-		}
-		if (Checked)
-			appThrowf(TEXT("Cannot load %s %s.%s from %s"), *ObjectClass->GetName(), *Outer->GetPathName(), *ObjectName.ToString(), *Filename);
-		return NULL;
-	}
-#endif
 
 	INT OuterIndex = INDEX_NONE;
 
@@ -3989,32 +3927,6 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		check(Export.ObjectName!=NAME_None || !(Export.ObjectFlags&RF_Public));
 		check(GObjBeginLoadCount>0);
 
-#if UE3_RETAIL_TD
-		if (FLocaleSourceView* View = LocaleSourceView(this))
-			if (View->Primary != this)
-			{
-				const INT Id = (*View->RowIds.Find(this))(Index);
-				const FLocaleSourceRow& Winner = View->Nodes(Id).Row;
-				if (Winner.Linker && Winner.Linker != this)
-					return Winner.Linker->CreateExport(Winner.Index);
-			}
-		if (PackedScriptExportResolver)
-		{
-			UObject* Resolved = NULL;
-			if (PackedScriptExportResolver(*this, Index, Resolved))
-				return Resolved;
-		}
-		if (PackedForcedExportResolver && !GIsEditor && (Summary.PackageFlags & PKG_Cooked))
-		{
-			UObject* Resolved = NULL;
-			if (PackedForcedExportResolver(*this, Index, Resolved))
-			{
-				// Even a failed canonical lookup must not bind the duplicate to this linker.
-				return Resolved;
-			}
-		}
-#endif
-
 		// editor loads force exported object from original package, not cooked package (unless we are script patching)
 		if (GIsEditor && !GIsScriptPatcherActive && Export.HasAnyFlags(EF_ForcedExport))
 		{
@@ -4158,10 +4070,6 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		else
 		{
 			ThisParent = LinkerRoot;
-#if UE3_RETAIL_TD
-			if (FLocaleSourceView* View = GLanguageViews.FindRef(this))
-				ThisParent = View->Primary->LinkerRoot;
-#endif
 		}
 
 		// If loading the object's Outer caused the object to be loaded or if it was a forced export package created
@@ -4171,13 +4079,6 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			return Export._Object;
 		}
 
-		const UBOOL bOverlayPackedExport =
-#if UE3_RETAIL_TD
-			PackedExportOverlay && !GIsEditor && !GIsAsyncLoading &&
-			(Summary.PackageFlags & PKG_Cooked) && PackedExportOverlay(*this, Index, ThisParent);
-#else
-			FALSE;
-#endif
 		if( ThisParent == NULL )
 		{
 			// mark this export as unloadable (so that other exports that
@@ -4321,25 +4222,8 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			// Object is found in memory.
 			if( Export._Object )
 			{
-				if( bOverlayPackedExport )
-				{
-					UObject* Previous = Export._Object;
-					Export._Object = NULL;
-					const ULinkerLoad* PreviousLinker = Previous->GetLinker();
-					if( Previous->IsA(UPackage::StaticClass()) ||
-						Previous->HasAnyFlags(RF_Native | RF_ClassDefaultObject | RF_NeedLoad | RF_NeedPostLoad) ||
-						(Previous->GetOutermost()->PackageFlags & PKG_Cooked) ||
-						(PreviousLinker && (PreviousLinker->Summary.PackageFlags & PKG_Cooked)) )
-					{
-						warnf(NAME_Error, TEXT("Cannot replace non-editable or pending packed overlay object %s"), *Previous->GetFullName());
-						return NULL;
-					}
-					// The allocator reuses the address and normally restores the old linker.
-					// Detach before reconstructing so the fresh RF_NeedLoad object can bind here.
-					Previous->SetLinker(NULL, INDEX_NONE);
-				}
 				// Native classes need to be in-place replaced for their initial load.
-				else if( LoadClass == UClass::StaticClass() && (Export.ObjectFlags&RF_Native) != 0 && ((UClass*)Export._Object)->bNeedsPropertiesLinked )
+				if( LoadClass == UClass::StaticClass() && (Export.ObjectFlags&RF_Native) != 0 && ((UClass*)Export._Object)->bNeedsPropertiesLinked )
 				{
 					Export._Object = NULL;
 				}
@@ -4370,7 +4254,6 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		EObjectFlags LoadFlags = (Export.ObjectFlags&RF_Load);
 		// if we are loading objects just to verify an object reference during script compilation,
 		if ((GUglyHackFlags&HACK_VerifyObjectReferencesOnly) == 0
-		||	bOverlayPackedExport
 		||	(LoadFlags&RF_ClassDefaultObject) != 0					// only load this object if it's a class default object
 		||	(LinkerRoot->PackageFlags&PKG_ContainsScript) != 0		// or we're loading an existing package and it's a script package
 		||	ThisParent->IsTemplate(RF_ClassDefaultObject)			// or if its a subobject template in a CDO
@@ -4800,9 +4683,6 @@ void ULinkerLoad::DetachExport( INT i )
  */
 void ULinkerLoad::Detach( UBOOL bEnsureAllBulkDataIsLoaded )
 {
-#if UE3_RETAIL_TD
-	DetachLocaleSource(this);
-#endif
 	// Detach all lazy loaders.
 	DetachAllBulkData( bEnsureAllBulkDataIsLoaded );
 

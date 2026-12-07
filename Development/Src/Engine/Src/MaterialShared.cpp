@@ -4927,16 +4927,7 @@ protected:
 		{
 			return NonPixelShaderExpressionError();
 		}
-#if UE3_RETAIL_TD
-		UTextureFlipBook* FlipBook = Cast<UTextureFlipBook>(InFlipBook);
-		if (!FlipBook)
-		{
-			return Errorf(TEXT("FlipBookOffset requires a TextureFlipBook input"));
-		}
-#else
-		UTextureFlipBook* FlipBook = CastChecked<UTextureFlipBook>(InFlipBook);
-#endif
-		return AddUniformExpression(new FMaterialUniformExpressionFlipBookTextureParameter(FlipBook), MCT_Float4, 0, TEXT(""));
+		return AddUniformExpression(new FMaterialUniformExpressionFlipBookTextureParameter(CastChecked<UTextureFlipBook>(InFlipBook)), MCT_Float4, 0, TEXT(""));
 	}
 
 	virtual INT Constant(FLOAT X)
@@ -5774,12 +5765,7 @@ protected:
 
 	virtual INT Texture(UTexture* InTexture)
 	{
-#if UE3_RETAIL_TD
-		if (!InTexture)
-		{
-			return Errorf(TEXT("Missing input texture"));
-		}
-#else
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Hull)
 		{
 			return NonPixelShaderExpressionError();
@@ -5791,12 +5777,7 @@ protected:
 
 	virtual INT TextureParameter(FName ParameterName,UTexture* DefaultValue)
 	{
-#if UE3_RETAIL_TD
-		if (!DefaultValue)
-		{
-			return Errorf(TEXT("Missing input texture for parameter '%s'"), *ParameterName.ToString());
-		}
-#else
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Hull)
 		{
 			return NonPixelShaderExpressionError();
@@ -6956,10 +6937,6 @@ UBOOL FMaterial::CompileShaderMap(
 	 UBOOL bForceCompile, 
 	 UBOOL bDebugDump)
 {
-#if !CONSOLE
-	// Load cached maps before a new map can register with compilation still pending.
-	GetLocalShaderCache(Platform);
-#endif
 	FMaterialShaderMap* ExistingShaderMap = NULL;
 
 	// if we want to force compile the material, there's no reason to check for an existing one

@@ -1785,11 +1785,14 @@ void FMaterialShaderMap::ProcessCompilationResults(
 	// Reinitialize the ordered mesh shader maps
 	InitOrderedMeshShaderMaps();
 
-	bCompilationFinalized = TRUE;
-	if (bSuccess && bIsPersistent)
+	// Add the persistent shaders to the local shader cache.
+	if (bIsPersistent)
 	{
 		GetLocalShaderCache(Platform)->AddMaterialShaderMap(this);
 	}
+
+	// The shader map can now be used on the rendering thread
+	bCompilationFinalized = TRUE;
 #endif
 }
 

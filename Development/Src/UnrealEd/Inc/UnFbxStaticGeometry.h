@@ -13,5 +13,5 @@ UBOOL GetMeshSmoothingMasks(const ufbx_mesh& Mesh, TArray<DWORD>& Masks,
 void GetSourceUVNames(const ufbx_node& Node, TArray<FString>& Names);
 UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOOL bExplicitNormals,
 	const TMap<FVector, FColor>* ExistingColors, const TArray<INT>& MaterialSlots,
-	TArray<FStaticMeshTriangle>& Triangles, TArray<FVector>* CornerNormals = NULL);
+	TArray<FStaticMeshTriangle>& Triangles);
 }

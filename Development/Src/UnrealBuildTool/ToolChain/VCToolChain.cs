@@ -697,9 +697,6 @@ namespace UnrealBuildTool
 
 			if( LinkEnvironment.bCreateDebugInfo )
 			{
-				// SDK arguments replace GetLinkArguments, including its debug switch.
-				if (LinkEnvironment.LinkArguments != null)
-					LinkAction.CommandArguments += " /DEBUG:FULL";
 				// Write the PDB file to the output directory.			
 				string PDBFilePath = Path.Combine(LinkEnvironment.OutputDirectory,Path.GetFileNameWithoutExtension(OutputFile.AbsolutePath) + ".pdb");
 				FileItem PDBFile = FileItem.GetItemByPath(PDBFilePath);

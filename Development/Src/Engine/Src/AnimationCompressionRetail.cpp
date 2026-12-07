@@ -202,31 +202,6 @@ void UAnimationCompressionAlgorithm::SeparateRawDataIntoTracks(
 	}
 }
 
-#if UE3_RETAIL_TD
-UBOOL UAnimSequence::RebuildCompressedRawTracks()
-{
-	ClearCompressedTracks(*this);
-	if (!RawAnimData.Num())
-		return TRUE;
-
-	const UAnimSet* Set = Cast<UAnimSet>(GetOuter());
-	if (Set && Set->TrackBoneNames.Num() != RawAnimData.Num())
-		return FALSE;
-	for (INT I = 0; I < RawAnimData.Num(); ++I)
-	{
-		const FRawAnimSequenceTrack& Track = RawAnimData(I);
-		if (!Track.PosKeys.Num() || !Track.RotKeys.Num() ||
-			Track.KeyTimes.Num() != Max(Track.PosKeys.Num(), Track.RotKeys.Num()))
-			return FALSE;
-	}
-
-	// Do not repeat the source's lossy reduction on keys that are already shipped samples.
-	UAnimationCompressionAlgorithm::SeparateRawDataIntoTracks(RawAnimData, SequenceLength, TranslationData, RotationData);
-	UAnimationCompressionAlgorithm::BitwiseCompressAnimationTracks(this, ACF_None, ACF_None, TranslationData, RotationData);
-	return CompressedByteStream.Num() != 0;
-}
-#endif
-
 void UAnimationCompressionAlgorithm_BitwiseCompressOnly::DoReduction(
 	UAnimSequence* Sequence, USkeletalMesh*, const TArray<FBoneData>&)
 {

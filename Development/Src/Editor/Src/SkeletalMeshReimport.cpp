@@ -1,7 +1,6 @@
 #include "EnginePrivate.h"
 #include "UnSkeletalMesh.h"
 #include "EngineSkeletalMeshClasses.h"
-#include "../../UnrealEd/Inc/UnSkeletalMeshImport.h"
 #include "SkeletalMeshReimport.h"
 #if UE3_RETAIL_OPEN_FACEFX
 #include "UnRetailFaceFX.h"
@@ -46,43 +45,6 @@ UBOOL RemapBones(TArray<T>& Bones, const TArray<INT>& Map)
 	return TRUE;
 }
 IMPLEMENT_COMPARE_CONSTREF(BYTE, SkeletalMeshReimport, { return INT(A) - INT(B); })
-
-UBOOL RemapLODBones(FStaticLODModel& LOD, const TArray<INT>& Map)
-{
-	if (!RemapBones(LOD.ActiveBoneIndices, Map) || !RemapBones(LOD.RequiredBones, Map))
-		return FALSE;
-	for (INT I = 0; I < LOD.Chunks.Num(); ++I)
-		if (!RemapBones(LOD.Chunks(I).BoneMap, Map))
-			return FALSE;
-	Sort<USE_COMPARE_CONSTREF(BYTE, SkeletalMeshReimport)>(LOD.RequiredBones.GetData(), LOD.RequiredBones.Num());
-	return TRUE;
-}
-}
-
-UBOOL UE3::RetailEditor::AppendSkeletalMeshLOD(USkeletalMesh& Mesh, USkeletalMesh& ImportedLOD, const TArray<INT>& MaterialMap)
-{
-	if (!Mesh.LODModels.Num() || Mesh.LODModels.Num() != Mesh.LODInfo.Num() ||
-		ImportedLOD.LODModels.Num() != 1 || ImportedLOD.LODInfo.Num() != 1)
-		return FALSE;
-
-	FStaticLODModel& LOD = ImportedLOD.LODModels(0);
-	for (INT I = 0; I < LOD.Sections.Num(); ++I)
-	{
-		const INT Material = LOD.Sections(I).MaterialIndex;
-		if (!MaterialMap.IsValidIndex(Material) || !Mesh.Materials.IsValidIndex(MaterialMap(Material)))
-			return FALSE;
-	}
-	TArray<INT> BoneMap;
-	if (!BuildBoneMap(Mesh, ImportedLOD.RefSkeleton, BoneMap))
-		return FALSE;
-
-	ImportedLOD.PreEditChange(NULL);
-	if (!RemapLODBones(LOD, BoneMap))
-		return FALSE;
-	Mesh.LODModels.AddRawItem(TakeLOD(ImportedLOD.LODModels, 0));
-	FSkeletalMeshLODInfo& Info = Mesh.LODInfo(Mesh.LODInfo.AddItem(ImportedLOD.LODInfo(0)));
-	Info.LODMaterialMap = MaterialMap;
-	return TRUE;
 }
 
 void FSkeletalMeshReimport::Capture(USkeletalMesh& Mesh)
@@ -149,8 +111,12 @@ void FSkeletalMeshReimport::Restore(USkeletalMesh& Mesh)
 		for (INT I = 0; LODModels.Num(); ++I)
 		{
 			FStaticLODModel& LOD = LODModels(0);
-			if (RemapLODBones(LOD, Map))
+			UBOOL Valid = RemapBones(LOD.ActiveBoneIndices, Map) && RemapBones(LOD.RequiredBones, Map);
+			for (INT J = 0; Valid && J < LOD.Chunks.Num(); ++J)
+				Valid = RemapBones(LOD.Chunks(J).BoneMap, Map);
+			if (Valid)
 			{
+				Sort<USE_COMPARE_CONSTREF(BYTE, SkeletalMeshReimport)>(LOD.RequiredBones.GetData(), LOD.RequiredBones.Num());
 				Mesh.LODModels.AddRawItem(TakeLOD(LODModels, 0));
 				Mesh.LODInfo.AddItem(LODInfo(I));
 			}

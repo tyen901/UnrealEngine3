@@ -837,10 +837,6 @@ public:
 	virtual void PostLoad();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void BeginDestroy();
-#if UE3_RETAIL_TD
-	UBOOL DecodeCompressedRawTracks(TArray<FRawAnimSequenceTrack>& Tracks) const;
-	UBOOL RebuildCompressedRawTracks();
-#endif
 
 	/**
 	 * Used by various commandlets to purge editor only and platform-specific data from various objects
@@ -1058,9 +1054,6 @@ public:
 	UBOOL Reduce(class UAnimSet* AnimSet, class USkeletalMesh* SkelMesh, UBOOL bOutput);
 
 protected:
-#if UE3_RETAIL_TD
-	friend class UAnimSequence;
-#endif
 	/**
 	 * Implemented by child classes, this function reduces the number of keyframes in
 	 * the specified sequence, given the specified skeleton (if needed).

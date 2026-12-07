@@ -5,7 +5,6 @@
 
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
-#include "ScriptAssetPackage.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -13601,13 +13600,7 @@ UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBO
 	
 	if ( !bParseOnly && Success )
 	{
-#if UE3_RETAIL_TD
-		// Imported object constants and defaultproperties use canonical Script.Asset names.
-		if (GIsUCCMake && !bHeaders && LimitOuter)
-			Success = UE3::RetailEditor::LoadScriptAssetsForMake(*LimitOuter);
-#endif
-		if (Success)
-			Success = CompileScripts( AllClasses, Compiler, BaseClass, MakeSubclasses );
+		Success = CompileScripts( AllClasses, Compiler, BaseClass, MakeSubclasses );
 		if ( Success )
 		{
 			// Need to do this after CompileScripts.

@@ -4,7 +4,6 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
-#include "UnFullObjectExport.h"
 #include "UnScriptPatcher.h"
 
 //@todo: fix hardcoded lengths
@@ -1557,7 +1556,7 @@ FString UFloatProperty::GetCPPMacroType( FString& ExtendedTypeText ) const
 }
 void UFloatProperty::ExportTextItem( FString& ValueStr, const BYTE* PropertyValue, const BYTE* DefaultValue, UObject* Parent, INT PortFlags, EImportTextFormat ) const
 {
-	ValueStr += FString::Printf( (PortFlags & PPF_FullObjectHierarchy) ? TEXT("%.9g") : TEXT("%f"), *(FLOAT*)PropertyValue );
+	ValueStr += FString::Printf( TEXT("%f"), *(FLOAT*)PropertyValue );
 }
 const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UObject* Parent, FOutputDevice* ErrorText, EImportTextFormat ) const
 {
@@ -1566,14 +1565,12 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 
 	if ( *Buffer == TCHAR('+') || *Buffer == TCHAR('-') || *Buffer == TCHAR('.') || (*Buffer >= TCHAR('0') && *Buffer <= TCHAR('9')) )
 	{
-		TCHAR* End = NULL;
-		const FLOAT Value = (FLOAT)_tcstod(Buffer, &End);
-		if (End == Buffer)
+		// only import this value if Buffer is numeric
+		*(FLOAT*)Data = appAtof(Buffer);
+		while( *Buffer == TCHAR('+') || *Buffer == TCHAR('-') || *Buffer == TCHAR('.') || (*Buffer >= TCHAR('0') && *Buffer <= TCHAR('9')) )
 		{
-			return Buffer;
+			Buffer++;
 		}
-		*(FLOAT*)Data = Value;
-		Buffer = End;
 
 		if ( *Buffer == TCHAR('f') || *Buffer == TCHAR('F') )
 		{

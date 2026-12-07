@@ -5,8 +5,6 @@
 
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
-#include "UnSkeletalMesh.h"
-UBOOL HasT3DSourcePayload(UObject* Object);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassModelFactory();
@@ -445,25 +443,6 @@ static const INT ReadArrayIndex(UStruct *ObjectStruct, UClass* TopOuter, const T
  *
  * @return	NULL if the default values couldn't be imported
  */
-// The commandlet and full-level factory share the existing recursive parser.
-static ET3DObjectPass GT3DPass = T3D_Normal;
-static TArray<UObject*>* GT3DImported = NULL;
-
-UBOOL ImportT3DHierarchy(UObject* Owner, const TCHAR* Text, ET3DObjectPass Pass,
-	FFeedbackContext* Warn, TArray<UObject*>* Imported)
-{
-	TGuardValue<ET3DObjectPass> Scope(GT3DPass, Pass);
-	TGuardValue<TArray<UObject*>*> ImportedScope(GT3DImported, Imported);
-	FImportObjectParams Params;
-	Params.DestData = (BYTE*)Owner;
-	Params.SourceText = Text;
-	Params.ObjectStruct = Owner->GetClass();
-	Params.SubobjectRoot = Params.SubobjectOuter = Owner;
-	Params.Warn = Warn;
-	Params.bShouldCallEditChange = FALSE;
-	return ImportObjectProperties(Params) != NULL;
-}
-
 static const TCHAR* ImportProperties(
 	BYTE*						DestData,
 	const TCHAR*				SourceText,
@@ -509,7 +488,7 @@ static const TCHAR* ImportProperties(
 
 	// The PortFlags to use for all ImportText calls
 	DWORD PortFlags = PPF_Delimited | PPF_CheckReferences;
-	if (GIsImportingT3D && GT3DPass == T3D_Normal)
+	if (GIsImportingT3D)
 	{
 		PortFlags |= PPF_AttemptNonQualifiedSearch;
 	}
@@ -543,7 +522,6 @@ static const TCHAR* ImportProperties(
 
 	// Parse all objects stored in the actor.
 	// Build list of all text properties.
-	UBOOL Closed = FALSE;
 	UBOOL ImportedBrush = 0;
 	while( ParseLine( &SourceText, StrLine, TRUE ) )
 	{
@@ -556,13 +534,6 @@ static const TCHAR* ImportProperties(
 		if ( appStrlen(Str) == 0 )
 			continue;
 		
-		if (GT3DPass == T3D_Allocate)
-		{
-			const TCHAR* Header = Str;
-			if (!GetBEGIN(&Header, TEXT("Object")) && !GetEND(&Header, TEXT("Object")) &&
-				!GetEND(&Header, TEXT("TopLevelPackage")) && !GetBEGIN(&Header, TEXT("Brush")))
-				continue;
-		}
 		if( GetBEGIN(&Str,TEXT("Brush")) && ObjectStruct->IsChildOf(ABrush::StaticClass()) )
 		{
 			// If SubobjectOuter is NULL, we are importing defaults for a UScriptStruct's defaultproperties block
@@ -576,38 +547,23 @@ static const TCHAR* ImportProperties(
 			TCHAR BrushName[NAME_SIZE];
 			if( Parse( Str, TEXT("Name="), BrushName, NAME_SIZE ) )
 			{
-				UObject* BrushOuter = GT3DPass == T3D_Normal ? SubobjectRoot : SubobjectOuter;
-				UModel* ExistingBrush = FindObject<UModel>(BrushOuter, BrushName);
-				if (GT3DPass == T3D_Apply)
-				{
-					// Brush components can reference the model before its brush block.
-					UBOOL bEndBrush = FALSE;
-					while (ParseLine(&SourceText, StrLine, TRUE))
-					{
-						const TCHAR* Line = *StrLine;
-						if ((bEndBrush = GetEND(&Line, TEXT("Brush"))))
-							break;
-					}
-					if (!ExistingBrush || !bEndBrush)
-					{
-						Warn->Logf(NAME_Error, TEXT("Invalid T3D brush %s in %s"), BrushName, *BrushOuter->GetPathName());
-						return NULL;
-					}
-					ImportedBrush = TRUE;
-					continue;
-				}
-				if (ExistingBrush)
+				// If a brush with this name already exists in the
+				// level, rename the existing one.  This is necessary
+				// because we can't rename the brush we're importing without
+				// losing our ability to associate it with the actor properties
+				// that reference it.
+				UModel* ExistingBrush = FindObject<UModel>( SubobjectRoot, BrushName );
+				if( ExistingBrush )
 					ExistingBrush->Rename();
 
-				// Use the native polygon factory during allocation, before resolving references.
+				// Create model.
 #if UE3_RETAIL_TD
 				UFactory* ModelFactory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassModelFactory());
 #else
 				UModelFactory* ModelFactory = new UModelFactory;
 #endif
-				ModelFactory->FactoryCreateText(UModel::StaticClass(), BrushOuter, FName(BrushName, FNAME_Add, TRUE),
-					0, NULL, TEXT("t3d"), SourceText, SourceText + appStrlen(SourceText), Warn);
-				ImportedBrush = GT3DPass == T3D_Normal;
+				ModelFactory->FactoryCreateText( UModel::StaticClass(), SubobjectRoot, FName(BrushName, FNAME_Add, TRUE), 0, NULL, TEXT("t3d"), SourceText, SourceText+appStrlen(SourceText), Warn );
+				ImportedBrush = 1;
 			}
 		}
 		else if( GetBEGIN(&Str,TEXT("StaticMesh")))
@@ -885,7 +841,7 @@ static const TCHAR* ImportProperties(
 				}
 
 				// don't allow Actor-derived subobjects
-				if ( TemplateClass->IsChildOf(AActor::StaticClass()) && GT3DPass == T3D_Normal )
+				if ( TemplateClass->IsChildOf(AActor::StaticClass()) )
 				{
 					Warn->Logf(NAME_Error,TEXT("Cannot create subobjects from Actor-derived classes: %s"), *StrLine);
 					return NULL;
@@ -909,11 +865,6 @@ static const TCHAR* ImportProperties(
 					// if given a name, break it up along the ' so separate the class from the name
 					TArray<FString> Refs;
 					ArchetypeName.ParseIntoArray(&Refs, TEXT("'"), TRUE);
-					if (Refs.Num() != 2)
-					{
-						Warn->Logf(NAME_Error, TEXT("Invalid archetype: %s"), *ArchetypeName);
-						return NULL;
-					}
 					// find the class
 					UClass* ArchetypeClass = (UClass*)UObject::StaticFindObject(UClass::StaticClass(), ANY_PACKAGE, *Refs(0));
 					if (ArchetypeClass)
@@ -921,30 +872,6 @@ static const TCHAR* ImportProperties(
 						// if we had the class, find the archetype
 						// @fixme ronp subobjects: this _may_ need StaticLoadObject, but there is currently a bug in StaticLoadObject that it can't take a non-package pathname properly
 						Archetype = UObject::StaticFindObject(ArchetypeClass, ANY_PACKAGE, *Refs(1));
-						if (!Archetype && ComponentOwnerClass && ArchetypeClass->IsChildOf(UComponent::StaticClass()))
-						{
-							for (UClass* Owner = ComponentOwnerClass; Owner && !Archetype; Owner = Owner->GetSuperClass())
-							{
-								UObject* Defaults = Owner->GetDefaultObject();
-								if (!Defaults || Refs(1) != Defaults->GetPathName() + TEXT(".") + TemplateName.ToString())
-								{
-									continue;
-								}
-								for (UClass* DeclaringClass = Owner; DeclaringClass && !Archetype;
-									DeclaringClass = DeclaringClass->GetSuperClass())
-								{
-									Archetype = UObject::StaticFindObjectFast(ArchetypeClass, DeclaringClass->GetDefaultObject(), TemplateName, TRUE);
-									if (Archetype && Archetype->GetClass() != ArchetypeClass)
-									{
-										Archetype = NULL;
-										break;
-									}
-								}
-							}
-						}
-						if (!Archetype && GT3DPass == T3D_Apply)
-							Archetype = UObject::StaticLoadObject(ArchetypeClass, NULL, *Refs(1), NULL, LOAD_NoWarn, NULL);
-
 					}
 				}
 				else
@@ -953,28 +880,7 @@ static const TCHAR* ImportProperties(
 				}
 
 				UObject* ExistingObject;
-				ExistingObject = UObject::StaticFindObjectFast(UObject::StaticClass(), SubobjectOuter, ObjectName);
-#if UE3_RETAIL_TD
-				INT SourceData = 0;
-				if (GT3DPass == T3D_Allocate && Parse(Str, TEXT("SourceData="), SourceData) && SourceData &&
-					(!ExistingObject || !HasT3DSourcePayload(ExistingObject)))
-				{
-					Warn->Logf(NAME_Error, TEXT("Import raw source first for %s.%s (%s)"),
-						*SubobjectOuter->GetPathName(), *ObjectName.ToString(), *TemplateClass->GetName());
-					return NULL;
-				}
-#endif
-				if (GT3DPass != T3D_Normal && ExistingObject && ExistingObject->GetClass() != TemplateClass)
-				{
-					Warn->Logf(NAME_Error, TEXT("T3D class conflict for %s: %s"), *ExistingObject->GetFullName(), *StrLine);
-					return NULL;
-				}
-				if (GT3DPass == T3D_Apply && (!ExistingObject || (ArchetypeName.Len() && !Archetype)))
-				{
-					Warn->Logf(NAME_Error, TEXT("Unresolved T3D identity or archetype: %s"), *StrLine);
-					return NULL;
-				}
-				if (GT3DPass == T3D_Normal && ExistingObject)
+				if ((ExistingObject = FindObject<UObject>(SubobjectOuter, *ObjectName.ToString())) != NULL)
 				{
 					// if we're overriding a subobject declared in a parent class, we should already have an object with that name that
 					// was instanced when ComponentOwnerClass's CDO was initialized; if so, it's archetype should be the BaseTemplate.  If it
@@ -999,13 +905,7 @@ static const TCHAR* ImportProperties(
 				}
 
 				// Propagate object flags to the sub object.
-				EObjectFlags NewFlags = SubobjectOuter->GetMaskedFlags(RF_PropagateToSubObjects);
-				if (GT3DPass != T3D_Normal)
-				{
-					QWORD SavedFlags;
-					if (Parse(Str, TEXT("Flags="), SavedFlags))
-						NewFlags = SavedFlags & RF_Load & ~(RF_LoadContextFlags | RF_ClassDefaultObject | RF_Native | RF_HasStack);
-				}
+				const EObjectFlags NewFlags = SubobjectOuter->GetMaskedFlags( RF_PropagateToSubObjects );
 
 				// disable object instancing if we're importing default properties; it will happen later in ImportDefaultProperties()
 				UBOOL bWasInstancingObjects = InstanceGraph.IsObjectInstancingEnabled();
@@ -1015,7 +915,7 @@ static const TCHAR* ImportProperties(
 				}
 
 				// create the subobject
-				TemplateObject = GT3DPass != T3D_Normal && ExistingObject ? ExistingObject : ConstructObject<UObject>(
+				TemplateObject = ConstructObject<UObject>(
 					TemplateClass,
 					SubobjectOuter,
 					ObjectName,
@@ -1025,16 +925,8 @@ static const TCHAR* ImportProperties(
 					&InstanceGraph
 					);
 
-				if (GT3DPass != T3D_Normal)
-				{
-					TemplateObject->SetFlags(NewFlags);
-					if (GT3DPass == T3D_Apply && Archetype && TemplateObject->GetArchetype() != Archetype)
-						TemplateObject->SetArchetype(Archetype, FALSE, &InstanceGraph);
-				}
-
 				InstanceGraph.EnableObjectInstancing(bWasInstancingObjects);
 				// replace any already-overridden non-component subobjects with their new instances in this subobject
-				if (GT3DPass == T3D_Normal)
 				{
 					FArchiveReplaceObjectRef<UObject> ReplaceAr(TemplateObject, *InstanceGraph.GetSourceToDestinationMap(), FALSE, FALSE, TRUE);
 				}
@@ -1047,12 +939,9 @@ static const TCHAR* ImportProperties(
 					}
 
 					// replace all properties in the class we're importing with to the original subobject with the new subobject
-					if (GT3DPass == T3D_Normal)
-					{
-						TMap<UObject*, UObject*> ReplacementMap;
-						ReplacementMap.Set(Archetype, TemplateObject);
-						FArchiveReplaceObjectRef<UObject> ReplaceAr(SubobjectOuter, ReplacementMap, FALSE, FALSE, TRUE);
-					}
+					TMap<UObject*, UObject*> ReplacementMap;
+					ReplacementMap.Set(Archetype, TemplateObject);
+					FArchiveReplaceObjectRef<UObject> ReplaceAr(SubobjectOuter, ReplacementMap, FALSE, FALSE, TRUE);
 
 					InstanceGraph.AddObjectPair(TemplateObject, Archetype);
 				}
@@ -1087,9 +976,9 @@ static const TCHAR* ImportProperties(
 
 			SubobjectOuter->ImportCustomProperties(Str, Warn);
 		}
-		else if( GetEND(&Str,TEXT("Actor")) || GetEND(&Str,TEXT("DefaultProperties")) || GetEND(&Str,TEXT("structdefaultproperties")) || (GetEND(&Str,TEXT("Object")) && Depth) || (GT3DPass != T3D_Normal && !Depth && GetEND(&Str,TEXT("TopLevelPackage"))) )
+		else if( GetEND(&Str,TEXT("Actor")) || GetEND(&Str,TEXT("DefaultProperties")) || GetEND(&Str,TEXT("structdefaultproperties")) || (GetEND(&Str,TEXT("Object")) && Depth) )
 		{
-			Closed = TRUE;
+			// End of properties.
 			break;
 		}
 		else
@@ -1473,7 +1362,6 @@ static const TCHAR* ImportProperties(
 
 								if ( bFailedImport )
 								{
-									if (GT3DPass == T3D_Apply) { Warn->Logf(NAME_Error, TEXT("%s: %s"), *SubobjectOuter->GetPathName(), *StrLine); return NULL; }
 									if ( ImportError.Len() )
 									{
 										TArray<FString> ImportErrors;
@@ -1588,7 +1476,6 @@ static const TCHAR* ImportProperties(
 
 								if( bFailedImport )
 								{
-									if (GT3DPass == T3D_Apply) { Warn->Logf(NAME_Error, TEXT("%s: %s"), *SubobjectOuter->GetPathName(), *StrLine); return NULL; }
 									if( ImportError.Len() )
 									{
 										TArray<FString> ImportErrors;
@@ -1634,29 +1521,21 @@ static const TCHAR* ImportProperties(
 		}
 	}
 
-	if (GT3DPass != T3D_Normal && !Closed && (Depth || SubobjectOuter->IsA(UPackage::StaticClass())))
-	{
-		Warn->Logf(NAME_Error, TEXT("Unterminated T3D object in %s"), *SubobjectOuter->GetPathName());
-		return NULL;
-	}
-
 	// Prepare brush.
 	if( ImportedBrush && ObjectStruct->IsChildOf(ABrush::StaticClass()) )
 	{
 		check(GIsEditor);
 		ABrush* Actor = (ABrush*)DestData;
-		if (!Actor->BrushComponent || !Actor->Brush)
+		check(Actor->BrushComponent);
+		if( Actor->IsStatic() )
 		{
-			Warn->Logf(NAME_Error, TEXT("Could not resolve the imported brush and component for %s"), *Actor->GetPathName());
-			return NULL;
-		}
-		if (Actor->IsStatic() && !Actor->IsAVolume())
-		{
+			// Prepare static brush.
 			Actor->SetFlags       ( RF_NotForClient | RF_NotForServer );
 			Actor->Brush->SetFlags( RF_NotForClient | RF_NotForServer );
 		}
-		else if (!Actor->IsStatic())
+		else
 		{
+			// Prepare moving brush.
 			FBSPOps::csgPrepMovingBrush( Actor );
 		}
 	}
@@ -1811,7 +1690,7 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
 		InParams.Warn->SetContext(ContextSupplier);
 	}
 
-	if ( GT3DPass == T3D_Normal && InParams.bShouldCallEditChange && InParams.SubobjectOuter != NULL && GIsUCCMake == FALSE )
+	if ( InParams.bShouldCallEditChange && InParams.SubobjectOuter != NULL && GIsUCCMake == FALSE )
 	{
 		InParams.SubobjectOuter->PreEditChange(NULL);
 	}
@@ -1829,14 +1708,6 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
  	FObjectInstancingGraph TempGraph; 
 	FObjectInstancingGraph& InstanceGraph = CurrentInstanceGraph ? *CurrentInstanceGraph : TempGraph;
 
-#if UE3_RETAIL_TD
-	USkeletalMesh* Mesh = GT3DPass == T3D_Apply ? Cast<USkeletalMesh>(InParams.SubobjectOuter) : NULL;
-	UMetaData* MeshSource = Mesh ? Mesh->GetOutermost()->GetMetaData() : NULL;
-	TArray<FSkeletalMeshLODInfo> BuiltLODInfo;
-	if (MeshSource && MeshSource->HasValue(Mesh, TEXT("TdAuthoredSkeletalMeshSource")))
-		BuiltLODInfo = Mesh->LODInfo;
-#endif
-
 	// Parse the object properties.
 	const TCHAR* NewSourceText =
 		ImportProperties(
@@ -1852,44 +1723,7 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
 			InstanceGraph
 			);
 
-#if UE3_RETAIL_TD
-	if (NewSourceText && BuiltLODInfo.Num())
-	{
-		if (Mesh->LODInfo.Num() != BuiltLODInfo.Num())
-		{
-			InParams.Warn->Logf(NAME_Error, TEXT("Skeletal mesh T3D LOD count differs from source: %s"), *Mesh->GetPathName());
-			NewSourceText = NULL;
-		}
-		for (INT LOD = 0; NewSourceText && LOD < BuiltLODInfo.Num(); ++LOD)
-		{
-			FSkeletalMeshLODInfo& Info = Mesh->LODInfo(LOD);
-			// The typed importer owns indices; native text still owns the settings at those indices.
-			Info.LODMaterialMap = BuiltLODInfo(LOD).LODMaterialMap;
-			const FString Key = FString::Printf(TEXT("TdAuthoredSkeletalMeshSectionOrdinals%d"), LOD);
-			const FString& Ordinals = MeshSource->GetValue(Mesh, *Key);
-			if (!Info.bEnableShadowCasting.Num())
-				continue;
-			TArray<FString> Sections;
-			Ordinals.ParseIntoArray(&Sections, TEXT(","), TRUE);
-			const TArray<UBOOL> SourceShadows = Info.bEnableShadowCasting;
-			Info.bEnableShadowCasting.Empty(Sections.Num());
-			if (Sections.Num() != Mesh->LODModels(LOD).Sections.Num())
-				NewSourceText = NULL;
-			for (INT I = 0; NewSourceText && I < Sections.Num(); ++I)
-			{
-				const INT SourceSection = appAtoi(*Sections(I));
-				if (!SourceShadows.IsValidIndex(SourceSection))
-					NewSourceText = NULL;
-				else
-					Info.bEnableShadowCasting.AddItem(SourceShadows(SourceSection));
-			}
-			if (!NewSourceText)
-				InParams.Warn->Logf(NAME_Error, TEXT("Unresolved skeletal shadow sections at LOD %d: %s"), LOD, *Mesh->GetPathName());
-		}
-	}
-#endif
-
-	if ( InParams.SubobjectOuter != NULL && GT3DPass != T3D_Allocate )
+	if ( InParams.SubobjectOuter != NULL )
 	{
 		check(InParams.SubobjectRoot);
 
@@ -1916,10 +1750,7 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
 				InParams.SubobjectOuter, CurrentInstanceGraph);
 		}
 
-		if (GT3DPass == T3D_Apply && GT3DImported && InParams.Depth && NewSourceText)
-			GT3DImported->AddItem(InParams.SubobjectOuter);
-
-		if ( GT3DPass == T3D_Normal && InParams.bShouldCallEditChange && !GIsUCCMake )
+		if ( InParams.bShouldCallEditChange && !GIsUCCMake )
 		{
 			// notify the object that it has just been imported
 			InParams.SubobjectOuter->PostEditImport();

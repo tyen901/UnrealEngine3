@@ -5,10 +5,7 @@
 
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
-#include "UnFullObjectExport.h"
 #include "EngineMeshClasses.h"
-#include "EngineAnimClasses.h"
-#include "EngineSoundClasses.h"
 #include "EngineSequenceClassesProfile.h"
 #include "EngineMaterialClasses.h"
 #include "UnTerrain.h"
@@ -266,49 +263,20 @@ void UObjectExporterT3D::InitializeIntrinsicPropertyValues()
 	new(FormatDescription)FString(TEXT("Unreal object text"));
 	new(FormatExtension)FString(TEXT("COPY"));
 	new(FormatDescription)FString(TEXT("Unreal object text"));
-}
 #if UE3_RETAIL_TD
-// Native bulk is not a reflected property. Require the typed native import only
-// for records whose source really contains that payload (not empty templates).
-UBOOL HasT3DSourcePayload(UObject* Object)
-{
-	if (UTexture2D* T = Cast<UTexture2D>(Object)) return T->Mips.Num() || T->SourceArt.GetBulkDataSize();
-	if (UStaticMesh* M = Cast<UStaticMesh>(Object)) return M->LODModels.Num() != 0;
-	if (USkeletalMesh* M = Cast<USkeletalMesh>(Object)) return M->LODModels.Num() != 0;
-	if (USoundNodeWave* S = Cast<USoundNodeWave>(Object)) return S->RawData.GetBulkDataSize() || S->CompressedPCData.GetBulkDataSize();
-	if (UTextureMovie* M = Cast<UTextureMovie>(Object)) return M->Data.GetBulkDataSize() != 0;
-	return FALSE;
-}
+	new(FormatExtension)FString(TEXT("T3DPKG"));
+	new(FormatDescription)FString(TEXT("Unreal package object text"));
 #endif
-
+}
 UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
 {
 #if UE3_RETAIL_TD
 	const FString ObjectName = Object->GetName();
-	UComponent* Component = Cast<UComponent>(Object);
-	const FString TemplateName = Component ? Component->GetInstanceMapName().ToString() : ObjectName;
 	UObject* Archetype = Object->GetArchetype();
-	Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s ObjName=%s Archetype=%s'%s' Flags=%llu%s\r\n"),
-		appSpc(TextIndent), *Object->GetClass()->GetPathName(), *TemplateName, *ObjectName,
-		*Archetype->GetClass()->GetName(), *Archetype->GetPathName(), Object->GetMaskedFlags(RF_Load),
-		(PortFlags & PPF_FullObjectHierarchy) && HasT3DSourcePayload(Object) ? TEXT(" SourceData=1") : TEXT(""));
-	if (UAnimSequence* Sequence = (PortFlags & PPF_Copy) ? NULL : Cast<UAnimSequence>(Object))
-	{
-		const UBOOL NeedsDecodedTracks = !Sequence->RawAnimData.Num();
-		if (NeedsDecodedTracks && !Sequence->DecodeCompressedRawTracks(Sequence->RawAnimData))
-			appErrorf(TEXT("Cannot decode native animation tracks for %s"), *Sequence->GetPathName());
-
-		// The reflected raw tracks are editable; cooked offsets alone are not source data.
-		TArray<INT> SavedOffsets;
-		TArray<INT>& Offsets = Sequence->CompressedTrackOffsets;
-		Exchange(Offsets, SavedOffsets);
-		ExportObjectInner(Context, Object, Ar, PortFlags);
-		Exchange(Offsets, SavedOffsets);
-		if (NeedsDecodedTracks)
-			Sequence->RawAnimData.Empty();
-	}
-	else
-		ExportObjectInner(Context, Object, Ar, PortFlags);
+	Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s ObjName=%s Archetype=%s'%s'\r\n"),
+		appSpc(TextIndent), *Object->GetClass()->GetName(), *ObjectName, *ObjectName,
+		*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
+	ExportObjectInner(Context, Object, Ar, PortFlags);
 	Ar.Logf(TEXT("%sEnd Object\r\n"), appSpc(TextIndent));
 #else
 	EmitBeginObject(Ar, Object, PortFlags);
@@ -319,53 +287,6 @@ UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, 
 	return TRUE;
 }
 IMPLEMENT_CLASS(UObjectExporterT3D);
-
-#if UE3_RETAIL_TD
-void UPackageExporterT3D::InitializeIntrinsicPropertyValues()
-{
-	SupportedClass = UPackage::StaticClass();
-	bText = TRUE;
-	PreferredFormatIndex = FormatExtension.AddItem(TEXT("T3DPKG"));
-	FormatDescription.AddItem(TEXT("Unreal package text"));
-}
-
-UBOOL UPackageExporterT3D::ExportText(const FExportObjectInnerContext* Context, UObject* Object,
-	const TCHAR*, FOutputDevice& Ar, FFeedbackContext*, DWORD PortFlags)
-{
-	Ar.Logf(TEXT("Begin TopLevelPackage Name=%s\r\n"), *Object->GetName());
-	ExportObjectInner(Context, Object, Ar, (PortFlags & ~PPF_ExportsNotFullyQualified) | PPF_FullObjectHierarchy);
-	Ar.Logf(TEXT("End TopLevelPackage\r\n"));
-	return TRUE;
-}
-IMPLEMENT_CLASS(UPackageExporterT3D);
-namespace UE3::RetailEditor
-{
-	UClass* StaticClassPackageExporterT3D() { return UPackageExporterT3D::StaticClass(); }
-
-	template<typename T> static void BindT3DExporterDefaults()
-	{
-		UClass* Class = T::StaticClass();
-		T* Defaults = Class->GetDefaultObject<T>();
-		if (ULinkerLoad* Linker = Defaults->GetLinker())
-			Linker->Preload(Defaults);
-		Class->ConditionalLink();
-		Defaults->FormatExtension.Empty();
-		Defaults->FormatDescription.Empty();
-		Defaults->InitializeIntrinsicPropertyValues();
-	}
-
-	void BindBatchT3DExporterDefaults()
-	{
-		// Cooked startup need not retain editor-only exporter metadata.
-		BindT3DExporterDefaults<UObjectExporterT3D>();
-		BindT3DExporterDefaults<UPackageExporterT3D>();
-		BindT3DExporterDefaults<ULevelExporterT3D>();
-		BindT3DExporterDefaults<UModelExporterT3D>();
-		BindT3DExporterDefaults<UPolysExporterT3D>();
-		BindT3DExporterDefaults<UTerrainExporterT3D>();
-	}
-}
-#endif
 
 /*------------------------------------------------------------------------------
 	UPolysExporterT3D implementation.
@@ -463,15 +384,16 @@ UBOOL UModelExporterT3D::ExportText( const FExportObjectInnerContext* Context, U
 	UModel* Model = CastChecked<UModel>( Object );
 
 #if UE3_RETAIL_TD
+	// The cooked model can carry BSP nodes but no editor polygons.
 	TGuardValue<UPolys*> RestorePolys(Model->Polys, Model->Polys);
-	if (Model->Nodes.Num() && (!Model->Polys || !Model->Polys->Element.Num()))
+	if (!Model->Polys || (Model->Polys->Element.Num() == 0 && Model->Nodes.Num() != 0))
 	{
 		Model->Polys = new(GetTransientPackage()) UPolys;
-		GEditor->bspBuildFPolys(Model, FALSE, 0);
+		if (Model->Nodes.Num())
+			GEditor->bspBuildFPolys(Model, FALSE, 0);
 	}
 #endif
 	Ar.Logf( TEXT("%sBegin Brush Name=%s\r\n"), appSpc(TextIndent), *Model->GetName() );
-	if (Model->Polys)
 		UExporter::ExportToOutputDevice( Context, Model->Polys, NULL, Ar, Type, TextIndent+3, PortFlags );
 //		ExportObjectInner( Context, Model, Ar, PortFlags | PPF_ExportsNotFullyQualified );
 	Ar.Logf( TEXT("%sEnd Brush\r\n"), appSpc(TextIndent) );
@@ -525,33 +447,6 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	}
 
 	TextIndent += 3;
-	if (bAllActors)
-	{
-		PortFlags = (PortFlags & ~PPF_ExportsNotFullyQualified) | PPF_FullObjectHierarchy;
-		Ar.Logf(TEXT("%sBegin WorldObjects\r\n"), appSpc(TextIndent));
-		AWorldInfo* Info = World->GetWorldInfo();
-		for (INT I = 0; I < Info->StreamingLevels.Num(); ++I)
-		{
-			ULevelStreaming* Stream = Info->StreamingLevels(I);
-			if (Stream && Stream->GetOuter() == World && !Stream->HasAnyFlags(RF_TagImp))
-			{
-				UExporter::ExportToOutputDevice(Context, Stream, NULL, Ar, TEXT("T3D"), TextIndent+3, PortFlags);
-				Stream->SetFlags(RF_TagImp);
-			}
-		}
-		Ar.Logf(TEXT("%sEnd WorldObjects\r\n%sBegin LevelSequences\r\n"), appSpc(TextIndent), appSpc(TextIndent));
-		for (INT I = 0; I < Level->GameSequences.Num(); ++I)
-		{
-			USequence* Sequence = Level->GameSequences(I);
-			Ar.Logf(TEXT("%sGameSequence=%s\r\n"), appSpc(TextIndent+3), Sequence ? *Sequence->GetPathName() : TEXT("None"));
-			if (Sequence && !Sequence->HasAnyFlags(RF_TagImp))
-			{
-				UExporter::ExportToOutputDevice(Context, Sequence, NULL, Ar, TEXT("T3D"), TextIndent+3, PortFlags);
-				Sequence->SetFlags(RF_TagImp);
-			}
-		}
-		Ar.Logf(TEXT("%sEnd LevelSequences\r\n"), appSpc(TextIndent));
-	}
 	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
 	{
 		AActor* Actor = Level->Actors(ActorIndex);
@@ -574,7 +469,7 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 		Ar.Logf(TEXT("%sBegin Actor Class=%s Name=%s Archetype=%s'%s'\r\n"),
 			appSpc(TextIndent), *Actor->GetClass()->GetName(), *Actor->GetName(),
 			*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
-		ExportObjectInner(Context, Actor, Ar, bAllActors ? PortFlags : (PortFlags | PPF_ExportsNotFullyQualified));
+		ExportObjectInner(Context, Actor, Ar, PortFlags | PPF_ExportsNotFullyQualified);
 		Ar.Logf(TEXT("%sEnd Actor\r\n"), appSpc(TextIndent));
 	}
 	TextIndent -= 3;
@@ -583,7 +478,7 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	TextIndent -= 3;
 
 	Ar.Logf(TEXT("%sBegin Surface\r\n"), appSpc(TextIndent));
-	const UModel* Model = Level->Model;
+	UModel* Model = Level->Model;
 	for (INT SurfaceIndex = 0; Model && SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
 	{
 		const FBspSurf& Surface = Model->Surfs(SurfaceIndex);
@@ -3196,9 +3091,9 @@ UBOOL USequenceExporterT3D::ExportText(const FExportObjectInnerContext* Context,
 	const auto ExportSequenceObject = [&](USequenceObject* SequenceObject, DWORD Flags)
 	{
 		UObject* Archetype = SequenceObject->GetArchetype();
-		Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s Archetype=%s'%s' Flags=%llu\r\n"),
+		Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s Archetype=%s'%s'\r\n"),
 			appSpc(TextIndent), *SequenceObject->GetClass()->GetName(), *SequenceObject->GetName(),
-			*Archetype->GetClass()->GetName(), *Archetype->GetPathName(), SequenceObject->GetMaskedFlags(RF_Load));
+			*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
 		ExportObjectInner(Context, SequenceObject, Ar, Flags);
 		Ar.Logf(TEXT("%sEnd Object\r\n"), appSpc(TextIndent));
 	};

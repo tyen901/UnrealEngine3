@@ -215,12 +215,6 @@ UMaterialInstance::UMaterialInstance() :
 
 void UMaterialInstance::InitResources()
 {
-#if UE3_RETAIL_TD
-	// The render proxy's fallback is not needed to inspect the serialized parent.
-	if (GForceMinimalShaderCompilation)
-		return;
-#endif
-
 	// Find the instance's parent.
 	UMaterialInterface* SafeParent = NULL;
 	if(Parent)
@@ -1130,8 +1124,7 @@ void UMaterialInstance::UpdateStaticPermutation()
 void UMaterialInstance::InitStaticPermutation()
 {
 #if UE3_RETAIL_TD
-	// Full T3D import supplies both serialized platform sets, not an editor change to the high set.
-	if (Parent && bHasStaticPermutationResource && !GIsImportingT3D)
+	if (Parent && bHasStaticPermutationResource)
 	{
 		FStaticParameterSet UpdatedStaticParameters;
 		GetStaticParameterValues(&UpdatedStaticParameters);
@@ -1759,158 +1752,6 @@ void UMaterialInstance::PreSave()
 #endif
 }
 
-#if UE3_RETAIL_TD
-namespace
-{
-FString QuoteStaticParameterName(FName Name)
-{
-	return Name.GetNameString().Replace(TEXT("\\"), TEXT("\\\\")).Replace(TEXT("\""), TEXT("\\\""))
-		.Replace(TEXT("\r"), TEXT("\\r")).Replace(TEXT("\n"), TEXT("\\n"));
-}
-
-UBOOL ReadStaticParameterName(const TCHAR*& Text, FName& Name)
-{
-	while (appIsWhitespace(*Text))
-		++Text;
-	if (*Text != TEXT('"'))
-		return FALSE;
-	++Text;
-	FString Spelling;
-	while (*Text && *Text != TEXT('"'))
-	{
-		TCHAR Character = *Text++;
-		if (Character == TEXT('\\'))
-		{
-			Character = *Text;
-			if (Character == TEXT('n')) Character = TEXT('\n');
-			else if (Character == TEXT('r')) Character = TEXT('\r');
-			else if (Character != TEXT('\\') && Character != TEXT('"')) return FALSE;
-			++Text;
-		}
-		Spelling += Character;
-	}
-	if (*Text != TEXT('"') || !Spelling.Len())
-		return FALSE;
-	++Text;
-	FString NumberText;
-	if (!ParseToken(Text, NumberText, FALSE) || NumberText.Len() > 11)
-		return FALSE;
-	const TCHAR* Digit = *NumberText;
-	if (*Digit == TEXT('-')) ++Digit;
-	if (!*Digit) return FALSE;
-	for (; *Digit; ++Digit)
-		if (!appIsDigit(*Digit)) return FALSE;
-	const SQWORD Number = appAtoi64(*NumberText);
-	if (Number < -static_cast<SQWORD>(MAXINT) - 1 || Number > MAXINT)
-		return FALSE;
-	// Import the serialized name number without inferring it from a literal suffix.
-	const std::u16string Spelling16(*Spelling, *Spelling + Spelling.Len());
-	Name = UE3::Core::GetWindowsProcessNamePool().Make(Spelling16, static_cast<INT>(Number), FNAME_Add, false);
-	return TRUE;
-}
-
-UBOOL ReadStaticParameterGuid(const FString& Token, FGuid& Guid)
-{
-	for (const TCHAR* Digit = *Token; *Digit; ++Digit)
-		if (!appIsDigit(*Digit) && !(*Digit >= TEXT('a') && *Digit <= TEXT('f')) &&
-			!(*Digit >= TEXT('A') && *Digit <= TEXT('F')))
-			return FALSE;
-	return Guid.InitFromString(Token);
-}
-
-UBOOL ReadStaticParameterSet(const TCHAR*& Text, FStaticParameterSet& Set)
-{
-	FString Token;
-	if (!ParseToken(Text, Token, FALSE) || !ReadStaticParameterGuid(Token, Set.BaseMaterialId))
-		return FALSE;
-	while (ParseToken(Text, Token, FALSE))
-	{
-		if (Token == TEXT("End"))
-			return TRUE;
-		const UBOOL bSwitch = Token == TEXT("Switch");
-		if (!bSwitch && Token != TEXT("Mask"))
-			return FALSE;
-		FName Name(NAME_None);
-		FGuid Guid;
-		FString Bits;
-		if (!ReadStaticParameterName(Text, Name) || !ParseToken(Text, Token, FALSE) ||
-			!ReadStaticParameterGuid(Token, Guid) || !ParseToken(Text, Bits, FALSE) ||
-			Bits.Len() != (bSwitch ? 2 : 5))
-			return FALSE;
-		for (INT Index = 0; Index < Bits.Len(); ++Index)
-			if (Bits[Index] != TEXT('0') && Bits[Index] != TEXT('1')) return FALSE;
-		const auto Bit = [&Bits](INT Index) { return Bits[Index] == TEXT('1'); };
-		if (bSwitch)
-			Set.StaticSwitchParameters.AddItem(FStaticSwitchParameter(Name, Bit(1), Bit(0), Guid));
-		else
-			Set.StaticComponentMaskParameters.AddItem(FStaticComponentMaskParameter(
-				Name, Bit(1), Bit(2), Bit(3), Bit(4), Bit(0), Guid));
-	}
-	return FALSE;
-}
-}
-
-void UMaterialInstance::ExportCustomProperties(FOutputDevice& Out, UINT Indent)
-{
-	Super::ExportCustomProperties(Out, Indent);
-	if (HasAnyFlags(RF_ClassDefaultObject))
-		return;
-	Out.Logf(TEXT("%sCustomProperties StaticPermutation"), appSpc(Indent));
-	if (bHasStaticPermutationResource)
-	{
-		for (const FStaticParameterSet* Set : StaticParameters)
-		{
-			Out.Logf(TEXT(" %s"), *Set->BaseMaterialId.String());
-			for (INT Index = 0; Index < Set->StaticSwitchParameters.Num(); ++Index)
-			{
-				const FStaticSwitchParameter& P = Set->StaticSwitchParameters(Index);
-				Out.Logf(TEXT(" Switch \"%s\" %d %s %d%d"), *QuoteStaticParameterName(P.ParameterName),
-					P.ParameterName.GetNumber(), *P.ExpressionGUID.String(), !!P.bOverride, !!P.Value);
-			}
-			for (INT Index = 0; Index < Set->StaticComponentMaskParameters.Num(); ++Index)
-			{
-				const FStaticComponentMaskParameter& P = Set->StaticComponentMaskParameters(Index);
-				Out.Logf(TEXT(" Mask \"%s\" %d %s %d%d%d%d%d"), *QuoteStaticParameterName(P.ParameterName),
-					P.ParameterName.GetNumber(), *P.ExpressionGUID.String(), !!P.bOverride, !!P.R, !!P.G, !!P.B, !!P.A);
-			}
-			Out.Log(TEXT(" End"));
-		}
-	}
-	else
-	{
-		Out.Log(TEXT(" None"));
-	}
-	Out.Log(TEXT("\r\n"));
-}
-
-void UMaterialInstance::ImportCustomProperties(const TCHAR* SourceText, FFeedbackContext* Warn)
-{
-	if (!ParseCommand(&SourceText, TEXT("StaticPermutation")))
-	{
-		Super::ImportCustomProperties(SourceText, Warn);
-		return;
-	}
-	FStaticParameterSet Sets[ARRAY_COUNT(StaticParameters)];
-	const UBOOL bHasPermutation = !ParseCommand(&SourceText, TEXT("None"));
-	UBOOL bValid = !HasAnyFlags(RF_ClassDefaultObject);
-	if (bHasPermutation)
-	{
-		for (FStaticParameterSet& Set : Sets)
-			bValid = bValid && ReadStaticParameterSet(SourceText, Set);
-	}
-	while (appIsWhitespace(*SourceText))
-		++SourceText;
-	if (!bValid || *SourceText)
-	{
-		Warn->Logf(NAME_Error, TEXT("Invalid static material parameters for %s"), *GetPathName());
-		return;
-	}
-	for (INT Slot = 0; Slot < ARRAY_COUNT(StaticParameters); ++Slot)
-		*StaticParameters[Slot] = Sets[Slot];
-	bHasStaticPermutationResource = bHasPermutation;
-}
-#endif
-
 void UMaterialInstance::Serialize(FArchive& Ar)
 {
 #if UE3_RETAIL_TD
@@ -2054,10 +1895,6 @@ void UMaterialInstance::PostLoad()
 {
 #if UE3_RETAIL_TD
 	Super::PostLoad();
-	// Preserve both permutations read by Serialize instead of normalizing and compiling them.
-	if (GForceMinimalShaderCompilation)
-		return;
-
 	if (bHasStaticPermutationResource && !Parent)
 	{
 		bHasStaticPermutationResource = FALSE;
@@ -2208,13 +2045,15 @@ UBOOL UMaterialInstance::IsReadyForFinishDestroy()
 
 void UMaterialInstance::FinishDestroy()
 {
-	// An instance can cross editor/game load contexts before it is collected.
-	for (INT Index = 0; Index < ARRAY_COUNT(Resources); ++Index)
+	if(!GIsUCCMake&&!HasAnyFlags(RF_ClassDefaultObject))
 	{
-		if (FMaterialInstanceResource* Resource = Resources[Index])
+		BeginCleanup(Resources[0]);
+		if(GIsEditor)
 		{
-			Resources[Index] = NULL;
-			BeginCleanup(Resource);
+			BeginCleanup(Resources[1]);
+#if !UE3_RETAIL_TD
+			BeginCleanup(Resources[2]);
+#endif
 		}
 	}
 
