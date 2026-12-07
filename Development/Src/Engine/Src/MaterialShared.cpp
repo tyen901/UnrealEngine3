@@ -6937,6 +6937,10 @@ UBOOL FMaterial::CompileShaderMap(
 	 UBOOL bForceCompile, 
 	 UBOOL bDebugDump)
 {
+#if !CONSOLE
+	// Load cached maps before a new map can register with compilation still pending.
+	GetLocalShaderCache(Platform);
+#endif
 	FMaterialShaderMap* ExistingShaderMap = NULL;
 
 	// if we want to force compile the material, there's no reason to check for an existing one
