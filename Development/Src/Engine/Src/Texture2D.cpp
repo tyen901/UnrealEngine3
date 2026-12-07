@@ -3,6 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include <alpha.h>
+#include <colourblock.h>
+#endif
+
 #include "EnginePrivate.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP && PLATFORM_32BITS
@@ -2038,6 +2043,257 @@ void UTexture2D::SetCompressedSourceArt( const void* CompressedData, INT DataSiz
 	bIsSourceArtUncompressed = FALSE;
 #endif
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+FString RetailTextureBulkFilename(const UTexture2D& Source, const FString& PackedRoot,
+	const FString& PackedBulkPackage)
+{
+	if (!PackedRoot.Len())
+		return FString();
+	FString Root = appConvertRelativePathToFull(PackedRoot);
+	if (!Root.EndsWith(PATH_SEPARATOR))
+		Root += PATH_SEPARATOR;
+
+	if (Source.TextureFileCacheName != NAME_None)
+	{
+		const FString CacheName = Source.TextureFileCacheName.ToString();
+		return FIsValidXString(CacheName, INVALID_OBJECTNAME_CHARACTERS) ? Root + CacheName + TEXT(".tfc") : FString();
+	}
+
+	if (!PackedBulkPackage.Len())
+		return FString();
+	const FFilename Package = appConvertRelativePathToFull(PackedBulkPackage);
+	const FString Ext = Package.GetExtension().ToLower();
+	return Package.StartsWith(Root) && (Ext == TEXT("upk") || Ext == TEXT("me1")) ? FString(Package) : FString();
+}
+
+UBOOL ReadExternalRetailTextureMip(FArchive& File, const FTextureMipBulkData& Bulk, void* Dest)
+{
+	const INT Offset = Bulk.GetBulkDataOffsetInFile();
+	const INT OnDisk = Bulk.GetBulkDataSizeOnDisk();
+	const INT DecodedSize = Bulk.GetBulkDataSize();
+	const INT FileSize = File.TotalSize();
+	if (Offset < 0 || Offset > FileSize || OnDisk <= 0 || OnDisk > FileSize - Offset || DecodedSize <= 0)
+		return FALSE;
+	File.Seek(Offset);
+	if (!Bulk.IsStoredCompressedOnDisk())
+	{
+		if (OnDisk != DecodedSize)
+			return FALSE;
+		File.Serialize(Dest, DecodedSize);
+		return !File.IsError();
+	}
+
+	const ECompressionFlags Flags = Bulk.GetDecompressionFlags();
+	if (Flags != COMPRESS_ZLIB && Flags != COMPRESS_LZO)
+		return FALSE;
+	TArray<BYTE> Bytes;
+	Bytes.Add(OnDisk);
+	File.Serialize(Bytes.GetData(), OnDisk);
+	if (File.IsError())
+		return FALSE;
+
+	// SerializeCompressed trusts the framing's decoded lengths, not its caller's buffer size.
+	FMemoryReader Reader(Bytes);
+	FCompressedChunkInfo Header = {}, Summary = {};
+	Reader << Header << Summary;
+	const INT BlockSize = Header.UncompressedSize == PACKAGE_FILE_TAG
+		? LOADING_COMPRESSION_CHUNK_SIZE : Header.UncompressedSize;
+	if (Reader.IsError() || Header.CompressedSize != PACKAGE_FILE_TAG || BlockSize <= 0 ||
+		SQWORD(DecodedSize) + BlockSize - 1 > MAXINT || Summary.UncompressedSize != DecodedSize ||
+		Summary.CompressedSize <= 0)
+		return FALSE;
+	const INT BlockCount = (DecodedSize - 1) / BlockSize + 1;
+	const SQWORD TableEnd = Reader.Tell() + SQWORD(BlockCount) * sizeof(FCompressedChunkInfo);
+	const SQWORD PayloadEnd = TableEnd + Summary.CompressedSize;
+	if (PayloadEnd > OnDisk)
+		return FALSE;
+	SQWORD TotalCompressed = 0;
+	INT Remaining = DecodedSize;
+	for (INT Index = 0; Index < BlockCount; ++Index)
+	{
+		FCompressedChunkInfo Block = {};
+		Reader << Block;
+		if (Reader.IsError() || Block.CompressedSize <= 0 || Block.UncompressedSize != Min(BlockSize, Remaining))
+			return FALSE;
+		TotalCompressed += Block.CompressedSize;
+		Remaining -= Block.UncompressedSize;
+	}
+	if (Remaining || TotalCompressed != Summary.CompressedSize)
+		return FALSE;
+	Reader.Seek(0);
+	Reader.SerializeCompressed(Dest, DecodedSize, Flags);
+	return !Reader.IsError() && Reader.Tell() == PayloadEnd;
+}
+
+UBOOL DecodeRetailTextureSource(UTexture2D& Source, TArray<FColor>& Pixels)
+{
+	const FTexture2DMipMap& Top = Source.Mips(0);
+	const INT Width = Source.SizeX;
+	const INT Height = Source.SizeY;
+	if (Top.SizeX != Width || Top.SizeY != Height ||
+		SQWORD(Width) * Height > MAXINT / sizeof(FColor))
+		return FALSE;
+
+	const UBOOL bDXT = Source.Format == PF_DXT1 || Source.Format == PF_DXT3 || Source.Format == PF_DXT5;
+	if (!bDXT && Source.Format != PF_A8R8G8B8 && Source.Format != PF_G8)
+		return FALSE;
+	if (Source.RGBE && Source.Format != PF_DXT3 && Source.Format != PF_A8R8G8B8)
+		return FALSE;
+
+	const void* RawData = Source.Mips(0).Data.Lock(LOCK_READ_ONLY);
+	const BYTE* Bytes = static_cast<const BYTE*>(RawData);
+	Pixels.Add(Width * Height);
+	if (Source.Format == PF_A8R8G8B8)
+	{
+		appMemcpy(Pixels.GetData(), Bytes, Pixels.Num() * sizeof(FColor));
+	}
+	else if (Source.Format == PF_G8)
+	{
+		for (INT Index = 0; Index < Pixels.Num(); ++Index)
+		{
+			const BYTE Gray = Bytes[Index];
+			Pixels(Index) = FColor(Gray, Gray, Gray, Source.CompressionSettings == TC_Displacementmap ? Gray : 255);
+		}
+	}
+	else
+	{
+		const UBOOL bDXT1 = Source.Format == PF_DXT1;
+		for (INT Y = 0; Y < Height; Y += 4)
+		{
+			for (INT X = 0; X < Width; X += 4)
+			{
+				BYTE Rgba[16 * 4];
+				squish::DecompressColour(Rgba, Bytes + (bDXT1 ? 0 : 8), bDXT1);
+				if (Source.Format == PF_DXT3)
+					squish::DecompressAlphaDxt3(Rgba, Bytes);
+				else if (Source.Format == PF_DXT5)
+					squish::DecompressAlphaDxt5(Rgba, Bytes);
+				Bytes += bDXT1 ? 8 : 16;
+				for (INT Row = 0; Row < Min(4, Height - Y); ++Row)
+				{
+					for (INT Col = 0; Col < Min(4, Width - X); ++Col)
+					{
+						const BYTE* Pixel = Rgba + (4 * Row + Col) * 4;
+						// Retail DXT3 RGBE stores the biased exponent in the alpha nibble.
+						const BYTE Alpha = Source.RGBE ? BYTE(120 + Pixel[3] / 17) : Pixel[3];
+						Pixels((Y + Row) * Width + X + Col) = FColor(Pixel[0], Pixel[1], Pixel[2], Alpha);
+					}
+				}
+			}
+		}
+	}
+	Source.Mips(0).Data.Unlock();
+	return TRUE;
+}
+}
+
+UBOOL UE3::RetailEditor::HydrateRetailTexture2D(UTexture2D& Dest, UTexture2D& Source,
+	const FString& PackedRoot, const FString& PackedBulkPackage)
+{
+	if (&Dest == &Source || Dest.GetClass() != Source.GetClass() ||
+		Source.Format <= PF_Unknown || Source.Format >= PF_RuntimeCount ||
+		Source.SizeX <= 0 || Source.SizeY <= 0 || !Source.Mips.Num())
+		return FALSE;
+
+	const FPixelFormatInfo& Format = GPixelFormats[Source.Format];
+	if (Format.BlockSizeX <= 0 || Format.BlockSizeY <= 0 || Format.BlockBytes <= 0)
+		return FALSE;
+	UBOOL bHasExternalMip = FALSE;
+	for (INT Index = 0; Index < Source.Mips.Num(); ++Index)
+	{
+		const FTexture2DMipMap& Mip = Source.Mips(Index);
+		bHasExternalMip |= Mip.Data.IsStoredInSeparateFile();
+		const SQWORD BlocksX = (SQWORD(Mip.SizeX) + Format.BlockSizeX - 1) / Format.BlockSizeX;
+		const SQWORD BlocksY = (SQWORD(Mip.SizeY) + Format.BlockSizeY - 1) / Format.BlockSizeY;
+		const SQWORD Bytes = Mip.Data.GetBulkDataSize();
+		if (!Mip.Data.IsAvailableForUse() || Mip.SizeX <= 0 || Mip.SizeY <= 0 || Bytes <= 0 ||
+			Bytes % Format.BlockBytes != 0 || Bytes / Format.BlockBytes != BlocksX * BlocksY)
+		{
+			warnf(NAME_Error, TEXT("Texture %s mip %d lacks its native %s payload"),
+				*Source.GetPathName(), Index, Format.Name);
+			return FALSE;
+		}
+	}
+
+	const INT SourceArtSize = Source.SourceArt.GetBulkDataSize();
+	if (SourceArtSize < 0 || Source.SourceArt.IsStoredInSeparateFile() ||
+		(SourceArtSize > 0 && !Source.SourceArt.IsAvailableForUse()))
+	{
+		warnf(NAME_Error, TEXT("Texture %s does not have readable inline source art"), *Source.GetPathName());
+		return FALSE;
+	}
+
+	FString BulkFilename;
+	TScopedPointer<FArchive> BulkFile;
+	if (bHasExternalMip)
+	{
+		BulkFilename = RetailTextureBulkFilename(Source, PackedRoot, PackedBulkPackage);
+		if (BulkFilename.Len())
+			BulkFile.Reset(GFileManager->CreateFileReader(*BulkFilename));
+		if (!BulkFile.IsValid())
+		{
+			warnf(NAME_Error, TEXT("Cannot open packed texture bulk owner for %s (cache %s, package %s, path %s)"),
+				*Source.GetPathName(), *Source.TextureFileCacheName.ToString(), *PackedBulkPackage, *BulkFilename);
+			return FALSE;
+		}
+	}
+
+	Dest.PreEditChange(NULL);
+	Dest.SizeX = Source.SizeX;
+	Dest.SizeY = Source.SizeY;
+	Dest.Format = Source.Format;
+	Dest.MipTailBaseIdx = Source.MipTailBaseIdx;
+	Dest.TextureFileCacheName = NAME_None;
+	Dest.bHasBeenLoadedFromPersistentArchive = FALSE;
+	Dest.DeferCompression = FALSE; // PreSave would otherwise re-encode the copied mips.
+	Dest.Mips.Empty(Source.Mips.Num());
+	for (INT Index = 0; Index < Source.Mips.Num(); ++Index)
+	{
+		FTexture2DMipMap& SrcMip = Source.Mips(Index);
+		FTexture2DMipMap& DstMip = *new(Dest.Mips) FTexture2DMipMap;
+		DstMip.SizeX = SrcMip.SizeX;
+		DstMip.SizeY = SrcMip.SizeY;
+		DstMip.Data.Lock(LOCK_READ_WRITE);
+		void* Data = DstMip.Data.Realloc(SrcMip.Data.GetElementCount());
+		const UBOOL bExternal = SrcMip.Data.IsStoredInSeparateFile();
+		const UBOOL bRead = !bExternal || ReadExternalRetailTextureMip(*BulkFile, SrcMip.Data, Data);
+		if (!bExternal)
+			SrcMip.Data.GetCopy(&Data, FALSE);
+		DstMip.Data.Unlock();
+		if (!bRead)
+		{
+			warnf(NAME_Error, TEXT("Cannot read %s mip %d from %s at %d (%d bytes on disk)"),
+				*Source.GetPathName(), Index, *BulkFilename, SrcMip.Data.GetBulkDataOffsetInFile(),
+				SrcMip.Data.GetBulkDataSizeOnDisk());
+			return FALSE;
+		}
+	}
+
+	Dest.SourceArt.RemoveBulkData();
+	Dest.SourceArt.ClearBulkDataFlags(Dest.SourceArt.GetBulkDataFlags());
+	if (SourceArtSize)
+	{
+		const void* Data = Source.SourceArt.Lock(LOCK_READ_ONLY);
+		Dest.SetCompressedSourceArt(Data, SourceArtSize);
+		Source.SourceArt.Unlock();
+	}
+	else
+	{
+		TArray<FColor> Pixels;
+		if (!DecodeRetailTextureSource(Dest, Pixels))
+		{
+			warnf(NAME_Error, TEXT("Texture %s has no source art or full-size editable %s mip"),
+				*Source.GetPathName(), Format.Name);
+			return FALSE;
+		}
+		Dest.SetUncompressedSourceArt(Pixels.GetData(), Pixels.Num() * sizeof(FColor));
+	}
+	return TRUE;
+}
+#endif
 
 /**
  *	See if the source art of the two textures matches...

@@ -42,6 +42,13 @@ public:
 };
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailEditor
+{
+	// Called after binding the authored object's reflected properties and references.
+	UBOOL HydrateRetailTexture2D(UTexture2D& Dest, UTexture2D& Source,
+		const FString& PackedRoot, const FString& PackedBulkPackage);
+}
+
 namespace UE3::RetailTextureCompression
 {
 	/** Writes one natively encoded BC1/BC2/BC3 mip, without a DDS container. */

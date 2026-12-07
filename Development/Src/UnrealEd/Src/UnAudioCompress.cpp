@@ -968,3 +968,262 @@ UBOOL USoundCue::ValidateData( void )
 	return( Converted );
 }
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+namespace
+{
+class FInlineWaveBulk
+{
+public:
+	explicit FInlineWaveBulk(FByteBulkData& InBulk) : Bulk(InBulk), Bytes(NULL), Locked(FALSE)
+	{
+		if (Bulk.GetBulkDataSize() > 0 && Bulk.IsAvailableForUse() && !Bulk.IsStoredInSeparateFile() &&
+			(!(Bulk.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) || Bulk.IsBulkDataLoaded()))
+		{
+			Bytes = static_cast<BYTE*>(Bulk.Lock(LOCK_READ_ONLY));
+			Locked = TRUE;
+		}
+	}
+
+	~FInlineWaveBulk()
+	{
+		if (Locked)
+			Bulk.Unlock();
+	}
+
+	FByteBulkData& Bulk;
+	BYTE* Bytes;
+	UBOOL Locked;
+};
+
+void SetWaveBulk(FByteBulkData& Dest, const BYTE* Bytes, INT Size)
+{
+	Dest.RemoveBulkData();
+	Dest.ClearBulkDataFlags(Dest.GetBulkDataFlags());
+	if (Size > 0)
+	{
+		Dest.Lock(LOCK_READ_WRITE);
+		appMemcpy(Dest.Realloc(Size), Bytes, Size);
+		Dest.Unlock();
+	}
+}
+
+UBOOL ReadInlineWave(USoundNodeWave& Wave, FInlineWaveBulk& Raw, FSoundQualityInfo& Info)
+{
+	if (!Raw.Bytes)
+		return FALSE;
+	const INT Size = Raw.Bulk.GetBulkDataSize();
+	// The native reader can repair a malformed data size in place. Never mutate a donor.
+	TArray<BYTE> Validation(Size);
+	appMemcpy(Validation.GetData(), Raw.Bytes, Size);
+	BYTE* Bytes = Validation.GetData();
+	if (!Wave.ChannelSizes.Num())
+	{
+		FWaveModInfo Header;
+		if (Wave.ChannelOffsets.Num() || Size < 4 || appMemcmp(Bytes, "RIFF", 4) ||
+			!ReadWaveHeader(Header, Bytes, Size, 0) || *Header.pFormatTag != WAVE_FORMAT_PCM ||
+			!*Header.pSamplesPerSec || !Header.SampleDataSize ||
+			Header.SampleDataSize % (sizeof(SWORD) * *Header.pChannels))
+			return FALSE;
+		Info.NumChannels = *Header.pChannels;
+		Info.SampleRate = *Header.pSamplesPerSec;
+		Info.SampleDataSize = Header.SampleDataSize;
+	}
+	else
+	{
+		if (Wave.ChannelOffsets.Num() != SPEAKER_Count || Wave.ChannelSizes.Num() != SPEAKER_Count ||
+			Wave.ChannelSizes(SPEAKER_FrontLeft) <= 0 || Wave.ChannelSizes(SPEAKER_FrontRight) <= 0)
+			return FALSE;
+		DWORD MinChannelSize = MAXINT;
+		for (INT Channel = 0; Channel < SPEAKER_Count; ++Channel)
+		{
+			const INT Length = Wave.ChannelSizes(Channel);
+			const INT Offset = Wave.ChannelOffsets(Channel);
+			if (!Length)
+				continue;
+			FWaveModInfo Header;
+			if (Length < 4 || Offset < 0 || Offset > Size - Length || appMemcmp(Bytes + Offset, "RIFF", 4) ||
+				!ReadWaveHeader(Header, Bytes, Length, Offset) || *Header.pChannels != 1 ||
+				*Header.pFormatTag != WAVE_FORMAT_PCM ||
+				!*Header.pSamplesPerSec || (Info.SampleRate && Info.SampleRate != *Header.pSamplesPerSec) ||
+				!Header.SampleDataSize || Header.SampleDataSize % sizeof(SWORD))
+				return FALSE;
+			Info.SampleRate = *Header.pSamplesPerSec;
+			MinChannelSize = Min(MinChannelSize, Header.SampleDataSize);
+			++Info.NumChannels;
+		}
+		if ((Info.NumChannels != 4 && Info.NumChannels != 6 && Info.NumChannels != 7 && Info.NumChannels != 8) ||
+			MinChannelSize > MAXINT / Info.NumChannels)
+			return FALSE;
+		Info.SampleDataSize = MinChannelSize * Info.NumChannels;
+	}
+	Info.Duration = FLOAT(Info.SampleDataSize) / (FLOAT(Info.SampleRate) * Info.NumChannels * sizeof(SWORD));
+	return appMemcmp(Bytes, Raw.Bytes, Size) == 0;
+}
+
+UBOOL ReadRetailVorbis(FInlineWaveBulk& Compressed, FSoundQualityInfo& Info, TArray<BYTE>* Pcm)
+{
+#if WITH_OGGVORBIS && PLATFORM_DESKTOP
+	if (!Compressed.Bytes)
+		return FALSE;
+	FVorbisAudioInfo Decoder;
+	if (!Decoder.ReadCompressedInfo(Compressed.Bytes, Compressed.Bulk.GetBulkDataSize(), NULL) ||
+		ov_streams(&Decoder.vf) != 1)
+		return FALSE;
+	const vorbis_info* Format = ov_info(&Decoder.vf, 0);
+	const ogg_int64_t Frames = ov_pcm_total(&Decoder.vf, 0);
+	if (!Format || Format->channels < 1 || Format->channels > SPEAKER_Count ||
+		Format->rate <= 0 || Format->rate > MAXINT / (SPEAKER_Count * INT(sizeof(SWORD))) || Frames <= 0 ||
+		Frames > (MAXINT - 64 * SPEAKER_Count) / (Format->channels * INT(sizeof(SWORD))))
+		return FALSE;
+	Info.NumChannels = Format->channels;
+	Info.SampleRate = Format->rate;
+	Info.SampleDataSize = DWORD(Frames * Format->channels * sizeof(SWORD));
+	Info.Duration = FLOAT(Frames) / Info.SampleRate;
+	if (!Pcm)
+		return TRUE;
+
+	Pcm->Add(INT(Info.SampleDataSize));
+	INT Position = 0;
+	while (Position < Pcm->Num())
+	{
+		const long Read = ov_read(&Decoder.vf, reinterpret_cast<char*>(Pcm->GetData() + Position),
+			Pcm->Num() - Position, 0, sizeof(SWORD), 1, NULL);
+		if (Read <= 0 || Read > Pcm->Num() - Position)
+			return FALSE;
+		Position += INT(Read);
+	}
+	char End[SPEAKER_Count * sizeof(SWORD)];
+	return ov_read(&Decoder.vf, End, sizeof(End), 0, sizeof(SWORD), 1, NULL) == 0;
+#else
+	return FALSE;
+#endif
+}
+
+UBOOL AppendPcmWave(TArray<BYTE>& Raw, const BYTE* Samples, INT Size, INT Rate, INT Channels)
+{
+	ANSICHAR Riff[] = "RIFF";
+	ANSICHAR WaveFormat[] = "WAVEfmt ";
+	ANSICHAR Data[] = "data";
+	DWORD RiffSize = 36 + Size, FormatSize = 16, SampleRate = Rate, DataSize = Size;
+	WORD FormatTag = WAVE_FORMAT_PCM, ChannelCount = Channels;
+	WORD BlockAlign = Channels * sizeof(SWORD), BitsPerSample = sizeof(SWORD) * 8;
+	DWORD ByteRate = SampleRate * BlockAlign;
+	FMemoryWriter Writer(Raw, TRUE);
+	Writer.Seek(Raw.Num());
+	Writer.Serialize(Riff, sizeof(Riff) - 1);
+	Writer << RiffSize;
+	Writer.Serialize(WaveFormat, sizeof(WaveFormat) - 1);
+	Writer << FormatSize << FormatTag << ChannelCount << SampleRate << ByteRate << BlockAlign << BitsPerSample;
+	Writer.Serialize(Data, sizeof(Data) - 1);
+	Writer << DataSize;
+	Writer.Serialize(const_cast<BYTE*>(Samples), Size);
+	return !Writer.IsError();
+}
+
+UBOOL CreateEditableWave(USoundNodeWave& Source, FSoundQualityInfo& Info, const TArray<BYTE>& Pcm,
+	TArray<BYTE>& Raw, TArray<INT>& Offsets, TArray<INT>& Sizes)
+{
+	if (Info.NumChannels <= 2)
+		return AppendPcmWave(Raw, Pcm.GetData(), Pcm.Num(), Info.SampleRate, Info.NumChannels);
+
+	TArray<INT> Speakers;
+	if (Source.ChannelSizes.Num() == SPEAKER_Count)
+	{
+		for (INT Speaker = 0; Speaker < SPEAKER_Count; ++Speaker)
+			if (Source.ChannelSizes(Speaker) > 0)
+				Speakers.AddItem(Speaker);
+	}
+	else if (Source.ChannelSizes.Num() == 0 && Info.NumChannels == SPEAKER_Count)
+	{
+		// The native surround encoder visits all eight speakers in this order.
+		for (INT Speaker = 0; Speaker < SPEAKER_Count; ++Speaker)
+			Speakers.AddItem(Speaker);
+	}
+	if ((Info.NumChannels != 4 && Info.NumChannels != 6 && Info.NumChannels != 7 && Info.NumChannels != 8) ||
+		DWORD(Speakers.Num()) != Info.NumChannels || !Speakers.ContainsItem(SPEAKER_FrontLeft) ||
+		!Speakers.ContainsItem(SPEAKER_FrontRight))
+		return FALSE;
+
+	Offsets.AddZeroed(SPEAKER_Count);
+	Sizes.AddZeroed(SPEAKER_Count);
+	const INT Frames = Pcm.Num() / (sizeof(SWORD) * Info.NumChannels);
+	const SWORD* Interleaved = reinterpret_cast<const SWORD*>(Pcm.GetData());
+	TArray<SWORD> Mono;
+	Mono.Add(Frames);
+	for (INT Channel = 0; Channel < Speakers.Num(); ++Channel)
+	{
+		for (INT Frame = 0; Frame < Frames; ++Frame)
+			Mono(Frame) = Interleaved[Frame * Info.NumChannels + Channel];
+		const INT Speaker = Speakers(Channel);
+		Offsets(Speaker) = Raw.Num();
+		if (!AppendPcmWave(Raw, reinterpret_cast<const BYTE*>(Mono.GetData()), Frames * sizeof(SWORD), Info.SampleRate, 1))
+			return FALSE;
+		Sizes(Speaker) = Raw.Num() - Offsets(Speaker);
+	}
+	return TRUE;
+}
+}
+
+UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source)
+{
+	if (&Dest == &Source)
+		return FALSE;
+	FInlineWaveBulk Raw(Source.RawData);
+	FInlineWaveBulk Compressed(Source.CompressedPCData);
+	FSoundQualityInfo Info = {};
+	TArray<BYTE> Reconstructed;
+	TArray<INT> Offsets, Sizes;
+	const INT RawSize = Source.RawData.GetBulkDataSize();
+	const INT CompressedSize = Source.CompressedPCData.GetBulkDataSize();
+	if (RawSize)
+	{
+		if (!ReadInlineWave(Source, Raw, Info))
+		{
+			warnf(NAME_Error, TEXT("Unsupported native WAV source: %s"), *Source.GetFullName());
+			return FALSE;
+		}
+		Offsets = Source.ChannelOffsets;
+		Sizes = Source.ChannelSizes;
+		if (CompressedSize)
+		{
+			FSoundQualityInfo Cache = {};
+			if (!ReadRetailVorbis(Compressed, Cache, NULL) || Info.NumChannels != Cache.NumChannels ||
+				Info.SampleRate != Cache.SampleRate || Info.SampleDataSize != Cache.SampleDataSize)
+			{
+				warnf(NAME_Error, TEXT("PC Vorbis cache does not match the source PCM: %s"), *Source.GetFullName());
+				return FALSE;
+			}
+		}
+	}
+	else
+	{
+		TArray<BYTE> Pcm;
+		if (!ReadRetailVorbis(Compressed, Info, &Pcm))
+		{
+			warnf(NAME_Error, TEXT("Missing or unsupported inline PC Vorbis source: %s"), *Source.GetFullName());
+			return FALSE;
+		}
+		if (!CreateEditableWave(Source, Info, Pcm, Reconstructed, Offsets, Sizes))
+		{
+			warnf(NAME_Error, TEXT("No verified editable layout for %d-channel wave %s"), Info.NumChannels, *Source.GetFullName());
+			return FALSE;
+		}
+	}
+
+	SetWaveBulk(Dest.RawData, RawSize ? Raw.Bytes : Reconstructed.GetData(), RawSize ? RawSize : Reconstructed.Num());
+	SetWaveBulk(Dest.CompressedPCData, Compressed.Bytes, CompressedSize);
+	Dest.CompressedXbox360Data.RemoveBulkData();
+	Dest.CompressedPS3Data.RemoveBulkData();
+	Dest.ChannelOffsets = Offsets;
+	Dest.ChannelSizes = Sizes;
+	Dest.SampleRate = Info.SampleRate;
+	Dest.NumChannels = Info.NumChannels;
+	Dest.GetSampleDataSize() = Info.SampleDataSize;
+	Dest.Duration = Info.Duration;
+	return TRUE;
+}
+}
+#endif

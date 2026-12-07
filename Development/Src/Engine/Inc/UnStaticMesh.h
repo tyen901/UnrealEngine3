@@ -17,6 +17,15 @@
 #define STATICMESH_VERSION 18
 #endif
 
+#if UE3_RETAIL_TD
+class UStaticMesh;
+namespace UE3::RetailEditor
+{
+	// The editable mesh already owns the reference-remapped native LODs.
+	UBOOL HydrateRetailStaticMesh(UStaticMesh& Mesh);
+}
+#endif
+
 /**
  * FStaticMeshTriangle
  *
