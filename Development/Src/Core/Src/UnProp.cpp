@@ -1565,12 +1565,14 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 
 	if ( *Buffer == TCHAR('+') || *Buffer == TCHAR('-') || *Buffer == TCHAR('.') || (*Buffer >= TCHAR('0') && *Buffer <= TCHAR('9')) )
 	{
-		// only import this value if Buffer is numeric
-		*(FLOAT*)Data = appAtof(Buffer);
-		while( *Buffer == TCHAR('+') || *Buffer == TCHAR('-') || *Buffer == TCHAR('.') || (*Buffer >= TCHAR('0') && *Buffer <= TCHAR('9')) )
+		TCHAR* End = NULL;
+		const FLOAT Value = (FLOAT)_tcstod(Buffer, &End);
+		if (End == Buffer)
 		{
-			Buffer++;
+			return Buffer;
 		}
+		*(FLOAT*)Data = Value;
+		Buffer = End;
 
 		if ( *Buffer == TCHAR('f') || *Buffer == TCHAR('F') )
 		{
