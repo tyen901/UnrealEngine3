@@ -2229,20 +2229,23 @@ UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Dest, USkeletalMesh& Source)
 		}
 		if (Base != Count)
 			return Fail(L, TEXT("chunks do not cover the entire packed vertex stream"));
-		TArray<DWORD> Indices;
-		if (Model.MultiSizeIndexContainer.IsIndexBufferValid())
-			Model.MultiSizeIndexContainer.GetIndexBuffer(Indices);
+		const FRawStaticIndexBuffer16or32Interface* Indices = Model.MultiSizeIndexContainer.IsIndexBufferValid()
+			? Model.MultiSizeIndexContainer.GetIndexBuffer() : NULL;
+		const UINT NumIndices = Indices ? UINT(Indices->Num()) : 0;
 		for (INT S = 0; S < Model.Sections.Num(); ++S)
 		{
 			const FSkelMeshSection& Section = Model.Sections(S);
 			if (!Section.NumTriangles) continue;
-			if (INT(Section.ChunkIndex) >= Model.Chunks.Num() || Section.BaseIndex > UINT(Indices.Num()) ||
-				Section.NumTriangles > (UINT(Indices.Num()) - Section.BaseIndex) / 3)
+			if (INT(Section.ChunkIndex) >= Model.Chunks.Num() || Section.BaseIndex > NumIndices ||
+				Section.NumTriangles > (NumIndices - Section.BaseIndex) / 3)
 				return Fail(L, TEXT("section has an invalid native index range"));
 			const FSkelMeshChunk& Chunk = Model.Chunks(Section.ChunkIndex);
 			for (UINT I = Section.BaseIndex; I < Section.BaseIndex + Section.NumTriangles * 3; ++I)
-				if (Indices(I) < Chunk.BaseVertexIndex || Indices(I) - Chunk.BaseVertexIndex >= UINT(Chunk.GetNumVertices()))
+			{
+				const DWORD Vertex = Indices->Get(I);
+				if (Vertex < Chunk.BaseVertexIndex || Vertex - Chunk.BaseVertexIndex >= UINT(Chunk.GetNumVertices()))
 					return Fail(L, TEXT("section index lies outside its native skin chunk"));
+			}
 		}
 	}
 	Dest.SkelMeshGUID = Source.SkelMeshGUID;
