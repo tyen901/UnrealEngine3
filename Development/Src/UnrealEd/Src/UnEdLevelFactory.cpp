@@ -177,9 +177,20 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		}
 		else if (GetBEGIN(&Str, TEXT("ACTOR")))
 		{
+			FString PropertyText;
+			FString PropertyLine;
+			while (!GetEND(&Buffer, TEXT("ACTOR")) && ParseLine(&Buffer, PropertyLine))
+			{
+				PropertyText += *PropertyLine;
+				PropertyText += TEXT("\r\n");
+			}
+
 			UClass* ActorClass;
 			if (!ParseObject<UClass>(Str, TEXT("CLASS="), ActorClass, ANY_PACKAGE))
+			{
+				Warn->Logf(NAME_Error, TEXT("Unknown actor class in %s"), Str);
 				continue;
+			}
 
 			FName ActorName(NAME_None);
 			Parse(Str, TEXT("NAME="), ActorName);
@@ -211,19 +222,18 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 			if (ActorClass->IsChildOf(AWorldInfo::StaticClass()) && GWorld->CurrentLevel->Actors.Num())
 				bSkipWorldActors = TRUE;
 
-			FString PropertyText;
-			FString PropertyLine;
-			while (!GetEND(&Buffer, TEXT("ACTOR")) && ParseLine(&Buffer, PropertyLine))
-			{
-				PropertyText += *PropertyLine;
-				PropertyText += TEXT("\r\n");
-			}
-
 			if ((!bSkipWorldActors || ActorIndex >= 2) && !ActorClass->IsChildOf(ADefaultPhysicsVolume::StaticClass()))
 			{
 				AActor* Actor = GWorld->SpawnActor(ActorClass, ActorName, FVector(0, 0, 0),
 					ActorClass->GetDefaultActor()->Rotation, Archetype, TRUE, FALSE);
-				ActorProperties.Set(Actor, *PropertyText);
+				if (Actor)
+				{
+					ActorProperties.Set(Actor, *PropertyText);
+				}
+				else
+				{
+					Warn->Logf(NAME_Error, TEXT("Could not spawn %s of class %s"), *ActorName.ToString(), *ActorClass->GetPathName());
+				}
 			}
 			++ActorIndex;
 		}
