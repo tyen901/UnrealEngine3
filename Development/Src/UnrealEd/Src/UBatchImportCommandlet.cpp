@@ -47,35 +47,66 @@ struct FPackedInput
 	TArray<INT> Dependencies;
 };
 
-FName PackedImportOwner(ULinkerLoad& Linker, INT Index)
+void CollectPackedDependencies(ULinkerLoad& Linker, TArray<FPackedInput>& Inputs, INT InputIndex,
+	const TMap<FName, INT>& Owners, TArray<INT>& Seen)
 {
-	const INT Limit = Linker.ImportMap.Num() + Linker.ExportMap.Num();
-	for (INT Depth = 0; Depth < Limit && Index; ++Depth)
+	TArray<INT>& Dependencies = Inputs(InputIndex).Dependencies;
+	auto FindOwner = [&](FName Name) -> INT
 	{
-		const FObjectResource* Entry;
-		if (IS_IMPORT_INDEX(Index))
+		const INT* Owner = Owners.Find(Name);
+		return Owner && *Owner != InputIndex && Inputs(*Owner).Language == NAME_None ? *Owner + 1 : INDEX_NONE;
+	};
+	auto IncludeOwner = [&](INT Slot)
+	{
+		if (Slot > 0 && Seen(Slot - 1) != InputIndex + 1)
 		{
-			const INT Slot = -Index - 1;
-			if (!Linker.ImportMap.IsValidIndex(Slot))
-				return NAME_None;
-			const FObjectImport& Import = Linker.ImportMap(Slot);
-			if (Import.OuterIndex == ROOTPACKAGE_INDEX)
-				return Import.ClassName == NAME_Package ? Import.ObjectName : FName(NAME_None);
-			Entry = &Import;
+			Seen(Slot - 1) = InputIndex + 1;
+			Dependencies.AddItem(Slot - 1);
 		}
-		else
-		{
-			if (!Linker.ExportMap.IsValidIndex(Index - 1))
-				return NAME_None;
-			const FObjectExport& Export = Linker.ExportMap(Index - 1);
-			if (Export.OuterIndex == ROOTPACKAGE_INDEX)
-				return Export.HasAnyFlags(EF_ForcedExport) && Linker.GetExportClassName(Index - 1) == NAME_Package
-					? Export.ObjectName : FName(NAME_None);
-			Entry = &Export;
-		}
-		Index = Entry->OuterIndex;
+	};
+
+	TSet<INT> SeenForcedRoots;
+	auto IncludePositiveRef = [&](INT Slot)
+	{
+		if (Slot <= 0 || !Linker.ExportMap.IsValidIndex(Slot - 1))
+			return;
+		const FObjectExport& Export = Linker.ExportMap(Slot - 1);
+		if (Export.OuterIndex != ROOTPACKAGE_INDEX || !Export.HasAnyFlags(EF_ForcedExport))
+			return;
+		UBOOL AlreadySeen;
+		SeenForcedRoots.Add(Slot, &AlreadySeen);
+		if (!AlreadySeen && Linker.GetExportClassName(Slot - 1) == NAME_Package)
+			IncludeOwner(FindOwner(Export.ObjectName));
+	};
+
+	// Retail DependsMap rows may be empty even when native object data uses
+	// imports. Every import path terminates at a root import or crosses into a
+	// positive outer. Visit those boundaries once, independent of DependsMap.
+	for (INT I = 0; I < Linker.ImportMap.Num(); ++I)
+	{
+		const FObjectImport& Import = Linker.ImportMap(I);
+		if (Import.OuterIndex == ROOTPACKAGE_INDEX && Import.ClassName == NAME_Package)
+			IncludeOwner(FindOwner(Import.ObjectName));
+		else if (Import.OuterIndex > 0)
+			IncludePositiveRef(Import.OuterIndex);
 	}
-	return NAME_None;
+	// No ancestry walk: any nested reference's last edge into a forced root is
+	// itself an OuterIndex in one of the two tables. Other positive references
+	// can name the root directly, even when it has no children.
+	for (INT E = 0; E < Linker.ExportMap.Num(); ++E)
+	{
+		const FObjectExport& Export = Linker.ExportMap(E);
+		IncludePositiveRef(Export.ClassIndex);
+		IncludePositiveRef(Export.SuperIndex);
+		IncludePositiveRef(Export.OuterIndex);
+		IncludePositiveRef(Export.ArchetypeIndex);
+		if (Linker.DependsMap.IsValidIndex(E))
+		{
+			const TArray<INT>& Depends = Linker.DependsMap(E);
+			for (INT D = 0; D < Depends.Num(); ++D)
+				IncludePositiveRef(Depends(D));
+		}
+	}
 }
 
 struct FPackedDependencyOrder
@@ -144,6 +175,12 @@ UBOOL IsPackedAuthoringInput(const FFilename& Relative)
 		!Product.StartsWith(TEXT("refshadercache-")) && !Product.StartsWith(TEXT("localshadercache-"));
 }
 
+IMPLEMENT_COMPARE_CONSTREF(FString, PackedSourcePath,
+{
+	const INT Order = appStricmp(*A, *B);
+	return Order ? Order : appStrcmp(*A, *B);
+})
+
 UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	TArray<FPackedInput>& Inputs, TArray<TArray<INT> >& Cohorts)
 {
@@ -157,6 +194,7 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 
 	TArray<FString> Files;
 	appFindFilesInDirectory(Files, *SourceRoot, TRUE, FALSE);
+	Sort<USE_COMPARE_CONSTREF(FString, PackedSourcePath)>(Files.GetData(), Files.Num());
 	TMap<FName, INT> Owners;
 	for (INT I = 0; I < Files.Num(); ++I)
 	{
@@ -194,6 +232,8 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	}
 
 	UBOOL ValidInventory = TRUE;
+	TArray<INT> Seen;
+	Seen.AddZeroed(Inputs.Num());
 	for (INT I = 0; I < Inputs.Num(); ++I)
 	{
 		FPackedInput& Input = Inputs(I);
@@ -215,27 +255,11 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 			continue;
 		}
 		if (Input.Language == NAME_None)
+		{
 			Input.Destination = DestinationRoot * (Input.Relative.GetBaseFilename(FALSE) +
 				((Input.Flags & PKG_ContainsMap) ? TEXT(".me1") : TEXT(".upk")));
-		TSet<INT> Referenced;
-		for (INT E = 0; E < Linker->ExportMap.Num(); ++E)
-		{
-			const FObjectExport& Export = Linker->ExportMap(E);
-			for (INT Slot : {Export.ClassIndex, Export.SuperIndex, Export.OuterIndex, Export.ArchetypeIndex})
-				if (Slot)
-					Referenced.Add(Slot);
-			if (Linker->DependsMap.IsValidIndex(E))
-				for (INT D = 0; D < Linker->DependsMap(E).Num(); ++D)
-					Referenced.Add(Linker->DependsMap(E)(D));
+			CollectPackedDependencies(*Linker, Inputs, I, Owners, Seen);
 		}
-		// A cooked DependsMap can contain an empty list for every export even
-		// when native serial data still refers to entries in the import table.
-		for (INT D = 0; D < Linker->ImportMap.Num(); ++D)
-			Referenced.Add(-D - 1);
-		for (TSet<INT>::TConstIterator It(Referenced); It; ++It)
-			if (const INT* Dep = Owners.Find(PackedImportOwner(*Linker, *It)))
-				if (*Dep != I && Inputs(*Dep).Language == NAME_None)
-					Input.Dependencies.AddUniqueItem(*Dep);
 		UObject::ResetLoaders(Linker->LinkerRoot);
 	}
 	if (!ValidInventory)

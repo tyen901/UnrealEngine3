@@ -359,21 +359,31 @@ private:
 		return Dest;
 	}
 
-	class FWriter : public FDuplicateDataWriter
+	class FWriter : public FMemoryWriter
 	{
 	public:
-		FWriter(FPackedObjectGraph& InGraph, UObject* Source, UObject* Dest, FObjectInstancingGraph& Instancing)
-			: FDuplicateDataWriter(InGraph.NativeBindings, InGraph.Scratch, Source, Dest, 0, 0, &Instancing)
-			, Graph(InGraph)
+		explicit FWriter(FPackedObjectGraph& InGraph)
+			: FMemoryWriter(InGraph.Scratch, TRUE), Graph(InGraph)
 		{
+			ArAllowLazyLoading = FALSE;
+			ArPortFlags |= PPF_Duplicate;
+		}
+
+		virtual FArchive& operator<<(FName& Value) override
+		{
+			NAME_INDEX Index = Value.GetIndex();
+			INT Number = Value.GetNumber();
+			ByteOrderSerialize(&Index, sizeof(Index));
+			ByteOrderSerialize(&Number, sizeof(Number));
+			return *this;
 		}
 
 		virtual FArchive& operator<<(UObject*& Value) override
 		{
 			if (Value && !Graph.Resolve(Value) && !Unresolved)
 				Unresolved = Value;
-			// FDuplicateDataReader resolves this source pointer using the shared seed table.
-			static_cast<FArchive&>(*this).Serialize(&Value, sizeof(Value));
+			// The paired native duplicate reader maps this pointer to a preallocated object.
+			Serialize(&Value, sizeof(Value));
 			return *this;
 		}
 
@@ -413,20 +423,9 @@ private:
 		}
 
 		Scratch.Reset();
-		const INT NumBindings = NativeBindings.Num();
-		FWriter Writer(*this, Source, Dest, Graph);
-		if (NativeBindings.Num() != NumBindings || Writer.UnserializedObjects.Num() != 1)
-		{
-			Warn.Logf(NAME_Error, TEXT("Unbound native component while replaying %s"), *Source->GetFullName());
-			// The stock writer owns any implicit allocations it inserted.
-			for (TMap<UObject*, FDuplicatedObjectInfo*>::TIterator It(NativeBindings); It; ++It)
-				if (!Objects.Find(It.Key()))
-				{
-					delete It.Value();
-					It.RemoveCurrent();
-				}
-			return FALSE;
-		}
+		// All export identities are already allocated; the ordinary duplicate
+		// writer would rediscover child components for every object here.
+		FWriter Writer(*this);
 		Source->Serialize(Writer);
 		if (Writer.Unresolved || Writer.IsError())
 		{

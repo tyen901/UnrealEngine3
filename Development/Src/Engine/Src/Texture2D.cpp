@@ -2128,6 +2128,58 @@ UBOOL ReadExternalRetailTextureMip(FArchive& File, const FTextureMipBulkData& Bu
 	return !Reader.IsError() && Reader.Tell() == PayloadEnd;
 }
 
+struct FRetailTextureRows : FNonAbandonableTask
+{
+	const BYTE* Bytes;
+	FColor* Pixels;
+	INT Width, Height;
+	INT FirstRow, EndRow;
+	BYTE Format;
+	UBOOL bRGBE, bDisplacement;
+
+	static const TCHAR* Name() { return TEXT("Retail texture source decode"); }
+
+	void DoWork() const
+	{
+		if (Format == PF_G8)
+		{
+			for (INT Index = FirstRow * Width, End = EndRow * Width; Index < End; ++Index)
+			{
+				const BYTE Gray = Bytes[Index];
+				Pixels[Index] = FColor(Gray, Gray, Gray, bDisplacement ? Gray : 255);
+			}
+			return;
+		}
+
+		const UBOOL bDXT1 = Format == PF_DXT1;
+		const INT BlockBytes = bDXT1 ? 8 : 16;
+		const INT BlockPitch = ((Width + 3) / 4) * BlockBytes;
+		const BYTE* Block = Bytes + FirstRow * BlockPitch;
+		for (INT Y = FirstRow * 4; Y < Min(EndRow * 4, Height); Y += 4)
+		{
+			for (INT X = 0; X < Width; X += 4, Block += BlockBytes)
+			{
+				BYTE Rgba[16 * 4];
+				squish::DecompressColour(Rgba, Block + (bDXT1 ? 0 : 8), bDXT1);
+				if (Format == PF_DXT3)
+					squish::DecompressAlphaDxt3(Rgba, Block);
+				else if (Format == PF_DXT5)
+					squish::DecompressAlphaDxt5(Rgba, Block);
+				for (INT Row = 0; Row < Min(4, Height - Y); ++Row)
+				{
+					for (INT Col = 0; Col < Min(4, Width - X); ++Col)
+					{
+						const BYTE* Pixel = Rgba + (4 * Row + Col) * 4;
+						// Retail DXT3 RGBE stores the biased exponent in the alpha nibble.
+						const BYTE Alpha = bRGBE ? BYTE(120 + Pixel[3] / 17) : Pixel[3];
+						Pixels[(Y + Row) * Width + X + Col] = FColor(Pixel[0], Pixel[1], Pixel[2], Alpha);
+					}
+				}
+			}
+		}
+	}
+};
+
 UBOOL DecodeRetailTextureSource(UTexture2D& Source, TArray<FColor>& Pixels)
 {
 	const FTexture2DMipMap& Top = Source.Mips(0);
@@ -2150,39 +2202,44 @@ UBOOL DecodeRetailTextureSource(UTexture2D& Source, TArray<FColor>& Pixels)
 	{
 		appMemcpy(Pixels.GetData(), Bytes, Pixels.Num() * sizeof(FColor));
 	}
-	else if (Source.Format == PF_G8)
-	{
-		for (INT Index = 0; Index < Pixels.Num(); ++Index)
-		{
-			const BYTE Gray = Bytes[Index];
-			Pixels(Index) = FColor(Gray, Gray, Gray, Source.CompressionSettings == TC_Displacementmap ? Gray : 255);
-		}
-	}
 	else
 	{
-		const UBOOL bDXT1 = Source.Format == PF_DXT1;
-		for (INT Y = 0; Y < Height; Y += 4)
+		const INT RowCount = bDXT ? (Height + 3) / 4 : Height;
+		FRetailTextureRows Decode = {};
+		Decode.Bytes = Bytes;
+		Decode.Pixels = Pixels.GetData();
+		Decode.Width = Width;
+		Decode.Height = Height;
+		Decode.EndRow = RowCount;
+		Decode.Format = Source.Format;
+		Decode.bRGBE = Source.RGBE;
+		Decode.bDisplacement = Source.CompressionSettings == TC_Displacementmap;
+
+		const INT MaxJobs = 8;
+		const INT MinPixelsPerJob = bDXT ? 128 * 1024 : 512 * 1024;
+		const INT JobsBySize = Min(RowCount, Pixels.Num() / MinPixelsPerJob);
+		if (JobsBySize > 1 && GThreadPool && GNumHardwareThreads > 1 && IsInGameThread())
 		{
-			for (INT X = 0; X < Width; X += 4)
+			// Workers touch only whole block rows of the locked input and their own output rows.
+			const INT JobCount = Min(JobsBySize, INT(Min<UINT>(MaxJobs, GNumHardwareThreads)));
+			const INT RowsPerJob = RowCount / JobCount;
+			FAsyncTask<FRetailTextureRows> Tasks[MaxJobs - 1];
+			for (INT Job = 0; Job < JobCount - 1; ++Job)
 			{
-				BYTE Rgba[16 * 4];
-				squish::DecompressColour(Rgba, Bytes + (bDXT1 ? 0 : 8), bDXT1);
-				if (Source.Format == PF_DXT3)
-					squish::DecompressAlphaDxt3(Rgba, Bytes);
-				else if (Source.Format == PF_DXT5)
-					squish::DecompressAlphaDxt5(Rgba, Bytes);
-				Bytes += bDXT1 ? 8 : 16;
-				for (INT Row = 0; Row < Min(4, Height - Y); ++Row)
-				{
-					for (INT Col = 0; Col < Min(4, Width - X); ++Col)
-					{
-						const BYTE* Pixel = Rgba + (4 * Row + Col) * 4;
-						// Retail DXT3 RGBE stores the biased exponent in the alpha nibble.
-						const BYTE Alpha = Source.RGBE ? BYTE(120 + Pixel[3] / 17) : Pixel[3];
-						Pixels((Y + Row) * Width + X + Col) = FColor(Pixel[0], Pixel[1], Pixel[2], Alpha);
-					}
-				}
+				FRetailTextureRows& Work = Tasks[Job].GetTask();
+				Work = Decode;
+				Work.FirstRow = Job * RowsPerJob;
+				Work.EndRow = Work.FirstRow + RowsPerJob;
+				Tasks[Job].StartBackgroundTask();
 			}
+			Decode.FirstRow = (JobCount - 1) * RowsPerJob;
+			Decode.DoWork();
+			for (INT Job = 0; Job < JobCount - 1; ++Job)
+				Tasks[Job].EnsureCompletion();
+		}
+		else
+		{
+			Decode.DoWork();
 		}
 	}
 	Source.Mips(0).Data.Unlock();
