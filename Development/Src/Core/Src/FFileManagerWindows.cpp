@@ -308,6 +308,7 @@ FString FFileManagerWindows::ConvertToRelativePath( const TCHAR* Filename )
 FString FFileManagerWindows::ConvertToAbsolutePath( const TCHAR* Filename )
 {
 	FString AbsolutePath = Filename;
+	FPackageFileCache::NormalizePathSeparators(AbsolutePath);
 
 	// See whether it is a relative path.
 	if( AbsolutePath.StartsWith( TEXT("..") ) )
