@@ -89,7 +89,11 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 		if (UMaterialInstance* Instance = Cast<UMaterialInstance>(Obj))
 			Pending.Add(Instance);
 		else if (Obj != Special && !Obj->IsA(UStaticMesh::StaticClass()))
+		{
+			if (Obj->IsA(UTextureMovie::StaticClass()))
+				Obj->PreEditChange(NULL); // PostLoad already opened the old decoder.
 			Obj->PostEditChange();
+		}
 	}
 	while (Pending.Num())
 	{
