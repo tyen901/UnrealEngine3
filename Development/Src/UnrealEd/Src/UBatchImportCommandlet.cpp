@@ -128,6 +128,22 @@ struct FPackedDependencyOrder
 	}
 };
 
+UBOOL IsPackedAuthoringInput(const FFilename& Relative)
+{
+	const FString Extension = Relative.GetExtension().ToLower();
+	if (Extension == TEXT("me1"))
+		return TRUE;
+	if (Extension != TEXT("upk"))
+		return FALSE;
+
+	// These root-level stores belong to Cook, not to the editable package graph.
+	if (Relative != Relative.GetCleanFilename())
+		return TRUE;
+	const FString Product = Relative.GetBaseFilename().ToLower();
+	return Product != TEXT("globalpersistentcookerdata") && Product != TEXT("guidcache") &&
+		!Product.StartsWith(TEXT("refshadercache-")) && !Product.StartsWith(TEXT("localshadercache-"));
+}
+
 UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	TArray<FPackedInput>& Inputs, TArray<TArray<INT> >& Cohorts)
 {
@@ -145,13 +161,8 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	for (INT I = 0; I < Files.Num(); ++I)
 	{
 		const FFilename Source(Files(I));
-		const FString Extension = Source.GetExtension().ToLower();
-		if (Extension != TEXT("me1") && Extension != TEXT("upk"))
-			continue;
-		const FString Relative = Source.Mid(SourceRoot.Len() + 1);
-		// The cooker generates these stores from the authored packages; they are not editable content.
-		const FString Product = Relative.ToLower();
-		if (Product == TEXT("globalpersistentcookerdata.upk") || Product == TEXT("guidcache.upk"))
+		const FFilename Relative = *Source.Mid(SourceRoot.Len() + 1);
+		if (!IsPackedAuthoringInput(Relative))
 			continue;
 		const FName Name(*Source.GetBaseFilename());
 		if (Owners.Find(Name))
@@ -162,7 +173,7 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		Owners.Set(Name, Inputs.Num());
 		FPackedInput& Input = *new(Inputs) FPackedInput;
 		Input.Source = Source;
-		Input.Relative = *Relative;
+		Input.Relative = Relative;
 		Input.Name = Name;
 		Input.Language = NAME_None;
 	}
@@ -182,18 +193,27 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		}
 	}
 
+	UBOOL ValidInventory = TRUE;
 	for (INT I = 0; I < Inputs.Num(); ++I)
 	{
 		FPackedInput& Input = Inputs(I);
 		UObject::BeginLoad();
 		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Input.Source, LOAD_NoVerify | LOAD_Quiet, NULL, NULL);
 		UObject::EndLoad();
-		if (!Linker || !(Linker->Summary.PackageFlags & PKG_Cooked) || (Linker->Summary.PackageFlags & PKG_ContainsScript))
+		if (!Linker)
 		{
-			warnf(NAME_Error, TEXT("Not a packed retail asset or map: %s"), *Input.Source);
-			return FALSE;
+			warnf(NAME_Error, TEXT("Cannot open packed package tables: %s"), *Input.Source);
+			ValidInventory = FALSE;
+			continue;
 		}
 		Input.Flags = Linker->Summary.PackageFlags;
+		if (!(Input.Flags & PKG_Cooked) || (Input.Flags & PKG_ContainsScript))
+		{
+			warnf(NAME_Error, TEXT("Not a packed retail asset or map (package flags 0x%08x): %s"), Input.Flags, *Input.Source);
+			UObject::ResetLoaders(Linker->LinkerRoot);
+			ValidInventory = FALSE;
+			continue;
+		}
 		if (Input.Language == NAME_None)
 			Input.Destination = DestinationRoot * (Input.Relative.GetBaseFilename(FALSE) +
 				((Input.Flags & PKG_ContainsMap) ? TEXT(".me1") : TEXT(".upk")));
@@ -217,6 +237,8 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 					Input.Dependencies.AddUniqueItem(*Dep);
 		UObject::ResetLoaders(Linker->LinkerRoot);
 	}
+	if (!ValidInventory)
+		return FALSE;
 	FPackedDependencyOrder Order(Inputs, Cohorts);
 	return Inputs.Num() != 0;
 }
