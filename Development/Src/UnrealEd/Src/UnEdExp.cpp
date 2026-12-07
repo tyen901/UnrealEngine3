@@ -326,6 +326,29 @@ IMPLEMENT_CLASS(UPackageExporterT3D);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassPackageExporterT3D() { return UPackageExporterT3D::StaticClass(); }
+
+	template<typename T> static void BindT3DExporterDefaults()
+	{
+		UClass* Class = T::StaticClass();
+		T* Defaults = Class->GetDefaultObject<T>();
+		if (ULinkerLoad* Linker = Defaults->GetLinker())
+			Linker->Preload(Defaults);
+		Class->ConditionalLink();
+		Defaults->FormatExtension.Empty();
+		Defaults->FormatDescription.Empty();
+		Defaults->InitializeIntrinsicPropertyValues();
+	}
+
+	void BindBatchT3DExporterDefaults()
+	{
+		// Cooked startup need not retain editor-only exporter metadata.
+		BindT3DExporterDefaults<UObjectExporterT3D>();
+		BindT3DExporterDefaults<UPackageExporterT3D>();
+		BindT3DExporterDefaults<ULevelExporterT3D>();
+		BindT3DExporterDefaults<UModelExporterT3D>();
+		BindT3DExporterDefaults<UPolysExporterT3D>();
+		BindT3DExporterDefaults<UTerrainExporterT3D>();
+	}
 }
 #endif
 
