@@ -148,6 +148,7 @@ void FCookPackagesOptions::ParseCommandLine(const FString& Params)
 	bSkipCookingMaps = HasSwitch(Switches, TEXT("SKIPMAPS"));
 	bIniFilesOnly = HasSwitch(Switches, TEXT("INISONLY"));
 	bSkipSavingMaps = HasSwitch(Switches, TEXT("SKIPSAVINGMAPS"));
+	bLocalizedOnly = HasSwitch(Switches, TEXT("LOCALIZEDONLY"));
 	bSkipNotRequiredPackages = HasSwitch(Switches, TEXT("SKIPNOTREQUIREDPACKAGES"));
 	bCookAllMaps = HasSwitch(Switches, TEXT("COOKALLMAPS"));
 	bForceRecookSeekFree = HasSwitch(Switches, TEXT("RECOOKSEEKFREE"));

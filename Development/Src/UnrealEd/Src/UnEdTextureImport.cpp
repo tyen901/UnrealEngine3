@@ -102,6 +102,24 @@ UTexture2D* UTextureFactory::CreateTexture(UClass* Class, UObject* InParent, FNa
 		bFlipBook ? UTextureFlipBook::StaticClass() : Class, InParent, Name, Flags));
 }
 
+UTexture2D* UTextureFactory::ImportSourceImage(UClass* Class, UObject* Outer, FName Name, EObjectFlags Flags,
+	const FString& Filename, FFeedbackContext* Warn)
+{
+	if (!Class || !Class->IsChildOf(UTexture2D::StaticClass()))
+		return NULL;
+	UObject* Existing = FindObject<UObject>(Outer, *Name.ToString());
+	if (Existing && Existing->GetClass() != Class)
+		return NULL;
+
+	// A nested PNG import must not change the path used by its enclosing text factory.
+	const TGuardValue<FString> EnclosingFile(CurrentFilename, CurrentFilename);
+	UTextureFactory* Factory = new UTextureFactory;
+	Factory->NoCompression = Existing ? CastChecked<UTexture2D>(Existing)->CompressionNone
+		: Class->GetDefaultObject<UTexture2D>()->CompressionNone;
+	SuppressImportOverwriteDialog();
+	return Cast<UTexture2D>(StaticImportObject(Class, Outer, Name, Flags, *Filename, NULL, Factory, NULL, Warn));
+}
+
 UBOOL UTextureFactory::bSuppressImportOverwriteDialog = FALSE;
 
 void UTextureFactory::SuppressImportOverwriteDialog()

@@ -176,6 +176,11 @@ void FCookPackageSelection::InitializeStandardCook(const FCookPackagesOptions& O
 		TArray<FString>& Selected = (Summary.PackageFlags & PKG_ContainsMap) ? TokenMaps
 			: (Summary.PackageFlags & PKG_ContainsScript) ? TokenScripts : TokenContent;
 		Selected.AddItem(Filename);
+		// Overlay tokens already identify individual language carriers, including sublevels.
+		if (Options.bLocalizedOnly)
+		{
+			continue;
+		}
 		if (Summary.HasAdditionalPackagesToCookField())
 		{
 			for (INT PackageIndex = 0; PackageIndex < Summary.AdditionalPackagesToCook.Num(); ++PackageIndex)

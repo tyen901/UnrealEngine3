@@ -6,6 +6,9 @@
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
 #include "EngineMeshClasses.h"
+#include "EngineAnimClasses.h"
+#include "ScopedPointer.h"
+#include "EngineSoundClasses.h"
 #include "EngineSequenceClassesProfile.h"
 #include "EngineMaterialClasses.h"
 #include "UnTerrain.h"
@@ -263,11 +266,30 @@ void UObjectExporterT3D::InitializeIntrinsicPropertyValues()
 	new(FormatDescription)FString(TEXT("Unreal object text"));
 	new(FormatExtension)FString(TEXT("COPY"));
 	new(FormatDescription)FString(TEXT("Unreal object text"));
-#if UE3_RETAIL_TD
-	new(FormatExtension)FString(TEXT("T3DPKG"));
-	new(FormatDescription)FString(TEXT("Unreal package object text"));
-#endif
 }
+#if UE3_RETAIL_TD
+// Native bulk is not a reflected property. Require the typed native import only
+// for records whose source really contains that payload (not empty templates).
+UBOOL HasT3DSourcePayload(UObject* Object)
+{
+	if (UTexture2D* T = Cast<UTexture2D>(Object))
+	{
+		if (T->SourceArt.GetBulkDataSize() && !(T->SourceArt.GetBulkDataFlags() & BULKDATA_Unused))
+			return TRUE;
+		for (INT I = 0; I < T->Mips.Num(); ++I)
+			if (T->Mips(I).Data.GetBulkDataSize() && !(T->Mips(I).Data.GetBulkDataFlags() & BULKDATA_Unused))
+				return TRUE;
+		return FALSE;
+	}
+	if (UStaticMesh* M = Cast<UStaticMesh>(Object)) return M->LODModels.Num() != 0;
+	if (USkeletalMesh* M = Cast<USkeletalMesh>(Object)) return M->LODModels.Num() != 0;
+	if (USoundNodeWave* S = Cast<USoundNodeWave>(Object)) return S->RawData.GetBulkDataSize() || S->CompressedPCData.GetBulkDataSize();
+	if (UAnimSequence* A = Cast<UAnimSequence>(Object)) return A->RawAnimData.Num() || A->CompressedByteStream.Num();
+	if (UTextureMovie* M = Cast<UTextureMovie>(Object)) return M->Data.GetBulkDataSize() != 0;
+	return FALSE;
+}
+#endif
+
 UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
 {
 #if UE3_RETAIL_TD
@@ -288,6 +310,149 @@ UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, 
 }
 IMPLEMENT_CLASS(UObjectExporterT3D);
 
+static void WriteT3DPolyList(UPolys* Polys, FOutputDevice& Ar, INT TextIndent, UPolys* NamedPolys);
+
+#if UE3_RETAIL_TD
+// Definitions follow the Outer tree. Property values use the native text codecs;
+// references to a different owner never inline that owner's object at the use site.
+class FOwnedT3DWriter
+{
+public:
+	FOwnedT3DWriter(const FExportObjectInnerContext* InContext, FOutputDevice& InOut, DWORD InFlags, UBOOL InMap)
+		: Local(InContext ? NULL : new FExportObjectInnerContext), Context(InContext ? InContext : Local),
+		  Out(InOut), Flags(InFlags & ~(PPF_ExportsNotFullyQualified | PPF_DeepComparison)), bMap(InMap)
+	{}
+
+	~FOwnedT3DWriter() { delete Local; }
+
+	void Children(UObject* Owner, INT Indent, UObject* Exclude = NULL, UBOOL bSkipActors = FALSE)
+	{
+		const TArray<UObject*>* Inners = Context->GetObjectInners(Owner);
+		for (INT I = 0; Inners && I < Inners->Num(); ++I)
+		{
+			UObject* Child = (*Inners)(I);
+			if (Child == Exclude || Child->HasAnyFlags(RF_Transient | RF_ClassDefaultObject) ||
+				(bSkipActors && (Child->IsA(AActor::StaticClass()) || Child->IsA(UModelComponent::StaticClass()))))
+				continue;
+			Object(Child, Indent);
+		}
+	}
+
+	void Properties(UObject* Owner, INT Indent)
+	{
+		UObject* Defaults = Owner->GetClass()->GetDefaultObject();
+		UObject* Archetype = Owner->GetArchetype();
+		for (UProperty* P = Owner->GetClass()->PropertyLink; P; P = P->PropertyLinkNext)
+		{
+			if (!P->Port(Flags) || P->HasAnyPropertyFlags(CPF_NoImport | CPF_Transient | CPF_DuplicateTransient) ||
+				(P->HasAnyPropertyFlags(CPF_Native) && !P->HasAnyPropertyFlags(CPF_SerializeText)))
+				continue;
+			for (INT I = 0; I < P->ArrayDim; ++I)
+			{
+				if (P->Matches(Owner, Defaults, I, FALSE, Flags) &&
+					(!Archetype || Archetype == Defaults || P->Matches(Owner, Archetype, I, FALSE, Flags)))
+					continue;
+				FString Value;
+				P->ExportText(I, Value, (BYTE*)Owner, (BYTE*)Owner, Owner, Flags | PPF_Delimited);
+				// Whole-array import replaces rather than appends to an archetype's array.
+				if (!Value.Len() && P->IsA(UArrayProperty::StaticClass()))
+					Value = TEXT("()");
+				if (P->ArrayDim == 1)
+					Out.Logf(TEXT("%s%s=%s\r\n"), appSpc(Indent), *P->GetName(), *Value);
+				else
+					Out.Logf(TEXT("%s%s(%i)=%s\r\n"), appSpc(Indent), *P->GetName(), I, *Value);
+			}
+		}
+		Owner->ExportCustomProperties(Out, Indent);
+	}
+
+	void Object(UObject* Obj, INT Indent)
+	{
+		UComponent* Component = Cast<UComponent>(Obj);
+		const FString Name = Obj->GetName();
+		const FString Template = Component ? Component->GetInstanceMapName().ToString() : Name;
+		UObject* Archetype = Obj->GetArchetype();
+		const UBOOL HasSource = HasT3DSourcePayload(Obj);
+		FString Source;
+		if (HasSource && bMap && Obj->IsA(UTexture2D::StaticClass()))
+			Source = FString::Printf(TEXT(" SourceFile=\"%s.png\""), *Obj->GetPathName().Replace(TEXT(":"), TEXT("/")).Replace(TEXT("."), TEXT("/")));
+		Out.Logf(TEXT("%sBegin Object Class=%s Name=%s ObjName=%s Archetype=%s'%s' Flags=%llu%s%s\r\n"),
+			appSpc(Indent), *Obj->GetClass()->GetPathName(), *Template, *Name, *Archetype->GetClass()->GetName(),
+			*Archetype->GetPathName(), Obj->GetMaskedFlags(RF_Load), HasSource ? TEXT(" SourceData=1") : TEXT(""), *Source);
+		Children(Obj, Indent + 3);
+		if (UModel* Model = Cast<UModel>(Obj))
+		{
+			UPolys* Original = Model->Polys;
+			TGuardValue<UPolys*> Restore(Model->Polys, Original);
+			if ((!Original || !Original->Element.Num()) && Model->Nodes.Num())
+			{
+				Model->Polys = new(UObject::GetTransientPackage()) UPolys;
+				GEditor->bspBuildFPolys(Model, FALSE, 0);
+			}
+			if (Model->Polys)
+				WriteT3DPolyList(Model->Polys, Out, Indent + 3, Original);
+			else
+				Out.Logf(TEXT("%sBegin PolyList\r\n%sEnd PolyList\r\n"), appSpc(Indent+3), appSpc(Indent+3));
+		}
+		Properties(Obj, Indent + 3);
+		Out.Logf(TEXT("%sEnd Object\r\n"), appSpc(Indent));
+	}
+
+private:
+	FExportObjectInnerContext* Local;
+	const FExportObjectInnerContext* Context;
+	FOutputDevice& Out;
+	DWORD Flags;
+	UBOOL bMap;
+};
+
+void UPackageExporterT3D::InitializeIntrinsicPropertyValues()
+{
+	SupportedClass = UPackage::StaticClass();
+	bText = TRUE;
+	PreferredFormatIndex = FormatExtension.AddItem(TEXT("T3DPKG"));
+	FormatDescription.AddItem(TEXT("Unreal package text"));
+}
+
+UBOOL UPackageExporterT3D::ExportText(const FExportObjectInnerContext* Context, UObject* Object,
+	const TCHAR*, FOutputDevice& Ar, FFeedbackContext*, DWORD PortFlags)
+{
+	Ar.Logf(TEXT("Begin TopLevelPackage Name=%s\r\n"), *Object->GetName());
+	FOwnedT3DWriter Writer(Context, Ar, PortFlags, FALSE);
+	Writer.Children(Object, 3);
+	Ar.Logf(TEXT("End TopLevelPackage\r\n"));
+	return TRUE;
+}
+IMPLEMENT_CLASS(UPackageExporterT3D);
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassPackageExporterT3D() { return UPackageExporterT3D::StaticClass(); }
+
+	template<typename T> static void BindT3DExporterDefaults()
+	{
+		UClass* Class = T::StaticClass();
+		T* Defaults = Class->GetDefaultObject<T>();
+		if (ULinkerLoad* Linker = Defaults->GetLinker())
+			Linker->Preload(Defaults);
+		Class->ConditionalLink();
+		Defaults->FormatExtension.Empty();
+		Defaults->FormatDescription.Empty();
+		Defaults->InitializeIntrinsicPropertyValues();
+	}
+
+	void BindBatchT3DExporterDefaults()
+	{
+		// Cooked startup need not retain editor-only exporter metadata.
+		BindT3DExporterDefaults<UObjectExporterT3D>();
+		BindT3DExporterDefaults<UPackageExporterT3D>();
+		BindT3DExporterDefaults<ULevelExporterT3D>();
+		BindT3DExporterDefaults<UModelExporterT3D>();
+		BindT3DExporterDefaults<UPolysExporterT3D>();
+		BindT3DExporterDefaults<UTerrainExporterT3D>();
+	}
+}
+#endif
+
 /*------------------------------------------------------------------------------
 	UPolysExporterT3D implementation.
 ------------------------------------------------------------------------------*/
@@ -303,16 +468,18 @@ void UPolysExporterT3D::InitializeIntrinsicPropertyValues()
 	PreferredFormatIndex = FormatExtension.AddItem( FString(TEXT("T3D")) );
 	new(FormatDescription)FString(TEXT("Unreal poly text"));
 }
-UBOOL UPolysExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
+static void WriteT3DPolyList(UPolys* Polys, FOutputDevice& Ar, INT TextIndent, UPolys* NamedPolys)
 {
-	UPolys* Polys = CastChecked<UPolys>( Object );
 
 	FLightingChannelContainer		DefaultLightingChannels;
 	DefaultLightingChannels.Bitfield		= 0;
 	DefaultLightingChannels.BSP				= TRUE;
 	DefaultLightingChannels.bInitialized	= TRUE;
 
-	Ar.Logf( TEXT("%sBegin PolyList\r\n"), appSpc(TextIndent) );
+	if (NamedPolys)
+		Ar.Logf(TEXT("%sBegin PolyList Polys=%s\r\n"), appSpc(TextIndent), *NamedPolys->GetPathName());
+	else
+		Ar.Logf(TEXT("%sBegin PolyList\r\n"), appSpc(TextIndent));
 	for( INT i=0; i<Polys->Element.Num(); i++ )
 	{
 		FPoly* Poly = &Polys->Element(i);
@@ -359,6 +526,10 @@ UBOOL UPolysExporterT3D::ExportText( const FExportObjectInnerContext* Context, U
 		Ar.Logf( TEXT("%s   End Polygon\r\n"), appSpc(TextIndent) );
 	}
 	Ar.Logf( TEXT("%sEnd PolyList\r\n"), appSpc(TextIndent) );
+}
+UBOOL UPolysExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
+{
+	WriteT3DPolyList(CastChecked<UPolys>(Object), Ar, TextIndent, NULL);
 
 	return 1;
 }
@@ -425,17 +596,27 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
 	UWorld* World = CastChecked<UWorld>(Object);
-	for (FObjectIterator It; It; ++It)
+	const UBOOL bCopy = appStricmp(Type, TEXT("COPY")) == 0;
+	const UBOOL bAllActors = !bCopy && !bSelectedOnly;
+	if (!bAllActors)
 	{
-		It->ClearFlags(RF_TagImp | RF_TagExp);
+		for (FObjectIterator It; It; ++It)
+			It->ClearFlags(RF_TagImp | RF_TagExp);
 	}
 
 	Ar.Logf(TEXT("%sBegin Map\r\n"), appSpc(TextIndent));
-	const UBOOL bCopy = appStricmp(Type, TEXT("COPY")) == 0;
-	const UBOOL bAllActors = !bCopy && !bSelectedOnly;
 	TextIndent += 3;
 
 	ULevel* Level = bCopy ? World->CurrentLevel : World->PersistentLevel;
+	TScopedPointer<FOwnedT3DWriter> Writer(bAllActors ? new FOwnedT3DWriter(Context, Ar, PortFlags, TRUE) : NULL);
+	if (bAllActors)
+	{
+		Ar.Logf(TEXT("%sBegin MapPackage\r\n"), appSpc(TextIndent));
+		Writer->Children(World->GetOutermost(), TextIndent + 3, World);
+		Ar.Logf(TEXT("%sEnd MapPackage\r\n%sBegin WorldObjects\r\n"), appSpc(TextIndent), appSpc(TextIndent));
+		Writer->Children(World, TextIndent + 3, Level);
+		Ar.Logf(TEXT("%sEnd WorldObjects\r\n"), appSpc(TextIndent));
+	}
 	if (bCopy)
 	{
 		Ar.Logf(TEXT("%sBegin Level\r\n"), appSpc(TextIndent));
@@ -447,6 +628,18 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	}
 
 	TextIndent += 3;
+	if (bAllActors)
+	{
+		Ar.Logf(TEXT("%sBegin LevelObjects\r\n"), appSpc(TextIndent));
+		Writer->Children(Level, TextIndent+3, NULL, TRUE);
+		Ar.Logf(TEXT("%sEnd LevelObjects\r\n"), appSpc(TextIndent));
+		if (Level->ModelComponents.Num())
+			Warn->Logf(NAME_Warning, TEXT("%s: BSP geometry exported; cooked component topology and baked lighting bindings are not represented by PolyList"), *Level->GetPathName());
+		if (Level->Model)
+			Ar.Logf(TEXT("%sModel=%s\r\n"), appSpc(TextIndent), *Level->Model->GetPathName());
+		for (INT I = 0; I < Level->GameSequences.Num(); ++I)
+			Ar.Logf(TEXT("%sGameSequence=%s\r\n"), appSpc(TextIndent), Level->GameSequences(I) ? *Level->GameSequences(I)->GetPathName() : TEXT("None"));
+	}
 	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
 	{
 		AActor* Actor = Level->Actors(ActorIndex);
@@ -469,7 +662,13 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 		Ar.Logf(TEXT("%sBegin Actor Class=%s Name=%s Archetype=%s'%s'\r\n"),
 			appSpc(TextIndent), *Actor->GetClass()->GetName(), *Actor->GetName(),
 			*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
-		ExportObjectInner(Context, Actor, Ar, PortFlags | PPF_ExportsNotFullyQualified);
+		if (bAllActors)
+		{
+			Writer->Children(Actor, TextIndent + 3);
+			Writer->Properties(Actor, TextIndent + 3);
+		}
+		else
+			ExportObjectInner(Context, Actor, Ar, PortFlags | PPF_ExportsNotFullyQualified);
 		Ar.Logf(TEXT("%sEnd Actor\r\n"), appSpc(TextIndent));
 	}
 	TextIndent -= 3;
@@ -477,6 +676,11 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	Ar.Logf(TEXT("%sEnd Level\r\n"), appSpc(TextIndent));
 	TextIndent -= 3;
 
+	if (bAllActors)
+	{
+		Ar.Logf(TEXT("%sEnd Map\r\n"), appSpc(TextIndent));
+		return TRUE;
+	}
 	Ar.Logf(TEXT("%sBegin Surface\r\n"), appSpc(TextIndent));
 	UModel* Model = Level->Model;
 	for (INT SurfaceIndex = 0; Model && SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)

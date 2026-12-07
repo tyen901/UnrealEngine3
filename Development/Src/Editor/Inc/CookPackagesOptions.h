@@ -47,6 +47,7 @@ struct FCookPackagesOptions
 	UBOOL bSkipCookingMaps = FALSE;
 	UBOOL bIniFilesOnly = FALSE;
 	UBOOL bSkipSavingMaps = FALSE;
+	UBOOL bLocalizedOnly = FALSE;
 	UBOOL bSkipNotRequiredPackages = FALSE;
 	UBOOL bCookAllMaps = FALSE;
 	UBOOL bForceRecookSeekFree = FALSE;

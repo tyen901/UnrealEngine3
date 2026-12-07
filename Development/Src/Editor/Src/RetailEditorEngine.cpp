@@ -44,12 +44,8 @@ namespace UE3::RetailEditor
 {
 void CreateAssetOnlyEngine()
 {
-	UClass* Class = UObject::StaticLoadClass(UEditorEngine::StaticClass(), NULL,
-		TEXT("engine-ini:Engine.Engine.EditorEngine"), NULL, LOAD_None, NULL);
-	if (!Class)
-	{
-		appErrorf(TEXT("No editor engine is configured for asset authoring"));
-	}
+	// The game INIs used for export do not have to select an interactive editor.
+	UClass* Class = UEditorEngine::StaticClass();
 	Class->GetDefaultObject(TRUE);
 	Class->ConditionalLink();
 	GEngine = GEditor = ConstructObject<UEditorEngine>(Class);

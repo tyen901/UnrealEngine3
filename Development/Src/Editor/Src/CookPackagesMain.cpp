@@ -59,6 +59,32 @@ UBOOL HasSourceExportsForLanguage(const UPackage* Package, const TCHAR* Language
 	return FALSE;
 }
 
+UBOOL IsOverlayCarrier(const FCookPackagesOptions& Options, const FOpenCookPackage& Work)
+{
+	return Options.bLocalizedOnly && !Work.bStartup && !Work.SourceFilename.GetBaseFilename().EndsWith(
+		FString(TEXT("_")) + UObject::GetLanguage());
+}
+
+// Use SavePackage's export traversal for an overlay: neutral script exports retain their
+// existing owners, and only objects actually referenced by a localized sibling need cooking.
+void TagSaveRoots(UPackage& Package, UObject* Root)
+{
+	for (FObjectIterator It; It; ++It)
+	{
+		It->ClearFlags(RF_TagExp);
+	}
+	FArchiveSaveTagExports Exports(&Package);
+	for (FObjectIterator It; It; ++It)
+	{
+		if (It->IsIn(&Package) && It->HasAnyFlags(RF_Standalone))
+		{
+			UObject* Object = *It;
+			Exports << Object;
+		}
+	}
+	Exports.ProcessBaseObject(Root);
+}
+
 const TCHAR* CookedPackageExtension(const FCookPackagesOptions& Options)
 {
 	return Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx");
@@ -344,7 +370,10 @@ UBOOL FCookPackagesMain::CookPackages(const FCookPackagesOptions& Options, UGuid
 		{
 		case ECookPackageOpen::Cook:
 			TagPackageExports(Work);
-			PreparePackageExports(Options, Work, Assets);
+			if (!IsOverlayCarrier(Options, Work))
+			{
+				PreparePackageExports(Options, Work, Assets);
+			}
 			if (WritePackageExports(Options, Work, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
 			{
 				return FALSE;
@@ -557,19 +586,22 @@ UBOOL FCookPackagesMain::CookMultiplayerSounds(const FCookPackagesOptions& Optio
 		}
 	}
 
-	Work.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(), Work.Package,
-		FName(ReferencerName), RF_Cooked);
-	for (FObjectIterator It; It; ++It)
+	if (!Options.bLocalizedOnly)
 	{
-		if (It->HasAnyFlags(RF_ForceTagExp))
+		Work.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(), Work.Package,
+			FName(ReferencerName), RF_Cooked);
+		for (FObjectIterator It; It; ++It)
 		{
-			Work.ExportRoot->ReferencedObjects.AddItem(*It);
+			if (It->HasAnyFlags(RF_ForceTagExp))
+			{
+				Work.ExportRoot->ReferencedObjects.AddItem(*It);
+			}
 		}
-	}
 
-	if (WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
-	{
-		return FALSE;
+		if (WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
+		{
+			return FALSE;
+		}
 	}
 	for (FObjectIterator It; It; ++It)
 	{
@@ -669,6 +701,19 @@ ECookPackageWrite FCookPackagesMain::WriteLocalizedExports(const FCookPackagesOp
 		}
 	}
 
+	if (IsOverlayCarrier(Options, Work))
+	{
+		Assets.PrepareCubemapFaces(*Work.Package);
+		TagSaveRoots(*Localized.Package, Localized.ExportRoot);
+		for (FObjectIterator It; It; ++It)
+		{
+			if (It->HasAnyFlags(RF_TagExp))
+			{
+				Assets.CookObject(*Work.Package, *It, Work.bSeekFree);
+				Assets.PrepareForSaving(*Work.Package, **It, Work.bSeekFree, FALSE, Work.ShaderCache);
+			}
+		}
+	}
 	const ECookPackageWrite Result = WritePreparedPackage(Options, Localized, Assets, CookerData, TextureCache);
 	for (INT Index = 0; Index < Localized.ExportRoot->ReferencedObjects.Num(); ++Index)
 	{
@@ -685,15 +730,34 @@ ECookPackageWrite FCookPackagesMain::WriteLocalizedExports(const FCookPackagesOp
 ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
 {
+	const UBOOL bSkipBase = (Options.bSkipSavingMaps && Work.World) || IsOverlayCarrier(Options, Work);
 	if (Work.World && Work.World->PersistentLevel)
 	{
-		Work.World->PersistentLevel->BuildPhysStaticMeshCache();
+		if (!bSkipBase)
+		{
+			Work.World->PersistentLevel->BuildPhysStaticMeshCache();
+		}
 		Work.World->PersistentLevel->ClearComponents();
 	}
 
 	const ECookPackageWrite Localized = WriteLocalizedExports(Options, Work, Assets, CookerData, TextureCache);
-	if (Localized == ECookPackageWrite::Failed || (Options.bSkipSavingMaps && Work.World))
+	if (Localized == ECookPackageWrite::Failed || bSkipBase)
 	{
+		if (bSkipBase && Work.bSeekFree && Localized != ECookPackageWrite::Failed)
+		{
+			if (Work.bNativeScript)
+			{
+				TagSaveRoots(*Work.Package, Work.ExportRoot);
+				for (FObjectIterator It; It; ++It)
+				{
+					if (It->HasAnyFlags(RF_TagExp))
+					{
+						It->SetFlags(RF_MarkedByCooker);
+					}
+				}
+			}
+			Assets.FinishSeekFreeExports(FALSE, Work.ShaderCache);
+		}
 		Work.Package->PackageFlags = Work.InitialPackageFlags;
 		return Localized;
 	}

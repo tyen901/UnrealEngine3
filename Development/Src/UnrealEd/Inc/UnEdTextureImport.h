@@ -38,6 +38,8 @@ class UTextureFactory : public UFactory
 		const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn) override;
 	virtual UTexture2D* CreateTexture(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags);
 	static void SuppressImportOverwriteDialog();
+	static UTexture2D* ImportSourceImage(UClass* Class, UObject* Outer, FName Name, EObjectFlags Flags,
+		const FString& Filename, FFeedbackContext* Warn);
 
 private:
 	static UBOOL bSuppressImportOverwriteDialog;

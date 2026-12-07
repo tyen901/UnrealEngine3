@@ -10,6 +10,7 @@
 namespace UE3::RetailEditor
 {
 void CreateAssetOnlyEngine();
+void BindBatchT3DExporterDefaults();
 }
 
 void UBatchExportCommandlet::CreateCustomEngine()
@@ -87,6 +88,9 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 	}
 
 #if UE3_RETAIL_TD
+	if (!appStricmp(*Ext, TEXT("T3D")) || !appStricmp(*Ext, TEXT("T3DPKG")))
+		UE3::RetailEditor::BindBatchT3DExporterDefaults();
+
 	// Snapshot matches before exporters allocate transient helper objects.
 	TArray<UObject*> Objects;
 	if (Package->IsA(Class) && !appStricmp(*Ext, TEXT("T3DPKG")))
