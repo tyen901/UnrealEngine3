@@ -1133,6 +1133,14 @@ public:
 	/** A handled forced export belongs to the resolver, not to this linker's export slot. */
 	typedef UBOOL (*FPackedForcedExportResolver)(ULinkerLoad& Physical, INT ExportIndex, UObject*& Resolved);
 	static FPackedForcedExportResolver PackedForcedExportResolver;
+	/** An isolated retail script donor may resolve metadata rows from the compiled replacement. */
+	static FPackedForcedExportResolver PackedScriptExportResolver;
+
+	/** Selected physical locale payloads can choose their outer and replace an editable object in place. */
+	typedef UBOOL (*FPackedExportOverlay)(ULinkerLoad& Physical, INT ExportIndex, UObject*& Outer);
+	static FPackedExportOverlay PackedExportOverlay;
+
+	UObject* CreatePackedExport(INT ExportIndex) { return CreateExport(ExportIndex); }
 	UClass* ResolvePackedExportClass(INT ExportIndex);
 #endif
 

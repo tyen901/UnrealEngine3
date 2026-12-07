@@ -974,34 +974,17 @@ namespace UE3::RetailEditor
 {
 namespace
 {
-// Localized objects may have a distinct destination. The common case authors
-// the loaded object itself: retain its allocation across donor linker teardown.
-UBOOL KeepWaveBulk(FByteBulkData& Dest, FByteBulkData& Source)
+// Retain the original allocation across donor linker teardown.
+UBOOL KeepWaveBulk(FByteBulkData& Bulk)
 {
-	const INT Size = Source.GetBulkDataSize();
-	if (Size && (!Source.IsAvailableForUse() || Source.IsStoredInSeparateFile() ||
-		((Source.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) && !Source.IsBulkDataLoaded())))
-		return FALSE;
-
-	if (&Dest == &Source)
+	if (Bulk.GetBulkDataSize())
 	{
-		if (Size)
-			Dest.ForceBulkDataResident();
-		Dest.ClearBulkDataFlags(Dest.GetBulkDataFlags());
+		if (!Bulk.IsAvailableForUse() || Bulk.IsStoredInSeparateFile() ||
+			((Bulk.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) && !Bulk.IsBulkDataLoaded()))
+			return FALSE;
+		Bulk.ForceBulkDataResident();
 	}
-	else
-	{
-		Dest.RemoveBulkData();
-		Dest.ClearBulkDataFlags(Dest.GetBulkDataFlags());
-		if (Size)
-		{
-			const void* Bytes = Source.Lock(LOCK_READ_ONLY);
-			Dest.Lock(LOCK_READ_WRITE);
-			appMemcpy(Dest.Realloc(Size), Bytes, Size);
-			Dest.Unlock();
-			Source.Unlock();
-		}
-	}
+	Bulk.ClearBulkDataFlags(Bulk.GetBulkDataFlags());
 	return TRUE;
 }
 
@@ -1197,44 +1180,39 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 #endif
 }
 
-UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source)
+UBOOL HydrateRetailSoundWave(USoundNodeWave& Wave)
 {
-	if (!KeepWaveBulk(Dest.RawData, Source.RawData) || !KeepWaveBulk(Dest.CompressedPCData, Source.CompressedPCData))
+	if (!KeepWaveBulk(Wave.RawData) || !KeepWaveBulk(Wave.CompressedPCData))
 	{
-		warnf(NAME_Error, TEXT("Missing inline sound bulk: %s"), *Source.GetFullName());
+		warnf(NAME_Error, TEXT("Missing inline sound bulk: %s"), *Wave.GetFullName());
 		return FALSE;
 	}
-	if (&Dest != &Source)
-	{
-		Dest.ChannelOffsets = Source.ChannelOffsets;
-		Dest.ChannelSizes = Source.ChannelSizes;
-	}
-	Dest.CompressedXbox360Data.RemoveBulkData();
-	Dest.CompressedXbox360Data.ClearBulkDataFlags(Dest.CompressedXbox360Data.GetBulkDataFlags());
-	Dest.CompressedPS3Data.RemoveBulkData();
-	Dest.CompressedPS3Data.ClearBulkDataFlags(Dest.CompressedPS3Data.GetBulkDataFlags());
+	Wave.CompressedXbox360Data.RemoveBulkData();
+	Wave.CompressedXbox360Data.ClearBulkDataFlags(Wave.CompressedXbox360Data.GetBulkDataFlags());
+	Wave.CompressedPS3Data.RemoveBulkData();
+	Wave.CompressedPS3Data.ClearBulkDataFlags(Wave.CompressedPS3Data.GetBulkDataFlags());
 
 	FSoundQualityInfo Info = {};
 	UBOOL Ready = FALSE;
-	const INT RawSize = Dest.RawData.GetBulkDataSize();
-	const INT VorbisSize = Dest.CompressedPCData.GetBulkDataSize();
+	const INT RawSize = Wave.RawData.GetBulkDataSize();
+	const INT VorbisSize = Wave.CompressedPCData.GetBulkDataSize();
 	const TCHAR* Failure = TEXT("no PCM or PC Vorbis payload");
 	if (RawSize)
 	{
-		BYTE* Raw = static_cast<BYTE*>(Dest.RawData.Lock(LOCK_READ_WRITE));
-		Ready = ReadInlineWave(Dest, Raw, Info);
+		BYTE* Raw = static_cast<BYTE*>(Wave.RawData.Lock(LOCK_READ_WRITE));
+		Ready = ReadInlineWave(Wave, Raw, Info);
 		Failure = TEXT("invalid inline PCM");
-		Dest.RawData.Unlock();
+		Wave.RawData.Unlock();
 	}
 #if WITH_OGGVORBIS && PLATFORM_DESKTOP
 	else if (VorbisSize)
 	{
-		BYTE* Compressed = static_cast<BYTE*>(Dest.CompressedPCData.Lock(LOCK_READ_ONLY));
-		Ready = RestorePcm(Dest, Compressed, Info, Failure);
-		Dest.CompressedPCData.Unlock();
+		BYTE* Compressed = static_cast<BYTE*>(Wave.CompressedPCData.Lock(LOCK_READ_ONLY));
+		Ready = RestorePcm(Wave, Compressed, Info, Failure);
+		Wave.CompressedPCData.Unlock();
 	}
 #endif
-	else if (!VorbisSize && (Source.bUseTTS || Source.NumChannels == 0))
+	else if (!VorbisSize && (Wave.bUseTTS || Wave.NumChannels == 0))
 	{
 		// Zero channels is the native marker for an unconverted wave and
 		// the PC audio device has no stream to instantiate for it.
@@ -1243,13 +1221,13 @@ UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source)
 	if (!Ready)
 	{
 		warnf(NAME_Error, TEXT("Could not restore editable PCM: %s: %s (raw %d bytes, PC Vorbis %d bytes, %d decoded channels, %d speaker sizes)"),
-			*Source.GetFullName(), Failure, RawSize, VorbisSize, Info.NumChannels, Dest.ChannelSizes.Num());
+			*Wave.GetFullName(), Failure, RawSize, VorbisSize, Info.NumChannels, Wave.ChannelSizes.Num());
 		return FALSE;
 	}
-	Dest.SampleRate = Info.SampleRate;
-	Dest.NumChannels = Info.NumChannels;
-	Dest.GetSampleDataSize() = Info.SampleDataSize;
-	Dest.Duration = Info.Duration;
+	Wave.SampleRate = Info.SampleRate;
+	Wave.NumChannels = Info.NumChannels;
+	Wave.GetSampleDataSize() = Info.SampleDataSize;
+	Wave.Duration = Info.Duration;
 	return TRUE;
 }
 }

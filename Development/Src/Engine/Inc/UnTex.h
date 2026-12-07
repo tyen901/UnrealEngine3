@@ -44,8 +44,8 @@ public:
 #if UE3_RETAIL_NATIVE_LOOKUP
 namespace UE3::RetailEditor
 {
-	// Called after binding the authored object's reflected properties and references.
-	UBOOL HydrateRetailTexture2D(UTexture2D& Dest, UTexture2D& Source,
+	// Make the original texture self-contained before detaching its packed linker.
+	UBOOL HydrateRetailTexture2D(UTexture2D& Texture,
 		const FString& PackedRoot, const FString& PackedBulkPackage);
 }
 

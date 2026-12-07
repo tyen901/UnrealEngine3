@@ -245,44 +245,29 @@ void UTextureMovie::Serialize(FArchive& Ar)
 #if UE3_RETAIL_TD
 namespace UE3::RetailEditor
 {
-UBOOL HydrateRetailTextureMovie(UTextureMovie& Dest, UTextureMovie& Source)
+UBOOL HydrateRetailTextureMovie(UTextureMovie& Movie)
 {
 #if UE3_RETAIL_BINK_MOVIES
-	const INT Size = Source.Data.GetBulkDataSize();
+	const INT Size = Movie.Data.GetBulkDataSize();
 	UClass* Codec = UCodecMovieBink::StaticClass();
-	if (Size < 4 || Source.DecoderClass != Codec ||
-		!Source.Data.IsAvailableForUse() || Source.Data.IsStoredInSeparateFile() ||
-		((Source.Data.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) && !Source.Data.IsBulkDataLoaded()))
+	if (Size < 4 || Movie.DecoderClass != Codec ||
+		!Movie.Data.IsAvailableForUse() || Movie.Data.IsStoredInSeparateFile() ||
+		((Movie.Data.GetBulkDataFlags() & BULKDATA_StoreOnlyPayload) && !Movie.Data.IsBulkDataLoaded()))
 	{
-		warnf(NAME_Error, TEXT("Unsupported inline Bink texture source: %s"), *Source.GetFullName());
+		warnf(NAME_Error, TEXT("Unsupported inline Bink texture source: %s"), *Movie.GetFullName());
 		return FALSE;
 	}
-	const UBOOL InPlace = &Dest == &Source;
-	const void* Bytes = Source.Data.Lock(InPlace ? LOCK_READ_WRITE : LOCK_READ_ONLY);
+	const void* Bytes = Movie.Data.Lock(LOCK_READ_WRITE);
 	const UBOOL Valid = appMemcmp(Bytes, "BIK", 3) == 0;
-	if (InPlace)
-	{
-		// The write lock has detached the original stream from the cooked
-		// linker. Keep that allocation on unlock and save it inline.
-		Source.Data.ClearBulkDataFlags(Source.Data.GetBulkDataFlags());
-	}
-	else if (Valid)
-	{
-		if (Dest.Decoder)
-			Dest.PreEditChange(NULL);
-		Dest.Data.RemoveBulkData();
-		Dest.Data.ClearBulkDataFlags(Dest.Data.GetBulkDataFlags());
-		Dest.Data.Lock(LOCK_READ_WRITE);
-		appMemcpy(Dest.Data.Realloc(Size), Bytes, Size);
-		Dest.Data.Unlock();
-		Dest.DecoderClass = Codec;
-	}
-	Source.Data.Unlock();
+	// The write lock detached the original stream from the cooked linker.
+	// Keep that allocation on unlock and save it inline.
+	Movie.Data.ClearBulkDataFlags(Movie.Data.GetBulkDataFlags());
+	Movie.Data.Unlock();
 	if (!Valid)
-		warnf(NAME_Error, TEXT("Invalid inline Bink texture source: %s"), *Source.GetFullName());
+		warnf(NAME_Error, TEXT("Invalid inline Bink texture source: %s"), *Movie.GetFullName());
 	return Valid;
 #else
-	warnf(NAME_Error, TEXT("Native Bink decoder is unavailable for %s"), *Source.GetFullName());
+	warnf(NAME_Error, TEXT("Native Bink decoder is unavailable for %s"), *Movie.GetFullName());
 	return FALSE;
 #endif
 }

@@ -614,7 +614,7 @@ FString ULinker::GetExportPathName(INT ExportIndex, const TCHAR* FakeRoot,UBOOL 
 	UBOOL bForcedExport = FALSE;
 	for ( PACKAGE_INDEX LinkerIndex = ExportIndex + 1; LinkerIndex != ROOTPACKAGE_INDEX; LinkerIndex = ExportMap(LinkerIndex - 1).OuterIndex )
 	{ 
-		const FObjectExport Export = ExportMap(LinkerIndex-1);
+		const FObjectExport& Export = ExportMap(LinkerIndex-1);
 
 		// don't append a dot in the first iteration
 		if ( Result.Len() > 0 )
@@ -792,6 +792,8 @@ FScriptPatcher* ULinkerLoad::ScriptPatcher = NULL;
 
 #if UE3_RETAIL_TD
 ULinkerLoad::FPackedForcedExportResolver ULinkerLoad::PackedForcedExportResolver = NULL;
+ULinkerLoad::FPackedForcedExportResolver ULinkerLoad::PackedScriptExportResolver = NULL;
+ULinkerLoad::FPackedExportOverlay ULinkerLoad::PackedExportOverlay = NULL;
 
 UClass* ULinkerLoad::ResolvePackedExportClass(INT ExportIndex)
 {
@@ -3939,6 +3941,12 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		check(GObjBeginLoadCount>0);
 
 #if UE3_RETAIL_TD
+		if (PackedScriptExportResolver)
+		{
+			UObject* Resolved = NULL;
+			if (PackedScriptExportResolver(*this, Index, Resolved))
+				return Resolved;
+		}
 		if (PackedForcedExportResolver && !GIsEditor && (Summary.PackageFlags & PKG_Cooked) && Export.HasAnyFlags(EF_ForcedExport))
 		{
 			UObject* Resolved = NULL;
@@ -4102,6 +4110,13 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			return Export._Object;
 		}
 
+		const UBOOL bOverlayPackedExport =
+#if UE3_RETAIL_TD
+			PackedExportOverlay && !GIsEditor && !GIsAsyncLoading &&
+			(Summary.PackageFlags & PKG_Cooked) && PackedExportOverlay(*this, Index, ThisParent);
+#else
+			FALSE;
+#endif
 		if( ThisParent == NULL )
 		{
 			// mark this export as unloadable (so that other exports that
@@ -4245,8 +4260,25 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			// Object is found in memory.
 			if( Export._Object )
 			{
+				if( bOverlayPackedExport )
+				{
+					UObject* Previous = Export._Object;
+					Export._Object = NULL;
+					const ULinkerLoad* PreviousLinker = Previous->GetLinker();
+					if( Previous->IsA(UPackage::StaticClass()) ||
+						Previous->HasAnyFlags(RF_Native | RF_ClassDefaultObject | RF_NeedLoad | RF_NeedPostLoad) ||
+						(Previous->GetOutermost()->PackageFlags & PKG_Cooked) ||
+						(PreviousLinker && (PreviousLinker->Summary.PackageFlags & PKG_Cooked)) )
+					{
+						warnf(NAME_Error, TEXT("Cannot replace non-editable or pending packed overlay object %s"), *Previous->GetFullName());
+						return NULL;
+					}
+					// The allocator reuses the address and normally restores the old linker.
+					// Detach before reconstructing so the fresh RF_NeedLoad object can bind here.
+					Previous->SetLinker(NULL, INDEX_NONE);
+				}
 				// Native classes need to be in-place replaced for their initial load.
-				if( LoadClass == UClass::StaticClass() && (Export.ObjectFlags&RF_Native) != 0 && ((UClass*)Export._Object)->bNeedsPropertiesLinked )
+				else if( LoadClass == UClass::StaticClass() && (Export.ObjectFlags&RF_Native) != 0 && ((UClass*)Export._Object)->bNeedsPropertiesLinked )
 				{
 					Export._Object = NULL;
 				}
@@ -4277,6 +4309,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		EObjectFlags LoadFlags = (Export.ObjectFlags&RF_Load);
 		// if we are loading objects just to verify an object reference during script compilation,
 		if ((GUglyHackFlags&HACK_VerifyObjectReferencesOnly) == 0
+		||	bOverlayPackedExport
 		||	(LoadFlags&RF_ClassDefaultObject) != 0					// only load this object if it's a class default object
 		||	(LinkerRoot->PackageFlags&PKG_ContainsScript) != 0		// or we're loading an existing package and it's a script package
 		||	ThisParent->IsTemplate(RF_ClassDefaultObject)			// or if its a subobject template in a CDO

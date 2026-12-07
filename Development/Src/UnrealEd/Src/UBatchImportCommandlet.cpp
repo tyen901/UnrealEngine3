@@ -1,4 +1,4 @@
-/* Native unattended import of editable world and package text. */
+/* Native authoring of editable game content directly from packed retail archives. */
 #include "../Inc/Editor.h"
 #include "EngineMaterialClasses.h"
 #include "EngineAnimClasses.h"
@@ -6,15 +6,14 @@
 #include "FConfigCacheIni.h"
 #include "UnStaticMesh.h"
 #include "UnSkeletalMesh.h"
-#include "PackedObjectGraph.inl"
+#include "PackedDonorExport.inl"
 
 namespace UE3::RetailEditor
 {
 void CreateAssetOnlyEngine();
-UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source);
-UBOOL HydrateRetailTextureMovie(UTextureMovie& Dest, UTextureMovie& Source);
+UBOOL HydrateRetailSoundWave(USoundNodeWave& Wave);
+UBOOL HydrateRetailTextureMovie(UTextureMovie& Movie);
 UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Mesh);
-UClass* StaticClassLevelFactory();
 }
 
 BEGIN_COMMANDLET(BatchImport,Editor)
@@ -32,81 +31,312 @@ UClass* StaticClassBatchImportCommandlet() { return UBatchImportCommandlet::Stat
 
 namespace
 {
-struct FPackageImport
-{
-	FFilename Input, Output;
-	UPackage* Package;
-};
-
-
 struct FPackedInput
 {
 	FFilename Source, Destination, Relative;
 	FName Name, Language;
 	DWORD Flags;
+	UBOOL bScriptArchive;
+	TSet<FName> ForcedOwners;
+	TMap<INT, INT> UnionExports, UnionImports;
+	TArray<FName> LocalizedOwners;
 	TArray<INT> Dependencies;
 };
 
-void CollectPackedDependencies(ULinkerLoad& Linker, TArray<FPackedInput>& Inputs, INT InputIndex,
-	const TMap<FName, INT>& Owners, TArray<INT>& Seen)
+// One path node per logical UObject, not one package-sized donor per carrier.
+// Import/export table indices are physical; parent + FName is shared across files.
+struct FPackedPathKey
 {
-	TArray<INT>& Dependencies = Inputs(InputIndex).Dependencies;
-	auto FindOwner = [&](FName Name) -> INT
+	INT Parent;
+	FName Name;
+	friend UBOOL operator==(const FPackedPathKey& A, const FPackedPathKey& B)
 	{
-		const INT* Owner = Owners.Find(Name);
-		return Owner && *Owner != InputIndex && Inputs(*Owner).Language == NAME_None ? *Owner + 1 : INDEX_NONE;
-	};
-	auto IncludeOwner = [&](INT Slot)
-	{
-		if (Slot > 0 && Seen(Slot - 1) != InputIndex + 1)
-		{
-			Seen(Slot - 1) = InputIndex + 1;
-			Dependencies.AddItem(Slot - 1);
-		}
-	};
-
-	TSet<INT> SeenForcedRoots;
-	auto IncludePositiveRef = [&](INT Slot)
-	{
-		if (Slot <= 0 || !Linker.ExportMap.IsValidIndex(Slot - 1))
-			return;
-		const FObjectExport& Export = Linker.ExportMap(Slot - 1);
-		if (Export.OuterIndex != ROOTPACKAGE_INDEX || !Export.HasAnyFlags(EF_ForcedExport))
-			return;
-		UBOOL AlreadySeen;
-		SeenForcedRoots.Add(Slot, &AlreadySeen);
-		if (!AlreadySeen && Linker.GetExportClassName(Slot - 1) == NAME_Package)
-			IncludeOwner(FindOwner(Export.ObjectName));
-	};
-
-	// Retail DependsMap rows may be empty even when native object data uses
-	// imports. Every import path terminates at a root import or crosses into a
-	// positive outer. Visit those boundaries once, independent of DependsMap.
-	for (INT I = 0; I < Linker.ImportMap.Num(); ++I)
-	{
-		const FObjectImport& Import = Linker.ImportMap(I);
-		if (Import.OuterIndex == ROOTPACKAGE_INDEX && Import.ClassName == NAME_Package)
-			IncludeOwner(FindOwner(Import.ObjectName));
-		else if (Import.OuterIndex > 0)
-			IncludePositiveRef(Import.OuterIndex);
+		return A.Parent == B.Parent && A.Name == B.Name;
 	}
-	// No ancestry walk: any nested reference's last edge into a forced root is
-	// itself an OuterIndex in one of the two tables. Other positive references
-	// can name the root directly, even when it has no children.
-	for (INT E = 0; E < Linker.ExportMap.Num(); ++E)
+	friend DWORD GetTypeHash(const FPackedPathKey& Key)
 	{
-		const FObjectExport& Export = Linker.ExportMap(E);
-		IncludePositiveRef(Export.ClassIndex);
-		IncludePositiveRef(Export.SuperIndex);
-		IncludePositiveRef(Export.OuterIndex);
-		IncludePositiveRef(Export.ArchetypeIndex);
-		if (Linker.DependsMap.IsValidIndex(E))
+		return GetTypeHash(Key.Name) ^ (DWORD(Key.Parent) * 16777619u);
+	}
+};
+
+struct FPackedBaseUnion
+{
+	struct FNode
+	{
+		FPackedPathKey Key;
+		FName Owner, Type, TypePackage;
+		INT Source = INDEX_NONE, Row = INDEX_NONE;
+		UObject* Live = NULL;
+	};
+	struct FOwner
+	{
+		INT Remaining = 0;
+		UPackage* Package = NULL;
+		UObjectReferencer* Pins = NULL;
+		TArray<INT> Bound;
+		FString File;
+	};
+	TMap<FPackedPathKey, INT> Paths;
+	TArray<FNode> Nodes;
+	TMap<FName, FOwner> Owners;
+	TMap<ULinkerLoad*, const FPackedInput*> Loading;
+	TMap<INT, ULinkerLoad*> Donors;
+
+	~FPackedBaseUnion()
+	{
+		for (TMap<FName, FOwner>::TIterator It(Owners); It; ++It)
+			if (It.Value().Pins)
+				It.Value().Pins->RemoveFromRoot();
+	}
+
+	INT Node(INT Parent, FName Name)
+	{
+		const FPackedPathKey Key{ Parent, Name };
+		if (const INT* Found = Paths.Find(Key))
+			return *Found;
+		FNode New;
+		New.Key = Key;
+		New.Owner = Parent == INDEX_NONE ? Name : Nodes(Parent).Owner;
+		const INT Id = Nodes.AddItem(New);
+		Paths.Set(Key, Id);
+		return Id;
+	}
+
+	UBOOL Index(ULinkerLoad& Physical, INT Source, TArray<FPackedInput>& Inputs, const TMap<FName, INT>& Files, const TSet<FName>& Forced)
+	{
+		FPackedInput& Input = Inputs(Source);
+		// Memoize mixed import/export outer chains, including rejected roots.
+		TArray<INT> Cache;
+		const INT Imports = Physical.ImportMap.Num();
+		Cache.Init(-2, Imports + 1 + Physical.ExportMap.Num());
+		auto Path = [&](auto&& Self, INT Slot) -> INT
 		{
-			const TArray<INT>& Depends = Linker.DependsMap(E);
-			for (INT D = 0; D < Depends.Num(); ++D)
-				IncludePositiveRef(Depends(D));
+			if (!Slot || !Cache.IsValidIndex(Imports + Slot))
+				return INDEX_NONE;
+			INT& Id = Cache(Imports + Slot);
+			if (Id != -2)
+				return Id;
+			Id = INDEX_NONE;
+			const FObjectResource& Row = Slot > 0
+				? static_cast<const FObjectResource&>(Physical.ExportMap(Slot - 1))
+				: static_cast<const FObjectResource&>(Physical.ImportMap(-Slot - 1));
+			if (Row.OuterIndex)
+			{
+				const INT Parent = Self(Self, Row.OuterIndex);
+				if (Parent != INDEX_NONE)
+					Id = Node(Parent, Row.ObjectName);
+			}
+			else if ((!Files.Find(Row.ObjectName) || !Inputs(*Files.Find(Row.ObjectName)).bScriptArchive) && (Slot < 0 ? Physical.ImportMap(-Slot - 1).ClassName == NAME_Package :
+				Physical.ExportMap(Slot - 1).HasAnyFlags(EF_ForcedExport) && Physical.GetExportClassName(Slot - 1) == NAME_Package))
+				Id = Node(INDEX_NONE, Row.ObjectName);
+			return Id;
+		};
+		for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+		{
+			const INT Id = Path(Path, I + 1);
+			if (Id == INDEX_NONE || !Forced.Contains(Nodes(Id).Owner))
+				continue;
+			Input.UnionExports.Set(I, Id);
+			FNode& N = Nodes(Id);
+			const FName Type = Physical.GetExportClassName(I);
+			FName TypePackage = Physical.GetExportClassPackage(I);
+			if (Input.bScriptArchive && TypePackage == Physical.LinkerRoot->GetFName())
+				TypePackage = Input.Name;
+			if (N.Source != INDEX_NONE && (N.Type != Type || N.TypePackage != TypePackage))
+			{
+				warnf(NAME_Error, TEXT("Conflicting classes for forced asset %s: %s.%s in %s, %s.%s in %s"),
+					*Physical.GetExportPathName(I, NULL, TRUE), *N.TypePackage.ToString(), *N.Type.ToString(),
+					*Inputs(N.Source).Source, *TypePackage.ToString(), *Type.ToString(), *Input.Source);
+				return FALSE;
+			}
+			if (N.Source == INDEX_NONE || (Input.bScriptArchive && !Inputs(N.Source).bScriptArchive))
+			{
+				N.Source = Source; N.Row = I; N.Type = Type; N.TypePackage = TypePackage;
+			}
+		}
+		for (INT I = 0; I < Imports; ++I)
+		{
+			const INT Id = Path(Path, -I - 1);
+			if (Id != INDEX_NONE)
+				Input.UnionImports.Set(I, Id);
+		}
+		return TRUE;
+	}
+
+	void Plan(TArray<FPackedInput>& Inputs, const FString& Destination,
+		TMap<FName, FString>& AuthoredFiles, TMap<FName, FString>& PhysicalFiles)
+	{
+		TSet<FName> Standalone;
+		for (TMap<FName, FString>::TConstIterator It(AuthoredFiles); It; ++It)
+			Standalone.Add(It.Key());
+		for (INT I = 0; I < Nodes.Num(); ++I)
+		{
+			FNode& N = Nodes(I);
+			if (Standalone.Contains(N.Owner))
+				N.Source = INDEX_NONE;
+			if (N.Source == INDEX_NONE)
+				continue;
+			Inputs(N.Source).ForcedOwners.Add(N.Owner);
+			if (N.Key.Parent == INDEX_NONE)
+			{
+				const FString File = Destination * TEXT("Packages") * (N.Owner.ToString() + TEXT(".upk"));
+				Owners.FindOrAdd(N.Owner).File = File;
+				AuthoredFiles.Set(N.Owner, File);
+				PhysicalFiles.Set(N.Owner, Inputs(N.Source).Source);
+			}
+		}
+		for (INT I = 0; I < Inputs.Num(); ++I)
+		{
+			FPackedInput& In = Inputs(I);
+			TSet<INT> Edges;
+			for (TMap<INT, INT>::TIterator It(In.UnionExports); It; ++It)
+			{
+				const INT Source = Nodes(It.Value()).Source;
+				if (Source == INDEX_NONE) It.RemoveCurrent();
+				else Edges.Add(Source);
+			}
+			for (TMap<INT, INT>::TIterator It(In.UnionImports); It; ++It)
+			{
+				const INT Source = Nodes(It.Value()).Source;
+				if (Source == INDEX_NONE)
+					It.RemoveCurrent();
+				else
+					Edges.Add(Source);
+			}
+			for (TSet<INT>::TConstIterator It(Edges); It; ++It)
+				if (*It != I)
+					In.Dependencies.AddItem(*It);
+			for (TSet<FName>::TConstIterator It(In.ForcedOwners); It; ++It)
+				++Owners.Find(*It)->Remaining;
+		}
+		Paths.Empty(); // The runtime works directly in the physical row tables.
+	}
+
+	UPackage* Root(FName Name)
+	{
+		FOwner& Owner = *Owners.Find(Name);
+		if (!Owner.Remaining)
+		{
+			UPackage* Live = FindObject<UPackage>(NULL, *Name.ToString());
+			return Live && Live->IsFullyLoaded() ? Live : UObject::LoadPackage(NULL, *Owner.File, LOAD_Quiet);
+		}
+		if (!Owner.Pins)
+		{
+			Owner.Package = UObject::CreatePackage(NULL, *Name.ToString());
+			Owner.Package->PackageFlags |= PKG_ServerSideOnly;
+			Owner.Pins = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
+				UObject::GetTransientPackage(), NAME_None, RF_Transient);
+			Owner.Pins->AddToRoot();
+			Owner.Pins->ReferencedObjects.AddItem(Owner.Package);
+		}
+		return Owner.Package;
+	}
+
+	UObject* Object(INT Id)
+	{
+		FNode& N = Nodes(Id);
+		if (N.Live)
+			return N.Live;
+		if (N.Key.Parent == INDEX_NONE)
+			return Root(N.Owner);
+		if (ULinkerLoad* Physical = Donors.FindRef(N.Source))
+			return Physical->CreatePackedExport(N.Row);
+		UObject* Outer = Object(N.Key.Parent);
+		return Outer ? UObject::StaticFindObjectFast(UObject::StaticClass(), Outer, N.Key.Name) : NULL;
+	}
+
+	void Retain(ULinkerLoad& Linker, INT Index, UObject* Object)
+	{
+		const FPackedInput* Input = Loading.FindRef(&Linker);
+		const INT* Id = Input ? Input->UnionExports.Find(Index) : NULL;
+		if (Id && !Nodes(*Id).Live)
+		{
+			FNode& N = Nodes(*Id);
+			FOwner& Owner = *Owners.Find(N.Owner);
+			Owner.Bound.AddItem(*Id);
+			Owner.Pins->ReferencedObjects.AddItem(Object);
+			N.Live = Object;
 		}
 	}
+
+	UBOOL Finish(FName Name)
+	{
+		FOwner& Owner = *Owners.Find(Name);
+		if (--Owner.Remaining)
+			return TRUE;
+		Owner.Package->PackageFlags &= ~PKG_ServerSideOnly;
+		Owner.Package->MarkAsFullyLoaded();
+		if (!GFileManager->MakeDirectory(*FFilename(Owner.File).GetPath(), TRUE) ||
+			!UObject::SavePackage(Owner.Package, NULL, RF_Public | RF_Standalone, *Owner.File, GWarn) ||
+			!GPackageFileCache->CachePackage(*Owner.File, TRUE, FALSE))
+			return FALSE;
+		warnf(TEXT("Saved editable %s"), *Owner.File);
+		for (INT I = 0; I < Owner.Bound.Num(); ++I)
+			Nodes(Owner.Bound(I)).Live = NULL;
+		Owner.Bound.Empty();
+		Owner.Pins->RemoveFromRoot();
+		Owner.Pins = NULL;
+		Owner.Package = NULL;
+		return TRUE;
+	}
+};
+
+FPackedBaseUnion* GPackedBaseUnion = NULL;
+
+UBOOL ResolvePackedUnionExport(ULinkerLoad& Physical, INT Index, UObject*& Resolved)
+{
+	FPackedBaseUnion* Union = GPackedBaseUnion;
+	const FPackedInput* Input = Union ? Union->Loading.FindRef(&Physical) : NULL;
+	const INT* Id = Input ? Input->UnionExports.Find(Index) : NULL;
+	if (!Id)
+		return FALSE;
+	const FPackedBaseUnion::FNode& Node = Union->Nodes(*Id);
+	if (Node.Key.Parent != INDEX_NONE && Union->Donors.FindRef(Node.Source) == &Physical && Node.Row == Index)
+		return FALSE;
+	Resolved = Union->Object(*Id);
+	if (!Resolved)
+		warnf(NAME_Error, TEXT("Cannot resolve forced owner export %s in %s"), *Physical.GetExportPathName(Index, NULL, TRUE), *Physical.Filename);
+	return TRUE;
+}
+
+ULinkerLoad* OpenPackedArchive(const FPackedInput& Input, DWORD Flags)
+{
+	if (!Input.bScriptArchive)
+		return UObject::GetPackageLinker(NULL, *Input.Source, Flags, NULL, NULL);
+
+	// The basename belongs to the rebuilt script package already loaded by
+	// the commandlet. Open the cooked archive under a separate physical root.
+	const FName Alias = UObject::MakeUniqueObjectName(NULL, UPackage::StaticClass(), FName(TEXT("_PackedScript")));
+	return ULinkerLoad::CreateLinker(UObject::CreatePackage(NULL, *Alias.ToString()),
+		*Input.Source, Flags | LOAD_NoVerify);
+}
+
+UBOOL CollectPackedOwners(ULinkerLoad& Linker, TSet<FName>* References, TSet<FName>& Forced)
+{
+	if (References)
+		for (INT I = 0; I < Linker.ImportMap.Num(); ++I)
+		{
+			const FObjectImport& Import = Linker.ImportMap(I);
+			if (Import.OuterIndex == ROOTPACKAGE_INDEX && Import.ClassName == NAME_Package)
+				References->Add(Import.ObjectName);
+		}
+
+	UBOOL bHasPhysicalExports = FALSE;
+	for (INT I = 0; I < Linker.ExportMap.Num(); ++I)
+	{
+		const FObjectExport& Export = Linker.ExportMap(I);
+		if (Export.OuterIndex != ROOTPACKAGE_INDEX)
+			continue;
+		if (!Export.HasAnyFlags(EF_ForcedExport))
+			bHasPhysicalExports = TRUE;
+		else if (Linker.GetExportClassName(I) == NAME_Package)
+		{
+			Forced.Add(Export.ObjectName);
+			if (References)
+				References->Add(Export.ObjectName);
+		}
+	}
+	return bHasPhysicalExports;
 }
 
 struct FPackedDependencyOrder
@@ -162,7 +392,7 @@ struct FPackedDependencyOrder
 UBOOL IsPackedAuthoringInput(const FFilename& Relative)
 {
 	const FString Extension = Relative.GetExtension().ToLower();
-	if (Extension == TEXT("me1"))
+	if (Extension == TEXT("me1") || Extension == TEXT("u"))
 		return TRUE;
 	if (Extension != TEXT("upk"))
 		return FALSE;
@@ -182,7 +412,8 @@ IMPLEMENT_COMPARE_CONSTREF(FString, PackedSourcePath,
 })
 
 UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
-	TArray<FPackedInput>& Inputs, TArray<TArray<INT> >& Cohorts)
+	TArray<FPackedInput>& Inputs, TArray<TArray<INT> >& Cohorts,
+	TMap<FName, FString>& AuthoredFiles, TMap<FName, FString>& PhysicalFiles, FPackedBaseUnion& Union)
 {
 	while (SourceRoot.EndsWith(TEXT("\\")) || SourceRoot.EndsWith(TEXT("/")))
 		SourceRoot = SourceRoot.LeftChop(1);
@@ -214,6 +445,7 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		Input.Relative = Relative;
 		Input.Name = Name;
 		Input.Language = NAME_None;
+		Input.bScriptArchive = Relative.GetExtension().ToLower() == TEXT("u");
 	}
 
 	for (INT I = 0; I < Inputs.Num(); ++I)
@@ -232,13 +464,17 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	}
 
 	UBOOL ValidInventory = TRUE;
-	TArray<INT> Seen;
-	Seen.AddZeroed(Inputs.Num());
+	TArray<TSet<FName> > References, Forced;
+	for (INT I = 0; I < Inputs.Num(); ++I)
+	{
+		new(References) TSet<FName>;
+		new(Forced) TSet<FName>;
+	}
 	for (INT I = 0; I < Inputs.Num(); ++I)
 	{
 		FPackedInput& Input = Inputs(I);
 		UObject::BeginLoad();
-		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Input.Source, LOAD_NoVerify | LOAD_Quiet, NULL, NULL);
+		ULinkerLoad* Linker = OpenPackedArchive(Input, LOAD_NoVerify | LOAD_Quiet);
 		UObject::EndLoad();
 		if (!Linker)
 		{
@@ -247,419 +483,161 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 			continue;
 		}
 		Input.Flags = Linker->Summary.PackageFlags;
-		if (!(Input.Flags & PKG_Cooked) || (Input.Flags & PKG_ContainsScript))
+		const UBOOL bContainsScript = (Input.Flags & PKG_ContainsScript) != 0;
+		if (!Input.bScriptArchive && (!(Input.Flags & PKG_Cooked) || bContainsScript))
 		{
-			warnf(NAME_Error, TEXT("Not a packed retail asset or map (package flags 0x%08x): %s"), Input.Flags, *Input.Source);
-			UObject::ResetLoaders(Linker->LinkerRoot);
+			warnf(NAME_Error, TEXT("Unexpected input flags 0x%08x for %s"), Input.Flags, *Input.Source);
 			ValidInventory = FALSE;
-			continue;
 		}
-		if (Input.Language == NAME_None)
+		else if (Input.Language == NAME_None)
 		{
-			Input.Destination = DestinationRoot * (Input.Relative.GetBaseFilename(FALSE) +
-				((Input.Flags & PKG_ContainsMap) ? TEXT(".me1") : TEXT(".upk")));
-			CollectPackedDependencies(*Linker, Inputs, I, Owners, Seen);
+			const UBOOL bHasPhysicalExports = CollectPackedOwners(*Linker, &References(I), Forced(I));
+			ValidInventory &= Union.Index(*Linker, I, Inputs, Owners, Forced(I));
+			if (!Input.bScriptArchive && (bHasPhysicalExports || (Input.Flags & PKG_ContainsMap)))
+			{
+				Input.Destination = DestinationRoot * (Input.Relative.GetBaseFilename(FALSE) +
+					((Input.Flags & PKG_ContainsMap) ? TEXT(".me1") : TEXT(".upk")));
+				AuthoredFiles.Set(Input.Name, Input.Destination);
+				PhysicalFiles.Set(Input.Name, Input.Source);
+			}
+		}
+		else
+		{
+			TSet<FName> OwnersInLocale;
+			CollectPackedOwners(*Linker, NULL, OwnersInLocale);
+			for (TSet<FName>::TConstIterator Owner(OwnersInLocale); Owner; ++Owner)
+				Input.LocalizedOwners.AddItem(*Owner);
 		}
 		UObject::ResetLoaders(Linker->LinkerRoot);
 	}
 	if (!ValidInventory)
 		return FALSE;
+
+	Union.Plan(Inputs, DestinationRoot, AuthoredFiles, PhysicalFiles);
+	TArray<INT> Seen;
+	Seen.AddZeroed(Inputs.Num());
+	for (INT I = 0; I < Inputs.Num(); ++I)
+		for (TSet<FName>::TConstIterator It(References(I)); It; ++It)
+			if (const INT* Owner = Owners.Find(*It))
+				if (*Owner != I && Inputs(*Owner).Language == NAME_None && Seen(*Owner) != I + 1)
+				{
+					Seen(*Owner) = I + 1;
+					Inputs(I).Dependencies.AddUniqueItem(*Owner);
+				}
 	FPackedDependencyOrder Order(Inputs, Cohorts);
 	return Inputs.Num() != 0;
 }
 
-UBOOL AddJob(TArray<FPackageImport>& Jobs, const FString& Input, const FString& Output)
-{
-	if (!Input.Len() || !Output.Len())
-		return FALSE;
-	FPackageImport& Job = *new(Jobs) FPackageImport;
-	Job.Input = *Input;
-	Job.Output = *Output;
-	Job.Package = NULL;
-	const FString Dir = Job.Output.GetPath();
-	return !Dir.Len() || GFileManager->MakeDirectory(*Dir, TRUE);
-}
-
-UBOOL ImportPackageText(const FPackageImport& Job, ET3DObjectPass Pass, TArray<UObject*>& Imported)
-{
-	FString Text, Header;
-	if (!appLoadFileToString(Text, *Job.Input))
-		return FALSE;
-	const TCHAR* Body = *Text;
-	if (!ParseLine(&Body, Header))
-		return FALSE;
-	const TCHAR* Cursor = *Header;
-	FName Name(NAME_None);
-	if (!GetBEGIN(&Cursor, TEXT("TopLevelPackage")) || !Parse(Cursor, TEXT("Name="), Name) ||
-		Name != Job.Package->GetFName())
-	{
-		warnf(NAME_Error, TEXT("T3D package header does not match %s: %s"), *Job.Output, *Header);
-		return FALSE;
-	}
-	return ImportT3DHierarchy(Job.Package, Body, Pass, GWarn, &Imported);
-}
-
-UBOOL FinalizeObjects(TArray<UObject*>& Imported)
-{
-	UMaterial* Special = NULL;
-	UBOOL NeedsMaterials = FALSE;
-	for (INT I = 0; I < Imported.Num(); ++I)
-		if (Imported(I)->IsA(UMaterialInterface::StaticClass()) || Imported(I)->IsA(UStaticMesh::StaticClass()))
-			NeedsMaterials = TRUE;
-	if (NeedsMaterials)
-	{
-		GEngine->LoadConfig();
-		Special = LoadObject<UMaterial>(NULL, *GEngine->DefaultMaterialName, NULL, LOAD_None, NULL);
-		if (!Special || Special->GetPathName() != GEngine->DefaultMaterialName || !Special->bUsedAsSpecialEngineMaterial ||
-			(Special->GetOutermost()->PackageFlags & PKG_Cooked))
-		{
-			warnf(NAME_Error, TEXT("Missing authored special material %s"), *GEngine->DefaultMaterialName);
-			return FALSE;
-		}
-		GEngine->InitializeObjectReferences();
-		Special->PostEditChange();
-	}
-	TSet<UMaterialInstance*> Pending;
-	for (INT I = 0; I < Imported.Num(); ++I)
-	{
-		UObject* Obj = Imported(I);
-		Obj->PostEditImport();
-		if (UMaterialInstance* Instance = Cast<UMaterialInstance>(Obj))
-			Pending.Add(Instance);
-		else if (Obj != Special && !Obj->IsA(UStaticMesh::StaticClass()))
-		{
-			if (Obj->IsA(UTextureMovie::StaticClass()))
-				Obj->PreEditChange(NULL); // PostLoad already opened the old decoder.
-			Obj->PostEditChange();
-		}
-	}
-	while (Pending.Num())
-	{
-		const INT Before = Pending.Num();
-		for (TSet<UMaterialInstance*>::TIterator It(Pending); It; ++It)
-		{
-			UMaterialInstance* Instance = *It;
-			if (!Pending.Contains(Cast<UMaterialInstance>(Instance->Parent)))
-			{
-				Instance->PostEditChange();
-				It.RemoveCurrent();
-			}
-		}
-		if (Before == Pending.Num())
-		{
-			warnf(NAME_Error, TEXT("Material instance parent cycle in the imported packages"));
-			return FALSE;
-		}
-	}
-	for (INT I = 0; I < Imported.Num(); ++I)
-		if (Imported(I)->IsA(UStaticMesh::StaticClass()))
-			Imported(I)->PostEditChange();
-	return TRUE;
-}
-
-UObject* FindAuthoredMapObject(UObject* Source, UPackage* SourcePackage, UPackage* DestPackage)
-{
-	if (!Source)
-		return NULL;
-	if (Source == SourcePackage)
-		return DestPackage;
-	UObject* Outer = FindAuthoredMapObject(Source->GetOuter(), SourcePackage, DestPackage);
-	return Outer ? UObject::StaticFindObjectFast(Source->GetClass(), Outer, Source->GetFName(), TRUE) : NULL;
-}
-
-struct FNativeBspImport
-{
-	UPackage* SourcePackage;
-	UPackage* DestPackage;
-	ULevel* SourceLevel;
-	ULinkerLoad* SourceLinker;
-	TMap<UObject*, UObject*> Mapped;
-	TSet<UObject*> Payload;
-
-	UBOOL IsSourcePayload(UObject* Obj) const
-	{
-		return Obj == SourceLevel->Model || Obj == SourceLevel->Model->Polys ||
-			(Obj->IsA(UModelComponent::StaticClass()) && SourceLevel->ModelComponents.ContainsItem(static_cast<UModelComponent*>(Obj))) ||
-			Obj->IsA(UShadowMap1D::StaticClass()) || Obj->IsA(UShadowMap2D::StaticClass()) ||
-			Obj->IsA(ULightMapTexture2D::StaticClass()) || Obj->IsA(UShadowMapTexture2D::StaticClass());
-	}
-
-	void GetReferences(UObject* Obj, TArray<UObject*>& Refs) const
-	{
-		FArchiveObjectReferenceCollector Collector(&Refs, NULL, FALSE, FALSE, FALSE, TRUE);
-		Collector.SetPortFlags(PPF_Duplicate);
-		Obj->Serialize(Collector);
-	}
-
-	UBOOL IsCookedRef(UObject* Obj) const
-	{
-		return Obj->GetOutermost() == SourcePackage || (Obj->GetOutermost()->PackageFlags & PKG_Cooked) ||
-			(SourceLinker && Obj->GetLinker() == SourceLinker);
-	}
-
-	UBOOL Bind(UObject* Source)
-	{
-		if (!Source || Mapped.Find(Source) || Payload.Contains(Source))
-			return TRUE;
-		if (Source->GetOutermost() != SourcePackage)
-			return !IsCookedRef(Source);
-		if (!IsSourcePayload(Source))
-		{
-			UObject* Dest = FindAuthoredMapObject(Source, SourcePackage, DestPackage);
-			if (!Dest && Source->IsA(UPackage::StaticClass()) && Bind(Source->GetOuter()))
-				Dest = UObject::CreatePackage(Mapped.FindRef(Source->GetOuter()), *Source->GetName());
-			if (!Dest)
-				return FALSE;
-			Mapped.Set(Source, Dest);
-			return TRUE;
-		}
-		if (UTexture2D* Texture = Cast<UTexture2D>(Source))
-		{
-			if (Texture->SourceArt.IsStoredInSeparateFile())
-				return FALSE;
-			for (INT I = 0; I < Texture->Mips.Num(); ++I)
-			{
-				if (Texture->Mips(I).Data.IsStoredInSeparateFile())
-				{
-					warnf(NAME_Error, TEXT("Baked BSP texture is not stored in the source map: %s"), *Texture->GetFullName());
-					return FALSE;
-				}
-			}
-		}
-		Payload.Add(Source);
-		TArray<UObject*> Refs;
-		GetReferences(Source, Refs);
-		Refs.AddUniqueItem(Source->GetOuter());
-		for (INT I = 0; I < Refs.Num(); ++I)
-		{
-			if (!Bind(Refs(I)))
-			{
-				warnf(NAME_Error, TEXT("Cannot bind %s referenced by BSP %s"), *Refs(I)->GetFullName(), *Source->GetFullName());
-				return FALSE;
-			}
-		}
-		return TRUE;
-	}
-
-	UObject* Copy(UObject* Source)
-	{
-		if (UObject* ExistingCopy = Mapped.FindRef(Source))
-			return ExistingCopy;
-		UObject* DestOuter = Mapped.FindRef(Source->GetOuter());
-		if (!DestOuter)
-		{
-			warnf(NAME_Error, TEXT("Unmapped native BSP owner for %s"), *Source->GetFullName());
-			return NULL;
-		}
-		FObjectDuplicationParameters Params(Source, DestOuter);
-		Params.DestName = Source->GetFName();
-		Params.FlagMask = RF_Load & ~(RF_LoadContextFlags | RF_HasStack | RF_Native);
-		Params.DuplicationSeed = Mapped;
-		TMap<UObject*, UObject*> Created;
-		Params.CreatedObjects = &Created;
-		UObject* Result = UObject::StaticDuplicateObjectEx(Params);
-		for (TMap<UObject*, UObject*>::TConstIterator It(Created); It; ++It)
-		{
-			if (!Payload.Contains(It.Key()) || It.Value()->GetOutermost() != DestPackage)
-			{
-				warnf(NAME_Error, TEXT("BSP duplication attempted to copy non-payload object %s"), *It.Key()->GetFullName());
-				return NULL;
-			}
-			if (UTexture2D* Texture = Cast<UTexture2D>(It.Value()))
-				Texture->TextureFileCacheName = NAME_None; // All copied bulk data is inline.
-			Mapped.Set(It.Key(), It.Value());
-		}
-		return Result;
-	}
-
-	UBOOL CheckCopies()
-	{
-		for (TSet<UObject*>::TConstIterator It(Payload); It; ++It)
-		{
-			UObject* Source = *It;
-			UObject* Copy = Mapped.FindRef(Source);
-			if (!Copy || Copy->GetClass() != Source->GetClass() || Copy->GetOutermost() != DestPackage ||
-				Copy->GetPathName(DestPackage) != Source->GetPathName(SourcePackage))
-				return FALSE;
-			TArray<UObject*> Refs;
-			GetReferences(Copy, Refs);
-			for (INT I = 0; I < Refs.Num(); ++I)
-			{
-				if (IsCookedRef(Refs(I)))
-				{
-					warnf(NAME_Error, TEXT("BSP %s retains a cooked reference to %s"), *Copy->GetFullName(), *Refs(I)->GetFullName());
-					return FALSE;
-				}
-			}
-		}
-		return TRUE;
-	}
-};
-
-UBOOL ImportNativeBsp(UWorld* World, const FString& SourceFilename)
-{
-	TGuardValue<UBOOL> LookupOnly(GIsImportingT3D, FALSE);
-	UPackage* DestPackage = World->GetOutermost();
-	const FFilename File(SourceFilename);
-	if (File.GetExtension() != TEXT("me1") || FName(*File.GetBaseFilename()) != DestPackage->GetFName() ||
-		GFileManager->FileSize(*File) < 0)
-	{
-		warnf(NAME_Error, TEXT("Native map source does not match %s: %s"), *DestPackage->GetName(), *File);
-		return FALSE;
-	}
-
-	// Load under a separate root: references from the editable world must not
-	// bind to retail objects that happen to have the same original paths.
-	UPackage* Alias = UObject::CreatePackage(NULL, TEXT("_RetailBSPSource_"));
-	UPackage* SourcePackage = UObject::LoadPackage(Alias, *File, LOAD_None);
-	UWorld* SourceWorld = SourcePackage
-		? FindObject<UWorld>(SourcePackage, *World->GetName()) : NULL;
-	if (SourcePackage != Alias || !(SourcePackage->PackageFlags & PKG_Cooked) ||
-		!SourceWorld || !SourceWorld->PersistentLevel || !SourceWorld->PersistentLevel->Model)
-	{
-		warnf(NAME_Error, TEXT("Cannot read native cooked BSP from %s"), *File);
-		return FALSE;
-	}
-	ULevel* SourceLevel = SourceWorld->PersistentLevel;
-	ULevel* DestLevel = World->PersistentLevel;
-	FNativeBspImport Transfer = { SourcePackage, DestPackage, SourceLevel, SourceWorld->GetLinker() };
-	if (!Transfer.Bind(SourceLevel->Model))
-		return FALSE;
-	for (INT I = 0; I < SourceLevel->ModelComponents.Num(); ++I)
-		if (!Transfer.Bind(SourceLevel->ModelComponents(I)))
-			return FALSE;
-
-	UModel* Model = Cast<UModel>(Transfer.Copy(SourceLevel->Model));
-	if (!Model)
-		return FALSE;
-	TArray<UModelComponent*> Components;
-	for (INT I = 0; I < SourceLevel->ModelComponents.Num(); ++I)
-	{
-		UModelComponent* Source = SourceLevel->ModelComponents(I);
-		UModelComponent* Component = Source ? Cast<UModelComponent>(Transfer.Copy(Source)) : NULL;
-		if (Source && !Component)
-			return FALSE;
-		Components.AddItem(Component);
-	}
-	if (!Transfer.CheckCopies())
-		return FALSE;
-
-	TSet<FGuid> BakedGuids;
-	for (INT I = 0; I < Components.Num(); ++I)
-	{
-		if (!Components(I))
-			continue;
-		const TIndirectArray<FModelElement>& Elements = Components(I)->GetElements();
-		for (INT J = 0; J < Elements.Num(); ++J)
-		{
-			const FModelElement& Element = Elements(J);
-			for (INT K = 0; K < Element.IrrelevantLights.Num(); ++K)
-				BakedGuids.Add(Element.IrrelevantLights(K));
-			if (IsValidRef(Element.LightMap))
-				for (INT K = 0; K < Element.LightMap->LightGuids.Num(); ++K)
-					BakedGuids.Add(Element.LightMap->LightGuids(K));
-			for (INT K = 0; K < Element.ShadowMaps.Num(); ++K)
-				if (Element.ShadowMaps(K))
-					BakedGuids.Add(Element.ShadowMaps(K)->GetLightGuid());
-		}
-	}
-
-	// The baked element associations key off the original light GUIDs. The
-	// text importer may invalidate them when it finishes editing a light.
-	for (TObjectIterator<ULightComponent> It; It; ++It)
-	{
-		ULightComponent* Source = *It;
-		if (Source->GetOutermost() == SourcePackage)
-		{
-			ULightComponent* Dest = Cast<ULightComponent>(FindAuthoredMapObject(Source, SourcePackage, DestPackage));
-			if (Dest)
-			{
-				Dest->LightGuid = Source->LightGuid;
-				Dest->LightmapGuid = Source->LightmapGuid;
-				Dest->bHasLightEverBeenBuiltIntoLightMap = Source->bHasLightEverBeenBuiltIntoLightMap;
-			}
-			else if ((Source->LightGuid.IsValid() && BakedGuids.Contains(Source->LightGuid)) ||
-				(Source->LightmapGuid.IsValid() && BakedGuids.Contains(Source->LightmapGuid)))
-			{
-				warnf(NAME_Error, TEXT("No authored light for baked BSP reference %s"), *Source->GetFullName());
-				return FALSE;
-			}
-		}
-	}
-	DestLevel->Model = Model;
-	DestLevel->ModelComponents = Components;
-	warnf(TEXT("Authored native BSP from %s: %i nodes, %i model components"), *File, Model->Nodes.Num(), Components.Num());
-	return TRUE;
-}
-
-
-UBOOL HydratePackedPayload(const UE3::RetailEditor::FPackedDonorExport& Item, UObject& Object, const FString& PackedRoot, FFeedbackContext& Warn)
+UBOOL HydratePackedPayload(const UE3::RetailEditor::FPackedDonorExport& Item, const FString& PackedRoot, FFeedbackContext& Warn)
 {
 	using namespace UE3::RetailEditor;
+	UObject& Object = *Item.Source;
 	UBOOL Complete = TRUE;
 	if (UTexture2D* Texture = Cast<UTexture2D>(&Object))
 	{
 		const FObjectExport& Export = Item.Linker->ExportMap(Item.ExportIndex);
 		const FString PackedBulkPackage = !Export.HasAnyFlags(EF_ForcedExport) ? Item.Linker->Filename : FString();
-		Complete = HydrateRetailTexture2D(*Texture, *CastChecked<UTexture2D>(Item.Source), PackedRoot, PackedBulkPackage);
+		Complete = HydrateRetailTexture2D(*Texture, PackedRoot, PackedBulkPackage);
 	}
 	else if (USoundNodeWave* Wave = Cast<USoundNodeWave>(&Object))
-		Complete = HydrateRetailSoundWave(*Wave, *CastChecked<USoundNodeWave>(Item.Source));
+		Complete = HydrateRetailSoundWave(*Wave);
 	else if (UTextureMovie* Movie = Cast<UTextureMovie>(&Object))
-		Complete = HydrateRetailTextureMovie(*Movie, *CastChecked<UTextureMovie>(Item.Source));
+		Complete = HydrateRetailTextureMovie(*Movie);
 	else if (UStaticMesh* Mesh = Cast<UStaticMesh>(&Object))
 		Complete = HydrateRetailStaticMesh(*Mesh);
 	else if (USkeletalMesh* Mesh = Cast<USkeletalMesh>(&Object))
 		Complete = HydrateRetailSkeletalMesh(*Mesh);
 	else if (UAnimSequence* Sequence = Cast<UAnimSequence>(&Object))
 	{
-		UAnimSequence* Original = CastChecked<UAnimSequence>(Item.Source);
-		if (!Sequence->RawAnimData.Num() && Original->CompressedTrackOffsets.Num())
-			Complete = Original->DecodeCompressedRawTracks(Sequence->RawAnimData);
+		if (!Sequence->RawAnimData.Num() && Sequence->CompressedTrackOffsets.Num())
+			Complete = Sequence->DecodeCompressedRawTracks(Sequence->RawAnimData);
 	}
 	if (!Complete)
 		Warn.Logf(NAME_Error, TEXT("Cannot author packed payload %s"), *Object.GetPathName());
 	return Complete;
 }
 
+UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& Resolved);
+
+#include "PackedScriptExports.inl"
+
 UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort,
-	TArray<UPackage*>& Donors, TArray<UE3::RetailEditor::FPackedDonorExport>& Items,
-	ULinkerLoad** ScopedLinker = NULL)
+	TArray<UPackage*>& Donors, TArray<UE3::RetailEditor::FPackedDonorExport>& Items, FPackedBaseUnion& Union)
 {
 	using namespace UE3::RetailEditor;
 	TGuardValue<UBOOL> NoShaders(GForceMinimalShaderCompilation, TRUE);
 	TGuardValue<UBOOL> DonorEditor(GIsEditor, FALSE);
 	TGuardValue<UBOOL> DonorCommandlet(GIsUCC, FALSE);
 	TArray<ULinkerLoad*> Linkers;
+	FPackedScriptExportScope ScriptExports;
 	UBOOL Complete = TRUE;
 	UObject::BeginLoad();
 	for (INT I = 0; I < Cohort.Num() && Complete; ++I)
 	{
 		const FPackedInput& Input = Inputs(Cohort(I));
-		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Input.Source,
-			LOAD_Quiet | LOAD_NoSeekFreeLinkerDetatch, NULL, NULL);
-		if (!Linker || !Linker->LinkerRoot || !(Linker->Summary.PackageFlags & PKG_Cooked))
+		if (!Input.Destination.Len() && !Input.ForcedOwners.Num())
+		{
+			Linkers.AddItem(NULL);
+			Donors.AddItem(NULL);
+			continue;
+		}
+		ULinkerLoad* Linker = OpenPackedArchive(Input, LOAD_Quiet | LOAD_NoVerify | LOAD_NoSeekFreeLinkerDetatch);
+		if (!Linker || !Linker->LinkerRoot || (!Input.bScriptArchive && !(Linker->Summary.PackageFlags & PKG_Cooked)))
 		{
 			warnf(NAME_Error, TEXT("Cannot load packed source %s"), *Input.Source);
 			Complete = FALSE;
 			break;
 		}
 		Linkers.AddItem(Linker);
-		Donors.AddUniqueItem(Linker->LinkerRoot);
-		if (ScopedLinker)
-			*ScopedLinker = Linker;
+		Donors.AddItem(Linker->LinkerRoot);
+		Union.Loading.Set(Linker, &Input);
+		Union.Donors.Set(Cohort(I), Linker);
+		for (TSet<FName>::TConstIterator It(Input.ForcedOwners); It; ++It)
+			Union.Root(*It);
+		if (Input.bScriptArchive)
+		{
+			UPackage* Authored = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, Input.Name, TRUE));
+			if (!ScriptExports.Bind(*Linker, Authored, Input.ForcedOwners))
+			{
+				Complete = FALSE;
+				break;
+			}
+		}
 	}
+	// Native imports may require objects already in memory. Bind their actual
+	// physical slot before any seek-free payload in this component is preloaded.
+	for (INT I = 0; I < Linkers.Num() && Complete; ++I)
+		if (ULinkerLoad* Linker = Linkers(I))
+			for (TMap<INT, INT>::TConstIterator It(Inputs(Cohort(I)).UnionImports); It; ++It)
+			{
+				FObjectImport& Import = Linker->ImportMap(It.Key());
+				Import.XObject = Union.Object(It.Value());
+				if (!Import.XObject)
+				{
+					warnf(NAME_Error, TEXT("Cannot bind imported asset %s in %s"), *Import.ObjectName.ToString(), *Linker->Filename);
+					Complete = FALSE;
+					break;
+				}
+			}
 	for (INT I = 0; I < Linkers.Num() && Complete; ++I)
 	{
 		ULinkerLoad* Linker = Linkers(I);
-		const FName Language = Inputs(Cohort(I)).Language;
+		if (!Linker)
+			continue;
+		const FPackedInput& Input = Inputs(Cohort(I));
+		if (Input.bScriptArchive)
+		{
+			UPackage* Authored = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, Input.Name, TRUE));
+			Complete = LoadPackedScriptAssets(*Linker, Authored, Input.ForcedOwners, Items);
+			continue;
+		}
 		Linker->LoadAllObjects(TRUE);
 		for (INT E = 0; E < Linker->ExportMap.Num(); ++E)
 		{
 			if (!Linker->ExportMap(E)._Object)
 				continue;
 			FPackedDonorExport Item;
-			if (!FPackedDonorExport::Capture(*Linker, E, Item, Language))
+			if (!FPackedDonorExport::Capture(*Linker, E, Item))
 			{
 				warnf(NAME_Error, TEXT("Cannot capture packed export %i in %s"), E + 1, *Linker->Filename);
 				Complete = FALSE;
@@ -676,6 +654,10 @@ const TMap<FName, FString>* GPackedCanonicalFiles = NULL;
 
 UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& Resolved)
 {
+	if (GPackedBaseUnion)
+		if (const FPackedInput* Input = GPackedBaseUnion->Loading.FindRef(&Physical))
+			if (Input->UnionExports.Find(Index))
+				return ResolvePackedUnionExport(Physical, Index, Resolved);
 	if (!GPackedCanonicalFiles)
 		return FALSE;
 	INT Root = Index;
@@ -693,11 +675,14 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 		Physical.GetExportClassName(Root) != NAME_Package || Owner.ObjectName == Physical.LinkerRoot->GetFName())
 		return FALSE;
 	const FString* File = GPackedCanonicalFiles->Find(Owner.ObjectName);
-	if (!File)
-		return FALSE;
+	if (File && Physical.Filename == *File)
+		return FALSE; // This archive physically owns the editable objects.
 
-	const FString OwnerName = Owner.ObjectName.ToString();
-	UPackage* Package = UObject::CreatePackage(NULL, *OwnerName);
+	UPackage* Package = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, Owner.ObjectName, TRUE));
+	if (!File && (!Package || !(Package->PackageFlags & PKG_ContainsScript) || (Package->PackageFlags & PKG_Cooked)))
+		return FALSE;
+	if (!Package)
+		Package = UObject::CreatePackage(NULL, *Owner.ObjectName.ToString());
 	if (Index == Root)
 	{
 		Resolved = Package;
@@ -710,24 +695,25 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 		Resolved = UObject::StaticLoadObject(Class, NULL, *Path, NULL, LOAD_Quiet, NULL);
 	if (!Resolved || Resolved->GetOutermost() != Package || Resolved->GetClass() != Class)
 	{
-		warnf(NAME_Error, TEXT("No canonical export %s in %s (referenced by %s)"), *Path, **File, *Physical.Filename);
+		warnf(NAME_Error, TEXT("No canonical export %s in %s (referenced by %s)"), *Path, File ? **File : TEXT("rebuilt script package"), *Physical.Filename);
 		Resolved = NULL;
 	}
 	return TRUE;
 }
 
 UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot,
-	const TMap<FName, FString>& AuthoredFiles, UBOOL& WorldReferencesReady)
+	const TMap<FName, FString>& AuthoredFiles, const TMap<FName, FString>& PhysicalFiles, UBOOL& WorldReferencesReady, FPackedBaseUnion& Union)
 {
 	using namespace UE3::RetailEditor;
 	TArray<UPackage*> Donors;
 	TArray<FPackedDonorExport> Items;
 	{
-		TGuardValue<const TMap<FName, FString>*> Canonical(GPackedCanonicalFiles, &AuthoredFiles);
+		TGuardValue<FPackedBaseUnion*> Active(GPackedBaseUnion, &Union);
+		TGuardValue<const TMap<FName, FString>*> Canonical(GPackedCanonicalFiles, &PhysicalFiles);
 		TGuardValue<ULinkerLoad::FPackedForcedExportResolver> Resolve(
 			ULinkerLoad::PackedForcedExportResolver, &ResolvePackedCanonicalExport);
 		const INT Errors = GWarn->Errors.Num();
-		if (!LoadPackedCohort(Inputs, Cohort, Donors, Items) || Errors != GWarn->Errors.Num())
+		if (!LoadPackedCohort(Inputs, Cohort, Donors, Items, Union) || Errors != GWarn->Errors.Num())
 			return FALSE;
 	}
 
@@ -741,21 +727,27 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 			UObject* Object = Item.Source;
 			if (Item.LogicalOwner != Item.Linker->LinkerRoot)
 			{
-				warnf(NAME_Error, TEXT("No standalone packed owner for %s in %s"), *Object->GetFullName(), *Item.Linker->Filename);
-				return FALSE;
+				Union.Retain(*Item.Linker, Item.ExportIndex, Object);
+				// A disjoint asset can have no external reference until a later carrier.
+				if (!Object->IsA(UPackage::StaticClass()) && Object->GetOuter()->IsA(UPackage::StaticClass()))
+					Object->SetFlags(RF_Public | RF_Standalone);
 			}
 			if (UPackage* Group = Cast<UPackage>(Object))
 				Group->PackageFlags &= EditableFlags;
-			else if (!HydratePackedPayload(Item, *Object, PackedRoot, *GWarn))
+			else if (!HydratePackedPayload(Item, PackedRoot, *GWarn))
 				return FALSE;
 		}
 	}
 
 	// Native save tags the same UObject identities. Drop cooked loader state for
 	// the entire dependency cohort before any member is saved.
+	Union.Loading.Empty();
+	Union.Donors.Empty();
 	for (INT I = 0; I < Donors.Num(); ++I)
 	{
 		UPackage* Package = Donors(I);
+		if (!Package)
+			continue;
 		ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Package);
 		if (Linker)
 			Package->LookupAllOutstandingCrossLevelExports(Linker);
@@ -767,6 +759,13 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 	{
 		UPackage* Package = Donors(I);
 		const FPackedInput& Input = Inputs(Cohort(I));
+		for (TSet<FName>::TConstIterator It(Input.ForcedOwners); It; ++It)
+		{
+			if (!Union.Finish(*It))
+				return FALSE;
+		}
+		if (!Input.Destination.Len())
+			continue;
 		if (!GFileManager->MakeDirectory(*Input.Destination.GetPath(), TRUE))
 			return FALSE;
 		UBOOL Saved;
@@ -797,61 +796,255 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 	return TRUE;
 }
 
+FName LocaleOwnerName(FName Name, FName Language)
+{
+	const FString Suffix = FString(TEXT("_")) + Language.ToString();
+	const FString Stem = Name.ToString();
+	return Stem.EndsWith(*Suffix) ? Name : FName(*(Stem + Suffix));
+}
+
+void LocaleOwners(const FPackedInput& Input, TSet<FName>& Names)
+{
+	Names.Add(Input.Name);
+	for (INT I = 0; I < Input.LocalizedOwners.Num(); ++I)
+		Names.Add(LocaleOwnerName(Input.LocalizedOwners(I), Input.Language));
+}
+
+struct FPackedLocaleOwner
+{
+	UPackage* Package = NULL;
+	UObjectReferencer* Pins = NULL;
+	FFilename File;
+	DWORD Flags = 0;
+	TMap<FString, FName> Sources;
+};
+
+struct FPackedLocaleState
+{
+	TMap<FName, INT> Remaining;
+	TMap<FName, FPackedLocaleOwner> Open;
+
+	explicit FPackedLocaleState(const TArray<FPackedInput>& Inputs)
+	{
+		for (INT I = 0; I < Inputs.Num(); ++I)
+			if (Inputs(I).Language != NAME_None)
+			{
+				TSet<FName> Owners;
+				LocaleOwners(Inputs(I), Owners);
+				for (TSet<FName>::TConstIterator It(Owners); It; ++It)
+					++Remaining.FindOrAdd(*It);
+			}
+	}
+	~FPackedLocaleState()
+	{
+		for (TMap<FName, FPackedLocaleOwner>::TIterator It(Open); It; ++It)
+			It.Value().Pins->RemoveFromRoot();
+	}
+
+	UBOOL BeginOwner(FName Name, FName Language, const FString& Content, const TMap<FName, FString>& BaseFiles)
+	{
+		if (Open.Find(Name))
+			return TRUE;
+		const FString Local = Name.ToString();
+		const FString Base = Local.LeftChop(Language.ToString().Len() + 1);
+		const FString* BaseFile = BaseFiles.Find(FName(*Base));
+		UPackage* Package = UObject::CreatePackage(NULL, *Local);
+		if (!Package || (BaseFile && UObject::LoadPackage(Package, **BaseFile, LOAD_Quiet) != Package))
+			return FALSE;
+		FPackedLocaleOwner& Owner = Open.FindOrAdd(Name);
+		Owner.Package = Package;
+		Owner.File = (BaseFile ? FFilename(*BaseFile).GetPath() : Content) * (Local + TEXT(".upk"));
+		Owner.Pins = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
+			UObject::GetTransientPackage(), NAME_None, RF_Transient);
+		Owner.Pins->AddToRoot();
+		Owner.Pins->ReferencedObjects.AddItem(Package);
+		if (ULinkerLoad* BaseLinker = ULinkerLoad::FindExistingLinkerForPackage(Package))
+		{
+			for (INT I = 0; I < BaseLinker->ExportMap.Num(); ++I)
+				if (UObject* Object = BaseLinker->ExportMap(I)._Object)
+					Owner.Pins->ReferencedObjects.AddItem(Object);
+			UObject::ResetLoaders(Package);
+		}
+		Package->MarkAsFullyLoaded();
+		// Physical packages use independent net-index spaces. Native source save
+		// rebuilds a single index space after the final contribution.
+		Owner.Flags = Package->PackageFlags;
+		Package->ClearAllNetObjectsInside(Package);
+		Package->PackageFlags |= PKG_ServerSideOnly;
+		return TRUE;
+	}
+
+	UBOOL FinishOwner(FName Name)
+	{
+		if (--*Remaining.Find(Name))
+			return TRUE;
+		FPackedLocaleOwner& Owner = *Open.Find(Name);
+		Owner.Package->PackageFlags = Owner.Flags;
+		if (!GFileManager->MakeDirectory(*Owner.File.GetPath(), TRUE) ||
+			!UObject::SavePackage(Owner.Package, NULL, RF_Public | RF_Standalone, *Owner.File, GWarn))
+			return FALSE;
+		warnf(TEXT("Saved editable locale %s"), *Owner.File);
+		Owner.Pins->RemoveFromRoot();
+		Open.Remove(Name);
+		return TRUE;
+	}
+};
+
+struct FPackedLocaleLoad
+{
+	const FPackedInput& Input;
+	FPackedLocaleState& State;
+	ULinkerLoad* Physical;
+	UPackage* Carrier;
+	UPackage* Context = NULL;
+	INT ContextualAssets = 0;
+};
+FPackedLocaleLoad* GPackedLocale = NULL;
+
+UBOOL ResolveLocalePackage(ULinkerLoad& Physical, INT Index, UObject*& Resolved)
+{
+	FPackedLocaleLoad& Load = *GPackedLocale;
+	if (&Physical != Load.Physical || !Physical.ExportMap(Index).HasAnyFlags(EF_ForcedExport) ||
+		Physical.GetExportClassName(Index) != NAME_Package)
+		return FALSE;
+	const FObjectExport& Export = Physical.ExportMap(Index);
+	if (!Export.OuterIndex)
+	{
+		const FName Name = LocaleOwnerName(Export.ObjectName, Load.Input.Language);
+		if (const FPackedLocaleOwner* Owner = Load.State.Open.Find(Name))
+		{
+			Resolved = Owner->Package;
+			return TRUE;
+		}
+	}
+	else if (Export.OuterIndex > 0)
+	{
+		UObject* Parent = Physical.CreatePackedExport(Export.OuterIndex - 1);
+		Resolved = Parent ? UObject::CreatePackage(Parent, *Export.ObjectName.ToString()) : NULL;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+UBOOL PlaceLocaleExport(ULinkerLoad& Physical, INT Index, UObject*& Parent)
+{
+	FPackedLocaleLoad& Load = *GPackedLocale;
+	if (&Physical != Load.Physical || !Parent)
+		return FALSE;
+	if (Parent == Physical.LinkerRoot)
+		Parent = Load.Carrier;
+	if (Physical.GetExportClassName(Index) == NAME_Package)
+		return FALSE;
+	if (Parent->IsA(UPackage::StaticClass()))
+	{
+		UPackage* Root = Parent->GetOutermost();
+		FPackedLocaleOwner* Owner = Load.State.Open.Find(Root->GetFName());
+		if (!Owner)
+		{
+			warnf(NAME_Error, TEXT("Localized physical export has an unowned parent: %s in %s"),
+				*Parent->GetPathName(), *Physical.Filename);
+			Parent = NULL;
+			return TRUE;
+		}
+		const FString Group = Parent == Root ? FString() : Parent->GetPathName(Root);
+		const FName Name = Physical.ExportMap(Index).ObjectName;
+		const FString Path = Group + TEXT(".") + Name.ToString();
+		const FName* Prior = Owner->Sources.Find(Path);
+		if (Prior && *Prior != Load.Input.Name)
+		{
+			// A second physical source is not evidence that its payload is identical.
+			// Keep its actual object in this carrier; native references and descendants
+			// follow the redirected outer without cloning or recopying either product.
+			if (!Load.Context)
+			{
+				const FName Unique = UObject::MakeUniqueObjectName(Load.Carrier, UPackage::StaticClass(),
+					FName(TEXT("PhysicalExports")));
+				Load.Context = UObject::CreatePackage(Load.Carrier, *Unique.ToString());
+			}
+			const FString ContextGroup = Root->GetName() + (Group.Len() ? FString(TEXT(".")) + Group : FString());
+			Parent = UObject::CreatePackage(Load.Context, *ContextGroup);
+			++Load.ContextualAssets;
+		}
+		else if (!Prior)
+			Owner->Sources.Set(Path, Load.Input.Name);
+	}
+	return TRUE;
+}
+
 UBOOL AuthorPackedScope(const TArray<FPackedInput>& Inputs, INT Index, const FString& PackedRoot,
-	const FString& OutputRoot, const TMap<FName, FString>& AuthoredFiles)
+	const FString& OutputRoot, const TMap<FName, FString>& AuthoredFiles, FPackedLocaleState& State)
 {
 	using namespace UE3::RetailEditor;
 	const FPackedInput& Input = Inputs(Index);
-	TArray<INT> Work;
-	Work.AddItem(Index);
-	TArray<UPackage*> Donors;
-	TArray<FPackedDonorExport> Items;
-	ULinkerLoad* Physical = NULL;
-	if (!LoadPackedCohort(Inputs, Work, Donors, Items, &Physical))
-		return FALSE;
-
-	TSet<UPackage*> ScopedOwners;
-	for (INT I = 0; I < Items.Num(); ++I)
-		ScopedOwners.Add(Items(I).LogicalOwner);
-	TMap<UObject*, UObject*> BaseDependencies;
-	for (FObjectIterator It; It; ++It)
-	{
-		UObject* Object = *It;
-		UPackage* Owner = Object->GetOutermost();
-		if (ScopedOwners.Contains(Owner) || (Owner->PackageFlags & PKG_Cooked))
-			continue;
-		const FString* ExpectedPath = AuthoredFiles.Find(Owner->GetFName());
-		ULinkerLoad* Linker = Object->GetLinker();
-		if (!Linker && Object == Owner)
-			Linker = ULinkerLoad::FindExistingLinkerForPackage(Owner);
-		if (ExpectedPath && Linker && Linker->LinkerRoot == Owner &&
-			appConvertRelativePathToFull(Linker->Filename) == appConvertRelativePathToFull(*ExpectedPath))
-			BaseDependencies.Set(Object, Object);
-	}
-
-	const FPackedProductScope Scope{Physical, Input.Language, AuthoredFiles};
-	FPackedObjectGraph Graph;
-	if (!Graph.Build(Donors, Items, BaseDependencies, PackedRoot, HydratePackedPayload, *GWarn, &Scope))
-		return FALSE;
-
-	const FString Directory = OutputRoot * Input.Relative;
-	if (!GFileManager->MakeDirectory(*Directory, TRUE))
-		return FALSE;
-	for (INT I = 0; I < Graph.Packages.Num(); ++I)
-	{
-		const FPackedGraphPackage& Pair = Graph.Packages(I);
-		FFilename File(Directory * (Pair.Editable->GetName() + TEXT(".upk")));
-		if (Pair.Donor != Physical->LinkerRoot)
-			File = File.GetLocalizedFilename(*Input.Language.ToString());
-		if (!UObject::SavePackage(Pair.Editable, NULL, RF_Public | RF_Standalone, *File, GWarn))
+	TSet<FName> Names;
+	LocaleOwners(Input, Names);
+	TGuardValue<UBOOL> NoShaders(GForceMinimalShaderCompilation, TRUE);
+	for (TSet<FName>::TConstIterator It(Names); It; ++It)
+		if (!State.BeginOwner(*It, Input.Language, OutputRoot, AuthoredFiles))
 			return FALSE;
-		warnf(TEXT("Saved editable scope %s"), *File);
-		UObject::ResetLoaders(Pair.Editable);
-		UObject::ResetLoaders(Pair.Donor);
+
+	TArray<FPackedDonorExport> Items;
+	const FName Alias = UObject::MakeUniqueObjectName(NULL, UPackage::StaticClass(), FName(TEXT("PackedLocaleSource")));
+	UPackage* Reader = UObject::CreatePackage(NULL, *Alias.ToString());
+	FPackedLocaleLoad Load{ Input, State, NULL, State.Open.Find(Input.Name)->Package };
+	UBOOL Complete = TRUE;
+	{
+		TGuardValue<UBOOL> DonorEditor(GIsEditor, FALSE);
+		TGuardValue<UBOOL> DonorCommandlet(GIsUCC, FALSE);
+		TGuardValue<FPackedLocaleLoad*> Context(GPackedLocale, &Load);
+		TGuardValue<ULinkerLoad::FPackedForcedExportResolver> Resolve(
+			ULinkerLoad::PackedForcedExportResolver, &ResolveLocalePackage);
+		TGuardValue<ULinkerLoad::FPackedExportOverlay> Overlay(ULinkerLoad::PackedExportOverlay, &PlaceLocaleExport);
+		UObject::BeginLoad();
+		Load.Physical = ULinkerLoad::CreateLinker(Reader, *Input.Source, LOAD_Quiet | LOAD_NoSeekFreeLinkerDetatch);
+		if (!Load.Physical)
+			Complete = FALSE;
+		else
+		{
+			ULinkerLoad& Physical = *Load.Physical;
+			Physical.LoadAllObjects(TRUE);
+			for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+			{
+				if (Physical.GetExportClassName(I) == NAME_Package)
+					continue;
+				UObject* Object = Physical.ExportMap(I)._Object;
+				if (!Object)
+				{
+					warnf(NAME_Error, TEXT("Missing localized export %i (%s) in %s"), I + 1,
+						*Physical.ExportMap(I).ObjectName.ToString(), *Input.Source);
+					Complete = FALSE;
+					break;
+				}
+				FPackedDonorExport& Item = *new(Items) FPackedDonorExport;
+				Item.Source = Object;
+				Item.Linker = &Physical;
+				Item.ExportIndex = I;
+			}
+		}
+		UObject::EndLoad();
 	}
-	for (INT I = 0; I < Donors.Num(); ++I)
-		UObject::ResetLoaders(Donors(I));
-	return TRUE;
+	for (INT I = 0; I < Items.Num() && Complete; ++I)
+	{
+		const FPackedDonorExport& Item = Items(I);
+		UObject* Object = Item.Source;
+		FPackedLocaleOwner* Owner = State.Open.Find(Object->GetOutermost()->GetFName());
+		if (!Owner || !HydratePackedPayload(Item, PackedRoot, *GWarn))
+			Complete = FALSE;
+		else
+		{
+			// The cooked ObjectReferencer may be the only route to an otherwise
+			// private resource. Editable owners must survive and save independently.
+			if (Object->GetOuter()->IsA(UPackage::StaticClass()))
+				Object->SetFlags(RF_Public | RF_Standalone);
+			Owner->Pins->ReferencedObjects.AddItem(Object);
+		}
+	}
+	UObject::ResetLoaders(Reader);
+	if (Load.ContextualAssets)
+		warnf(TEXT("Retained %i overlapping localized assets under %s"), Load.ContextualAssets, *Load.Context->GetPathName());
+	for (TSet<FName>::TConstIterator It(Names); It && Complete; ++It)
+		Complete = State.FinishOwner(*It);
+	return Complete;
 }
 
 UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoot)
@@ -872,16 +1065,14 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 		warnf(NAME_Error, TEXT("Packed source and editable Content must be disjoint"));
 		return FALSE;
 	}
-	if (!PlanPackedInputs(Source, Destination, Inputs, Cohorts))
+	TMap<FName, FString> AuthoredFiles, PhysicalFiles;
+	FPackedBaseUnion Union;
+	if (!PlanPackedInputs(Source, Destination, Inputs, Cohorts, AuthoredFiles, PhysicalFiles, Union))
 		return FALSE;
-	TMap<FName, FString> AuthoredFiles;
 	for (INT I = 0; I < Inputs.Num(); ++I)
-		if (Inputs(I).Language == NAME_None)
-		{
-			if (!GPackageFileCache->CachePackage(*Inputs(I).Source, TRUE, FALSE))
-				return FALSE;
-			AuthoredFiles.Set(Inputs(I).Name, Inputs(I).Destination);
-		}
+		if (!Inputs(I).bScriptArchive && Inputs(I).Language == NAME_None &&
+			!GPackageFileCache->CachePackage(*Inputs(I).Source, TRUE, FALSE))
+			return FALSE;
 	const UBOOL EngineWasRooted = GEngine->HasAnyFlags(RF_RootSet);
 	if (!EngineWasRooted)
 		GEngine->AddToRoot();
@@ -891,51 +1082,45 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 	{
 		warnf(TEXT("Authoring packed cohort %i/%i (%i packages), starting with %s"),
 			I + 1, Cohorts.Num(), Cohorts(I).Num(), *Inputs(Cohorts(I)(0)).Relative);
-		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, AuthoredFiles, WorldReferencesReady);
+		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, AuthoredFiles, PhysicalFiles, WorldReferencesReady, Union);
 		if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
 			UObject::CollectGarbage(RF_Native);
 	}
-	const FString ScopedOutput = FFilename(Destination).GetPath() * TEXT("LocalizedContent");
-	for (INT I = 0; I < Inputs.Num() && Complete; ++I)
-		if (Inputs(I).Language != NAME_None)
+	FPackedLocaleState Locales(Inputs);
+	const TArray<FString>& Languages = appGetRetailCookedLanguageExtensions();
+	for (INT L = 0; L < Languages.Num() && Complete; ++L)
+	{
+		INT Processed = 0;
+		const FName Language(*Languages(L));
+		for (INT I = 0; I < Inputs.Num() && Complete; ++I)
 		{
-			UObject::CollectGarbage(RF_Native);
-			Complete = AuthorPackedScope(Inputs, I, Source, ScopedOutput, AuthoredFiles);
+			if (Inputs(I).Language != Language)
+				continue;
+			if ((Processed & 7) == 0)
+				UObject::CollectGarbage(RF_Native);
+			++Processed;
+			Complete = AuthorPackedScope(Inputs, I, Source, Destination, AuthoredFiles, Locales);
 		}
+	}
 	if (!EngineWasRooted)
 		GEngine->RemoveFromRoot();
 	return Complete;
 }
 
-UBOOL ImportMap(const FPackageImport& Job, const FString& NativeMapSource)
-{
-	GEngine->LoadConfig();
-	GEngine->InitializeObjectReferences();
-	{
-		TGuardValue<UBOOL> EditorWorld(GIsUCC, FALSE);
-		UWorld::CreateNew();
-	}
-	UPackage* Pkg = GWorld->GetOutermost();
-	const FString Name = Job.Output.GetBaseFilename();
-	if (!Pkg->Rename(*Name, NULL, REN_Test) || !Pkg->Rename(*Name, NULL, REN_ForceNoResetLoaders))
-		return FALSE;
-	UFactory* Factory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassLevelFactory());
-	const INT Errors = GWarn->Errors.Num();
-	return ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) == GWorld &&
-		Errors == GWarn->Errors.Num() &&
-		(!NativeMapSource.Len() || ImportNativeBsp(GWorld, NativeMapSource)) &&
-		Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
-}
 }
 
 INT UBatchImportCommandlet::Main(const FString& Params)
 {
-	TArray<FPackageImport> Jobs;
 	const TCHAR* Cursor = *Params;
-	FString First;
-	if (!ParseToken(Cursor, First, FALSE))
+	FString Source, Destination;
+	const FString PackedPrefix(TEXT("-PackedRoot=")), ContentPrefix(TEXT("-ContentRoot="));
+	if (!ParseToken(Cursor, Source, FALSE) || !Source.StartsWith(PackedPrefix) ||
+		!ParseToken(Cursor, Destination, FALSE) || !Destination.StartsWith(ContentPrefix))
+	{
+		warnf(NAME_Error, TEXT("BatchImport -PackedRoot=<CookedPC> -ContentRoot=<authored Content>"));
 		return 1;
-	// Load the project's actual script packages, not the installed game's cooked script.
+	}
+
 	TArray<FString> Scripts;
 	GConfig->GetArray(appEditorEngineScriptConfigSection(), TEXT("EditPackages"), Scripts, GEngineIni);
 	for (INT I = 0; I < Scripts.Num(); ++I)
@@ -947,97 +1132,6 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 			return 1;
 		}
 	}
-	const FString PackedPrefix(TEXT("-PackedRoot="));
-	if (First.StartsWith(PackedPrefix))
-	{
-		FString Output;
-		const FString ContentPrefix(TEXT("-ContentRoot="));
-		if (!ParseToken(Cursor, Output, FALSE) || !Output.StartsWith(ContentPrefix))
-		{
-			warnf(NAME_Error, TEXT("BatchImport -PackedRoot=<CookedPC> -ContentRoot=<authored Content>"));
-			return 1;
-		}
-		return AuthorPackedInventory(First.Mid(PackedPrefix.Len()).TrimQuotes(),
-			Output.Mid(ContentPrefix.Len()).TrimQuotes()) ? 0 : 1;
-	}
-	const FString BatchPrefix(TEXT("-PackageBatch="));
-	if (First.StartsWith(BatchPrefix))
-	{
-		FString Lines, Line;
-		if (!appLoadFileToString(Lines, *First.Mid(BatchPrefix.Len())))
-			return 1;
-		const TCHAR* Cursor = *Lines;
-		while (ParseLine(&Cursor, Line, TRUE))
-		{
-			FString Input, Output;
-			if (Line.Len() && (!Line.Split(TEXT("\t"), &Input, &Output) || !AddJob(Jobs, Input, Output)))
-				return 1;
-		}
-	}
-	else
-	{
-		FString Output;
-		if (!ParseToken(Cursor, Output, FALSE) || !AddJob(Jobs, First, Output))
-		{
-			warnf(NAME_Error, TEXT("Usage: BatchImport <text> <output> or -PackageBatch=<TSV file>"));
-			return 1;
-		}
-	}
-	if (!Jobs.Num())
-		return 1;
-	TGuardValue<UBOOL> Importing(GIsImportingT3D, TRUE);
-	if (Jobs.Num() == 1 && Jobs(0).Input.GetExtension() == TEXT("t3d"))
-	{
-		FString NativeMapSource;
-		const FString SourcePrefix(TEXT("-NativeMapSource="));
-		FString Token;
-		while (ParseToken(Cursor, Token, FALSE))
-		{
-			if (Token.StartsWith(SourcePrefix))
-			{
-				NativeMapSource = Token.Mid(SourcePrefix.Len()).TrimQuotes();
-				if (!NativeMapSource.Len())
-					return 1;
-				break;
-			}
-		}
-		if (!ImportMap(Jobs(0), NativeMapSource))
-			return 1;
-		warnf(TEXT("Saved editable map %s"), *Jobs(0).Output);
-		return 0;
-	}
-	for (INT I = 0; I < Jobs.Num(); ++I)
-	{
-		FPackageImport& Job = Jobs(I);
-		if (Job.Input.GetExtension() != TEXT("t3dpkg"))
-			return 1;
-		Job.Package = GFileManager->FileSize(*Job.Output) >= 0 ? LoadPackage(NULL, *Job.Output, LOAD_None)
-			: CreatePackage(NULL, *Job.Output.GetBaseFilename());
-		if (!Job.Package || Job.Package->GetName() != Job.Output.GetBaseFilename() ||
-			(Job.Package->PackageFlags & (PKG_Cooked | PKG_ContainsScript | PKG_ContainsMap)))
-		{
-			warnf(NAME_Error, TEXT("Not an editable asset package: %s"), *Job.Output);
-			return 1;
-		}
-	}
-	TArray<UObject*> Imported;
-	const INT Errors = GWarn->Errors.Num();
-	for (ET3DObjectPass Pass : { T3D_Allocate, T3D_Apply })
-		for (INT I = 0; I < Jobs.Num(); ++I)
-			if (!ImportPackageText(Jobs(I), Pass, Imported) || Errors != GWarn->Errors.Num())
-			{
-				warnf(NAME_Error, TEXT("Native T3D import failed: %s"), *Jobs(I).Input);
-				return 1;
-			}
-	if (!FinalizeObjects(Imported) || Errors != GWarn->Errors.Num())
-		return 1;
-	for (INT I = 0; I < Jobs.Num(); ++I)
-	{
-		FPackageImport& Job = Jobs(I);
-		if (!SavePackage(Job.Package, NULL, RF_Standalone | RF_Public, *Job.Output, GWarn))
-			return 1;
-		GPackageFileCache->CachePackage(*Job.Output, TRUE, FALSE);
-		warnf(TEXT("Saved editable package %s"), *Job.Output);
-	}
-	return 0;
+	return AuthorPackedInventory(Source.Mid(PackedPrefix.Len()).TrimQuotes(),
+		Destination.Mid(ContentPrefix.Len()).TrimQuotes()) ? 0 : 1;
 }
