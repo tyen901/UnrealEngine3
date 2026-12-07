@@ -77,9 +77,11 @@ struct FPackedBaseUnion
 	{
 		INT Standalone = INDEX_NONE;
 		INT Remaining = 0;
+		UBOOL Deferred = FALSE;
 		UPackage* Package = NULL;
 		UObjectReferencer* Pins = NULL;
 		TArray<INT> Bound;
+		TSet<INT> ReferencedRows;
 		FString File;
 	};
 	TMap<FPackedPathKey, INT> Paths;
@@ -250,13 +252,12 @@ struct FPackedBaseUnion
 			if (FOwner* Owner = Owners.Find(N.Owner))
 				if (Owner->Standalone != INDEX_NONE)
 				{
-					if (N.Source != Owner->Standalone && !Inputs(N.Source).ForcedOwners.Contains(N.Owner))
+					if (N.Source == Owner->Standalone && N.Row != INDEX_NONE)
+						Owner->ReferencedRows.Add(N.Row);
+					else if (N.Source != Owner->Standalone && N.Row != INDEX_NONE)
 					{
-						// Hydrate supplemental rows in the same native load component;
-						// the real owner's normal SavePackage/SaveWorld writes once.
 						Inputs(N.Source).ForcedOwners.Add(N.Owner);
-						Inputs(N.Source).Dependencies.AddUniqueItem(Owner->Standalone);
-						Inputs(Owner->Standalone).Dependencies.AddUniqueItem(N.Source);
+						Owner->Deferred = TRUE;
 					}
 					continue;
 				}
@@ -277,14 +278,14 @@ struct FPackedBaseUnion
 			{
 				const INT Source = Nodes(It.Value()).Source;
 				if (Source == INDEX_NONE) It.RemoveCurrent();
-				else Edges.Add(Source);
+				else if (Nodes(It.Value()).Key.Parent != INDEX_NONE) Edges.Add(Source);
 			}
 			for (TMap<INT, INT>::TIterator It(In.UnionImports); It; ++It)
 			{
 				const INT Source = Nodes(It.Value()).Source;
 				if (Source == INDEX_NONE)
 					It.RemoveCurrent();
-				else
+				else if (Nodes(It.Value()).Key.Parent != INDEX_NONE)
 					Edges.Add(Source);
 			}
 			for (TSet<INT>::TConstIterator It(Edges); It; ++It)
@@ -305,12 +306,13 @@ struct FPackedBaseUnion
 			UPackage* Live = FindObject<UPackage>(NULL, *Name.ToString());
 			return Live && Live->IsFullyLoaded() ? Live : UObject::LoadPackage(NULL, *Owner.File, LOAD_Quiet);
 		}
-		if (Owner.Standalone != INDEX_NONE)
+		if (Owner.Standalone != INDEX_NONE && !Owner.Deferred)
 			return UObject::CreatePackage(NULL, *Name.ToString());
 		if (!Owner.Pins)
 		{
 			Owner.Package = UObject::CreatePackage(NULL, *Name.ToString());
-			Owner.Package->PackageFlags |= PKG_ServerSideOnly;
+			if (Owner.Standalone == INDEX_NONE)
+				Owner.Package->PackageFlags |= PKG_ServerSideOnly;
 			Owner.Pins = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
 				UObject::GetTransientPackage(), NAME_None, RF_Transient);
 			Owner.Pins->AddToRoot();
@@ -348,26 +350,60 @@ struct FPackedBaseUnion
 		{
 			FNode& N = Nodes(*Id);
 			FOwner& Owner = *Owners.Find(N.Owner);
-			if (Owner.Standalone != INDEX_NONE)
+			if (Owner.Standalone != INDEX_NONE && !Owner.Deferred)
 				return;
+			if (!Owner.Pins)
+				Root(N.Owner);
 			Owner.Bound.AddItem(*Id);
 			Owner.Pins->ReferencedObjects.AddItem(Object);
 			N.Live = Object;
 		}
 	}
 
-	UBOOL Finish(FName Name)
+	UBOOL IsDeferredStandalone(FName Name) const
+	{
+		const FOwner* Owner = Owners.Find(Name);
+		return Owner && Owner->Deferred;
+	}
+
+	void RetainStandalone(UObject* Object)
+	{
+		const FName Name = Object->GetOutermost()->GetFName();
+		FOwner* Owner = Owners.Find(Name);
+		if (!Owner || !Owner->Deferred)
+			return;
+		// Keep the native save roots, not the physical carrier or its linker.
+		// Private rows explicitly addressed by other carriers must also survive.
+		if (Object->HasAnyFlags(RF_Public | RF_Standalone) || Object->IsA(UWorld::StaticClass()) ||
+			Owner->ReferencedRows.Contains(Object->GetLinkerIndex()))
+		{
+			if (!Owner->Pins)
+				Root(Name);
+			Owner->Pins->ReferencedObjects.AddItem(Object);
+		}
+	}
+
+	template<typename TSaveStandalone>
+	UBOOL Finish(FName Name, TSaveStandalone&& SaveStandalone)
 	{
 		FOwner& Owner = *Owners.Find(Name);
-		if (--Owner.Remaining || Owner.Standalone != INDEX_NONE)
+		if (--Owner.Remaining || (Owner.Standalone != INDEX_NONE && !Owner.Deferred))
 			return TRUE;
-		Owner.Package->PackageFlags &= ~PKG_ServerSideOnly;
-		Owner.Package->MarkAsFullyLoaded();
-		if (!GFileManager->MakeDirectory(*FFilename(Owner.File).GetPath(), TRUE) ||
-			!UObject::SavePackage(Owner.Package, NULL, RF_Public | RF_Standalone, *Owner.File, GWarn) ||
-			!GPackageFileCache->CachePackage(*Owner.File, TRUE, FALSE))
-			return FALSE;
-		warnf(TEXT("Saved editable %s"), *Owner.File);
+		if (Owner.Deferred)
+		{
+			if (!SaveStandalone(Owner.Standalone, Owner.Package))
+				return FALSE;
+		}
+		else
+		{
+			Owner.Package->PackageFlags &= ~PKG_ServerSideOnly;
+			Owner.Package->MarkAsFullyLoaded();
+			if (!GFileManager->MakeDirectory(*FFilename(Owner.File).GetPath(), TRUE) ||
+				!UObject::SavePackage(Owner.Package, NULL, RF_Public | RF_Standalone, *Owner.File, GWarn) ||
+				!GPackageFileCache->CachePackage(*Owner.File, TRUE, FALSE))
+				return FALSE;
+			warnf(TEXT("Saved editable %s"), *Owner.File);
+		}
 		for (INT I = 0; I < Owner.Bound.Num(); ++I)
 			Nodes(Owner.Bound(I)).Live = NULL;
 		Owner.Bound.Empty();
@@ -431,8 +467,6 @@ UBOOL CollectPackedOwners(ULinkerLoad& Linker, TSet<FName>* References, TSet<FNa
 		{
 			if (Forced)
 				Forced->Add(Export.ObjectName);
-			if (References)
-				References->Add(Export.ObjectName);
 		}
 	}
 	return bHasPhysicalExports;
@@ -842,6 +876,37 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 	return TRUE;
 }
 
+UBOOL PublishPackedPackage(UPackage* Package, const FPackedInput& Input, UBOOL& WorldReferencesReady)
+{
+	if (!GFileManager->MakeDirectory(*Input.Destination.GetPath(), TRUE))
+		return FALSE;
+	UBOOL Saved;
+	if (Input.Flags & PKG_ContainsMap)
+	{
+		UWorld* World = FindObject<UWorld>(Package, TEXT("TheWorld"));
+		if (!World)
+			return FALSE;
+		TGuardValue<UWorld*> AuthoredWorld(GWorld, World);
+		if (!WorldReferencesReady)
+		{
+			GEngine->LoadConfig();
+			GEngine->InitializeObjectReferences();
+			WorldReferencesReady = TRUE;
+		}
+		World->Init();
+		Saved = World->SaveWorld(*Input.Destination, FALSE, FALSE, FALSE);
+	}
+	else
+		Saved = UObject::SavePackage(Package, NULL, RF_Public | RF_Standalone, *Input.Destination, GWarn);
+	if (!Saved || !GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
+	{
+		warnf(NAME_Error, TEXT("Cannot publish editable package %s from %s"), *Input.Destination, *Input.Source);
+		return FALSE;
+	}
+	warnf(TEXT("Saved editable %s"), *Input.Destination);
+	return TRUE;
+}
+
 UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot,
 	const FString& ContentRoot, const TMap<FName, FString>& PhysicalFiles,
 	UBOOL& WorldReferencesReady, FPackedBaseUnion& Union, FPackedScriptAssets& ScriptAssets)
@@ -878,6 +943,8 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 				Group->PackageFlags &= EditableFlags;
 			else if (!HydratePackedPayload(Item, PackedRoot, *GWarn))
 				return FALSE;
+			if (Item.LogicalOwner == Item.Linker->LinkerRoot)
+				Union.RetainStandalone(Object);
 		}
 	}
 
@@ -900,43 +967,22 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 		Package->PackageFlags &= EditableFlags;
 	}
 
+	const auto SaveStandalone = [&](INT InputIndex, UPackage* Package)
+	{
+		return PublishPackedPackage(Package, Inputs(InputIndex), WorldReferencesReady);
+	};
 	for (INT I = 0; I < Cohort.Num(); ++I)
 	{
 		UPackage* Package = Donors(I);
 		const FPackedInput& Input = Inputs(Cohort(I));
 		for (TSet<FName>::TConstIterator It(Input.ForcedOwners); It; ++It)
 		{
-			if (!Union.Finish(*It))
+			if (!Union.Finish(*It, SaveStandalone))
 				return FALSE;
 		}
-		if (!Input.Destination.Len())
-			continue;
-		if (!GFileManager->MakeDirectory(*Input.Destination.GetPath(), TRUE))
+		if (Input.Destination.Len() && !Union.IsDeferredStandalone(Input.Name) &&
+			!PublishPackedPackage(Package, Input, WorldReferencesReady))
 			return FALSE;
-		UBOOL Saved;
-		if (Input.Flags & PKG_ContainsMap)
-		{
-			UWorld* World = FindObject<UWorld>(Package, TEXT("TheWorld"));
-			if (!World)
-				return FALSE;
-			TGuardValue<UWorld*> AuthoredWorld(GWorld, World);
-			if (!WorldReferencesReady)
-			{
-				GEngine->LoadConfig();
-				GEngine->InitializeObjectReferences();
-				WorldReferencesReady = TRUE;
-			}
-			World->Init();
-			Saved = World->SaveWorld(*Input.Destination, FALSE, FALSE, FALSE);
-		}
-		else
-			Saved = UObject::SavePackage(Package, NULL, RF_Public | RF_Standalone, *Input.Destination, GWarn);
-		if (!Saved || !GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
-		{
-			warnf(NAME_Error, TEXT("Cannot publish editable package %s from %s"), *Input.Destination, *Input.Source);
-			return FALSE;
-		}
-		warnf(TEXT("Saved editable %s"), *Input.Destination);
 	}
 	return TRUE;
 }
