@@ -648,7 +648,8 @@ UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Co
 	return Complete;
 }
 
-UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot)
+UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot,
+	TSet<UPackage*>& PublishedRoots, UObjectReferencer& PublicationLifetime)
 {
 	using namespace UE3::RetailEditor;
 	TArray<UPackage*> Donors;
@@ -664,7 +665,7 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 
 	FPackedObjectGraph Graph;
 	TMap<UObject*, UObject*> AuthoredDependencies;
-	if (!Graph.Build(Donors, Items, AuthoredDependencies, PackedRoot, HydratePackedPayload, *GWarn))
+	if (!Graph.Build(Donors, Items, AuthoredDependencies, PackedRoot, HydratePackedPayload, *GWarn, NULL, &PublishedRoots))
 		return FALSE;
 
 	for (INT I = 0; I < Graph.Packages.Num(); ++I)
@@ -703,6 +704,8 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 			warnf(NAME_Error, TEXT("Cannot register editable package %s"), *Input.Destination);
 			return FALSE;
 		}
+		PublishedRoots.Add(Pair.Editable);
+		PublicationLifetime.ReferencedObjects.AddItem(Pair.Editable);
 		warnf(TEXT("Saved editable %s"), *Input.Destination);
 	}
 	for (INT I = 0; I < Donors.Num(); ++I)
@@ -800,11 +803,18 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 	if (!EngineWasRooted)
 		GEngine->AddToRoot();
 	UBOOL Complete = TRUE;
-	for (INT I = 0; I < Cohorts.Num() && Complete; ++I)
 	{
-		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source);
-		if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
-			UObject::CollectGarbage(RF_Native);
+		TSet<UPackage*> PublishedRoots;
+		UObjectReferencer* PublicationLifetime = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
+			UObject::GetTransientPackage(), NAME_None, RF_Transient);
+		PublicationLifetime->AddToRoot();
+		for (INT I = 0; I < Cohorts.Num() && Complete; ++I)
+		{
+			Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, PublishedRoots, *PublicationLifetime);
+			if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
+				UObject::CollectGarbage(RF_Native);
+		}
+		PublicationLifetime->RemoveFromRoot();
 	}
 	const FString ScopedOutput = FFilename(Destination).GetPath() * TEXT("LocalizedContent");
 	for (INT I = 0; I < Inputs.Num() && Complete; ++I)

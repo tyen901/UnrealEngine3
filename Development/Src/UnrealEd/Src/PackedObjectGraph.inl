@@ -85,7 +85,8 @@ public:
 
 	UBOOL Build(const TArray<UPackage*>& CanonicalDonorRoots, const TArray<FPackedDonorExport>& Selected,
 		const TMap<UObject*, UObject*>& AuthoredDependencies, const FString& PackedRoot,
-		FPackedPayloadMaterializer Materialize, FFeedbackContext& Warn, const FPackedProductScope* Scope = NULL)
+		FPackedPayloadMaterializer Materialize, FFeedbackContext& Warn, const FPackedProductScope* Scope = NULL,
+		const TSet<UPackage*>* Published = NULL)
 	{
 		if (KeepAlive || !CanonicalDonorRoots.Num() || !Selected.Num() || !Materialize)
 		{
@@ -94,6 +95,7 @@ public:
 		}
 		TGuardValue<UBOOL> NoTextLookup(GIsImportingT3D, FALSE);
 		bScoped = Scope != NULL;
+		PublishedRoots = Published;
 		KeepAlive = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
 			UObject::GetTransientPackage(), NAME_None, RF_Transient);
 		KeepAlive->AddToRoot();
@@ -248,6 +250,7 @@ public:
 private:
 	UObjectReferencer* KeepAlive = NULL;
 	UBOOL bScoped = FALSE;
+	const TSet<UPackage*>* PublishedRoots = NULL;
 	TSet<UPackage*> DonorRoots;
 	TSet<ULinkerLoad*> DonorLinkers;
 	TMap<UObject*, const FPackedDonorExport*> Entries;
@@ -281,6 +284,8 @@ private:
 			(Root->PackageFlags & PKG_Cooked) || (Linker && (Linker->Summary.PackageFlags & PKG_Cooked)))
 			return FALSE;
 		return EditableObjects.Contains(Object) || OverlayRoots.Contains(Root) ||
+			// SavePackage can detach a linker while the newly published objects stay alive.
+			(PublishedRoots && PublishedRoots->Contains(Root)) ||
 			((Root->PackageFlags & PKG_ContainsScript) != 0) ||
 			Object->HasAnyFlags(RF_Native) ||
 			// A loaded loose linker alone cannot distinguish a base package from
