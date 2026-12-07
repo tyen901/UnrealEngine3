@@ -215,6 +215,12 @@ UMaterialInstance::UMaterialInstance() :
 
 void UMaterialInstance::InitResources()
 {
+#if UE3_RETAIL_TD
+	// The render proxy's fallback is not needed to inspect the serialized parent.
+	if (GForceMinimalShaderCompilation)
+		return;
+#endif
+
 	// Find the instance's parent.
 	UMaterialInterface* SafeParent = NULL;
 	if(Parent)
@@ -2048,6 +2054,10 @@ void UMaterialInstance::PostLoad()
 {
 #if UE3_RETAIL_TD
 	Super::PostLoad();
+	// Preserve both permutations read by Serialize instead of normalizing and compiling them.
+	if (GForceMinimalShaderCompilation)
+		return;
+
 	if (bHasStaticPermutationResource && !Parent)
 	{
 		bHasStaticPermutationResource = FALSE;

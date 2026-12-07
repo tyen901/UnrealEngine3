@@ -1721,6 +1721,11 @@ void UMaterial::PostLoad()
 	Super::PostLoad();
 
 #if UE3_RETAIL_TD
+	// The package already supplied the graph and its texture references.
+	// Inspection commandlets do not need a derived shader map or texture list.
+	if (GForceMinimalShaderCompilation)
+		return;
+
 	const EShaderPlatform Platform = (GCookingTarget & UE3::PLATFORM_Windows) ? SP_PCD3D_SM3 : GRHIShaderPlatform;
 	CacheResourceShaders(Platform, FALSE);
 	if (FallbackMaterial)

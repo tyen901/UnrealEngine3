@@ -14,6 +14,9 @@ void BindBatchT3DExporterDefaults();
 
 void UBatchExportCommandlet::CreateCustomEngine()
 {
+#if !CONSOLE
+	GForceMinimalShaderCompilation = TRUE;
+#endif
 	UE3::RetailEditor::CreateAssetOnlyEngine();
 }
 #else
