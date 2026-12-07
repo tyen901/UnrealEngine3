@@ -94,6 +94,9 @@ public:
 			return FALSE;
 		}
 		TGuardValue<UBOOL> NoTextLookup(GIsImportingT3D, FALSE);
+		// Material-instance constructors run before their serialized Parent is installed.
+		// Don't let a render fallback reopen the cooked default-material package onto an editable root.
+		TGuardValue<UBOOL> NoRenderFallback(GForceMinimalShaderCompilation, TRUE);
 		bScoped = Scope != NULL;
 		PublishedRoots = Published;
 		KeepAlive = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
@@ -457,8 +460,12 @@ private:
 				(Objects.Find(Ref) && Objects.FindRef(Ref) != Ref) ||
 				(bScoped && Ref->GetLinker() && !IsAuthored(Ref))))
 			{
-				Warn.Logf(NAME_Error, TEXT("Editable object %s still refers to donor %s"),
-					*Dest.GetFullName(), *Ref->GetFullName());
+				ULinkerLoad* RefLinker = Ref->GetLinker();
+				if (!RefLinker)
+					RefLinker = ULinkerLoad::FindExistingLinkerForPackage(Ref->GetOutermost());
+				Warn.Logf(NAME_Error, TEXT("Editable object %s still refers to donor %s (owner flags 0x%08x, archive %s)"),
+					*Dest.GetFullName(), *Ref->GetFullName(), Ref->GetOutermost()->PackageFlags,
+					RefLinker ? *RefLinker->Filename : TEXT("None"));
 				return FALSE;
 			}
 		}
