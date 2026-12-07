@@ -18,7 +18,6 @@ class ULevelFactory : public UFactory
 	DECLARE_INTRINSIC_CONSTRUCTOR(ULevelFactory)
 
 	ULevelFactory();
-	void InitializeIntrinsicPropertyValues();
 	UObject* FactoryCreateText(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags,
 		UObject* Context, const TCHAR* Type, const TCHAR*& Buffer, const TCHAR* BufferEnd,
 		FFeedbackContext* Warn) override;
@@ -131,7 +130,7 @@ static void ImportSurface(const TCHAR*& Buffer)
 	}
 }
 
-void ULevelFactory::InitializeIntrinsicPropertyValues()
+ULevelFactory::ULevelFactory()
 {
 	SupportedClass = UWorld::StaticClass();
 	new(Formats) FString(TEXT("t3d;Unreal World"));
@@ -140,10 +139,6 @@ void ULevelFactory::InitializeIntrinsicPropertyValues()
 	bEditorImport = TRUE;
 }
 
-ULevelFactory::ULevelFactory()
-{
-	bEditorImport = TRUE;
-}
 
 UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FName Name,
 	EObjectFlags Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer,
