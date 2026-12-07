@@ -858,7 +858,7 @@ void InitializePrivateStaticClass( class UClass* TClass_Super_StaticClass, class
 			sizeof(TClass), \
 			StaticClassFlags, \
 			StaticClassCastFlags, \
-			TEXT(#TClass) + 1 + ((StaticClassFlags & CLASS_Deprecated) ? 11 : 0), \
+			&TEXT(#TClass)[(static_cast<EClassFlags>(StaticClassFlags) & CLASS_Deprecated) ? sizeof("UDEPRECATED_") - 1 : 1], \
 			Package, \
 			StaticConfigName(), \
 			RF_Public | RF_Standalone | RF_Transient | RF_Native | RF_RootSet | RF_DisregardForGC, \

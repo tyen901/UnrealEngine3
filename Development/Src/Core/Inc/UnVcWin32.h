@@ -23,13 +23,6 @@ checkAtCompileTime(_MSC_VER >= 1600 && _MSC_FULL_VER >= 160040219, VisualStudio2
 #endif
 
 
-/**
- * Future-proofing the min version check so we keep bumping it whenever we upgrade.
- */ 
-#if _MSC_VER > 1600
-	#pragma message("Detected compiler newer than Visual Studio 2010, please update min version checking in UnVcWin32.h")
-#endif
-
 #include "PreWindowsApi.h"
 
 #ifndef STRICT
