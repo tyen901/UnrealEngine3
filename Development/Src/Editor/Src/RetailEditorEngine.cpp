@@ -44,12 +44,9 @@ namespace UE3::RetailEditor
 {
 void CreateAssetOnlyEngine()
 {
-	UClass* Class = UObject::StaticLoadClass(UEditorEngine::StaticClass(), NULL,
-		TEXT("engine-ini:Engine.Engine.EditorEngine"), NULL, LOAD_None, NULL);
-	if (!Class)
-	{
-		appErrorf(TEXT("No editor engine is configured for asset authoring"));
-	}
+	// The shipped game's INI need not configure an editor. This commandlet
+	// uses the native headless editor, not the interactive editor subclass.
+	UClass* Class = UEditorEngine::StaticClass();
 	Class->GetDefaultObject(TRUE);
 	Class->ConditionalLink();
 	GEngine = GEditor = ConstructObject<UEditorEngine>(Class);

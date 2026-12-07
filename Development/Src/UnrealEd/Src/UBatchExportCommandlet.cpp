@@ -6,6 +6,15 @@
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
 #include "../Inc/BatchExportCommandlet.h"
+namespace UE3::RetailEditor
+{
+void CreateAssetOnlyEngine();
+}
+
+void UBatchExportCommandlet::CreateCustomEngine()
+{
+	UE3::RetailEditor::CreateAssetOnlyEngine();
+}
 #else
 #include "UnrealEd.h"
 #endif
@@ -47,25 +56,52 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		return 1;
 	}
 
-	INT Exported = 0;
-	for (TObjectIterator<UObject> It; It; ++It)
+	// Snapshot matches before exporters allocate transient helper objects.
+	TArray<UObject*> Objects;
+	if (ExportClass == UPackage::StaticClass() && !appStricmp(*Ext, TEXT("T3DPKG")))
 	{
-		if (It->IsA(ExportClass) && It->IsIn(Package))
+		Objects.AddItem(Package);
+	}
+	else
+	{
+		for (TObjectIterator<UObject> It; It; ++It)
 		{
-			const FString Filename = Path * *It->GetName() + TEXT(".") + Ext;
-			if (UExporter::ExportToFile(*It, NULL, *Filename, FALSE, FALSE, FALSE) != 1)
-			{
-				warnf(NAME_Error, TEXT("Could not export %s to %s"), *It->GetFullName(), *Filename);
-				return 1;
-			}
-			warnf(TEXT("Exported %s to %s"), *It->GetFullName(), *Filename);
-			++Exported;
+			if (It->IsA(ExportClass) && It->IsIn(Package))
+				Objects.AddItem(*It);
 		}
 	}
-	if (!Exported)
+	if (!Objects.Num())
 	{
-		warnf(NAME_Error, TEXT("Package %s has no exportable %s objects"), *Pkg, *Cls);
+		warnf(NAME_Error, TEXT("No %s objects in %s"), *Cls, *Pkg);
 		return 1;
+	}
+
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+	{
+		UObject* Object = Objects(Index);
+		FString Directory = Path;
+		TArray<UObject*> Outers;
+		for (UObject* Outer = Object->GetOuter(); Outer && Outer != Package; Outer = Outer->GetOuter())
+			Outers.AddItem(Outer);
+		for (INT OuterIndex = Outers.Num() - 1; OuterIndex >= 0; --OuterIndex)
+			Directory = Directory * *Outers(OuterIndex)->GetName();
+		if (!GFileManager->MakeDirectory(*Directory, TRUE))
+		{
+			warnf(NAME_Error, TEXT("Could not create export directory %s"), *Directory);
+			return 1;
+		}
+		const FString Filename = Directory * *Object->GetName() + TEXT(".") + Ext;
+		for (FObjectIterator It; It; ++It)
+			It->ClearFlags(RF_TagImp | RF_TagExp);
+		UExporter::FExportToFileParams ExportParams = {};
+		ExportParams.Object = Object;
+		ExportParams.Filename = *Filename;
+		if (UExporter::ExportToFileEx(ExportParams) != 1)
+		{
+			warnf(NAME_Error, TEXT("Could not export %s to %s"), *Object->GetFullName(), *Filename);
+			return 1;
+		}
+		warnf(TEXT("Exported %s to %s"), *Object->GetFullName(), *Filename);
 	}
 	GIsRequestingExit=1;
 	return 0;

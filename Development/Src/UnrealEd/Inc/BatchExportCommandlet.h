@@ -6,6 +6,7 @@
 
 #if UE3_RETAIL_TD
 BEGIN_COMMANDLET(BatchExport,Editor)
+	void CreateCustomEngine() override;
 #else
 BEGIN_COMMANDLET(BatchExport,UnrealEd)
 #endif

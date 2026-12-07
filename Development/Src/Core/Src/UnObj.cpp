@@ -4,6 +4,7 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
+#include "UnFullObjectExport.h"
 
 #if PS3
 #include "../../PS3/Inc/FMallocPS3.h"
@@ -2114,7 +2115,7 @@ void UObject::ExportProperties
 							if( bExportObject )
 							{
 								UObject* Obj = ((UObject**)Arr->GetData())[DynamicArrayIndex];
-								if( Obj && !Obj->HasAnyFlags(RF_TagImp) )
+								if( Obj && !Obj->HasAnyFlags(RF_TagImp) && (!(PortFlags & PPF_FullObjectHierarchy) || Obj->GetOuter() == Parent) )
 								{
 									// only export the BEGIN OBJECT block for a component if Parent is the component's Outer....when importing subobject definitions,
 									// (i.e. BEGIN OBJECT), whichever BEGIN OBJECT block a component's BEGIN OBJECT block is located within is the object that will be
@@ -2170,7 +2171,7 @@ void UObject::ExportProperties
 						if ( bExportObject )
 						{
 							UObject* Obj = *(UObject **)((BYTE*)Object + Property->Offset + PropertyArrayIndex*Property->ElementSize);
-							if( Obj && !Obj->HasAnyFlags(RF_TagImp) )
+							if( Obj && !Obj->HasAnyFlags(RF_TagImp) && (!(PortFlags & PPF_FullObjectHierarchy) || Obj->GetOuter() == Parent) )
 							{
 								// only export the BEGIN OBJECT block for a component if Parent is the component's Outer....when importing subobject definitions,
 								// (i.e. BEGIN OBJECT), whichever BEGIN OBJECT block a component's BEGIN OBJECT block is located within is the object that will be

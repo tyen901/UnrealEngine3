@@ -5,6 +5,7 @@
 
 // Core includes.
 #include "CorePrivate.h"
+#include "UnFullObjectExport.h"
 
 /*----------------------------------------------------------------------------
 	UExporter.
@@ -660,7 +661,9 @@ void UExporter::ExportObjectInner(const FExportObjectInnerContext* Context, UObj
 	{
 		// NOTE: We ignore inner objects that have been tagged for death
 		UObject* Obj = ObjectInners(ObjIndex);
-		if ( !Obj->IsPendingKill() && !Obj->IsA(UComponent::StaticClass()) && appStricmp(*Obj->GetClass()->GetName(), TEXT("Model")) != 0)
+		if (!Obj->IsPendingKill() && ((PortFlags & PPF_FullObjectHierarchy)
+			? !Obj->HasAnyFlags(RF_Transient | RF_ClassDefaultObject)
+			: !Obj->IsA(UComponent::StaticClass()) && appStricmp(*Obj->GetClass()->GetName(), TEXT("Model")) != 0))
 		{
 			// export the object
 			UExporter::ExportToOutputDevice( Context, Obj, NULL, Ar, (PortFlags & PPF_Copy) ? TEXT("Copy") : TEXT("T3D"), TextIndent, PortFlags );
@@ -671,7 +674,7 @@ void UExporter::ExportObjectInner(const FExportObjectInnerContext* Context, UObj
 	}
 
 	TArray<UComponent*> Components;
-	if (!bSkipComponents)
+	if (!bSkipComponents && !(PortFlags & PPF_FullObjectHierarchy))
 	{
 		// first export the components
 		Object->CollectComponents(Components,TRUE);

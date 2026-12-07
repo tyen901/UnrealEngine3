@@ -144,21 +144,25 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	EObjectFlags Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer,
 	const TCHAR* BufferEnd, FFeedbackContext* Warn)
 {
+	const UBOOL bPaste = appStricmp(Type, TEXT("paste")) == 0;
 	ParseNext(&Buffer);
 	if (!GetBEGIN(&Buffer, TEXT("MAP")))
-		return GWorld;
+		return bPaste ? GWorld : NULL;
 
 	for (FActorIterator It; It; ++It)
 		(*It)->bTempEditor = TRUE;
 
 	UE3::RetailUnrealEd::ClearEditorSelection();
-	const UBOOL bPaste = appStricmp(Type, TEXT("paste")) == 0;
-	GIsImportingT3D = !bPaste;
+	const TGuardValue<UBOOL> ImportingT3D(GIsImportingT3D, !bPaste);
 
 	UBOOL bExpectMap = FALSE;
-	UBOOL bSkipWorldActors = FALSE;
+	UBOOL bWorldInfoRecord = FALSE;
 	INT ActorIndex = 0;
 	TMap<AActor*, FString> ActorProperties;
+	FString WorldObjects, LevelSequences;
+	TArray<FString> SequenceOrder;
+	TArray<UObject*> Imported;
+	UBOOL bLevelSequences = FALSE;
 	FString Line;
 	while (ParseLine(&Buffer, Line))
 	{
@@ -175,30 +179,39 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		{
 			// Level blocks delimit the text; the current level owns every spawned actor.
 		}
+		else if (!bPaste && (GetBEGIN(&Str, TEXT("WorldObjects")) || (bLevelSequences = GetBEGIN(&Str, TEXT("LevelSequences")))))
+		{
+			const TCHAR* End = bLevelSequences ? TEXT("LevelSequences") : TEXT("WorldObjects");
+			FString& Body = bLevelSequences ? LevelSequences : WorldObjects;
+			while (ParseLine(&Buffer, Line))
+			{
+				const TCHAR* Item = *Line;
+				if (GetEND(&Item, End))
+					break;
+				FString Sequence;
+				if (bLevelSequences && Parse(Item, TEXT("GameSequence="), Sequence))
+					SequenceOrder.AddItem(Sequence);
+				else
+					Body += Line + TEXT("\r\n");
+			}
+			bLevelSequences = FALSE;
+		}
 		else if (GetBEGIN(&Str, TEXT("ACTOR")))
 		{
-			FString PropertyText;
-			FString PropertyLine;
-			while (!GetEND(&Buffer, TEXT("ACTOR")) && ParseLine(&Buffer, PropertyLine))
+			UClass* ActorClass = NULL;
+			if (!ParseObject<UClass>(Str, TEXT("CLASS="), ActorClass, ANY_PACKAGE) ||
+				!ActorClass || !ActorClass->IsChildOf(AActor::StaticClass()))
 			{
-				PropertyText += *PropertyLine;
-				PropertyText += TEXT("\r\n");
-			}
-
-			UClass* ActorClass;
-			if (!ParseObject<UClass>(Str, TEXT("CLASS="), ActorClass, ANY_PACKAGE))
-			{
-				Warn->Logf(NAME_Error, TEXT("Unknown actor class in %s"), Str);
+				if (!bPaste)
+				{
+					Warn->Logf(NAME_Error, TEXT("Unresolved T3D actor class: %s"), *Line);
+					return NULL;
+				}
 				continue;
 			}
 
 			FName ActorName(NAME_None);
 			Parse(Str, TEXT("NAME="), ActorName);
-			if (ActorName != NAME_None)
-			{
-				if (AActor* Existing = FindObject<AActor>(GWorld->CurrentLevel, *ActorName.ToString()))
-					Existing->Rename();
-			}
 
 			AActor* Archetype = NULL;
 			FString ArchetypeName;
@@ -219,23 +232,69 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				}
 			}
 
-			if (ActorClass->IsChildOf(AWorldInfo::StaticClass()) && GWorld->CurrentLevel->Actors.Num())
-				bSkipWorldActors = TRUE;
+			if (ActorIndex == 0 && ActorClass->IsChildOf(AWorldInfo::StaticClass()))
+				bWorldInfoRecord = TRUE;
 
-			if ((!bSkipWorldActors || ActorIndex >= 2) && !ActorClass->IsChildOf(ADefaultPhysicsVolume::StaticClass()))
+			FString PropertyText;
+			FString PropertyLine;
+			UBOOL bEndActor = FALSE;
+			while (!(bEndActor = GetEND(&Buffer, TEXT("ACTOR"))) && ParseLine(&Buffer, PropertyLine))
 			{
-				AActor* Actor = GWorld->SpawnActor(ActorClass, ActorName, FVector(0, 0, 0),
-					ActorClass->GetDefaultActor()->Rotation, Archetype, TRUE, FALSE);
-				if (Actor)
+				PropertyText += *PropertyLine;
+				PropertyText += TEXT("\r\n");
+			}
+			if (!bPaste && !bEndActor)
+			{
+				Warn->Logf(NAME_Error, TEXT("Unterminated T3D actor %s"), *ActorName.ToString());
+				return NULL;
+			}
+
+			const INT RecordIndex = ActorIndex++;
+			if (ActorClass->IsChildOf(ADefaultPhysicsVolume::StaticClass()) ||
+				(bPaste && bWorldInfoRecord && RecordIndex < 2))
+				continue;
+
+			AActor* Actor = NULL;
+			if (!bPaste && bWorldInfoRecord)
+			{
+				if (RecordIndex == 0)
+					Actor = GWorld->GetWorldInfo();
+				else if (RecordIndex == 1 && ActorClass == ABrush::StaticClass())
+					Actor = GWorld->CurrentLevel->GetBrush();
+			}
+
+			AActor* Existing = ActorName != NAME_None
+				? FindObject<AActor>(GWorld->CurrentLevel, *ActorName.ToString()) : NULL;
+			if (Existing && Existing != Actor)
+			{
+				if (!bPaste)
 				{
-					ActorProperties.Set(Actor, *PropertyText);
+					Warn->Logf(NAME_Error, TEXT("Duplicate T3D actor identity: %s"), *ActorName.ToString());
+					return NULL;
 				}
-				else
+				Existing->Rename();
+			}
+			if (Actor)
+			{
+				if (Actor->GetClass() != ActorClass || (ActorName != NAME_None && Actor->GetFName() != ActorName &&
+					!Actor->Rename(*ActorName.ToString(), NULL, REN_ForceNoResetLoaders)))
 				{
-					Warn->Logf(NAME_Error, TEXT("Could not spawn %s of class %s"), *ActorName.ToString(), *ActorClass->GetPathName());
+					Warn->Logf(NAME_Error, TEXT("Could not apply T3D world actor %s"), *ActorName.ToString());
+					return NULL;
 				}
 			}
-			++ActorIndex;
+			else
+			{
+				Actor = GWorld->SpawnActor(ActorClass, ActorName, FVector(0, 0, 0),
+					ActorClass->GetDefaultActor()->Rotation, Archetype, TRUE, FALSE);
+			}
+			if (Actor)
+				ActorProperties.Set(Actor, *PropertyText);
+			else if (!bPaste)
+			{
+				Warn->Logf(NAME_Error, TEXT("Could not spawn T3D actor %s"), *ActorName.ToString());
+				return NULL;
+			}
 		}
 		else if (GetBEGIN(&Str, TEXT("TERRAIN")))
 		{
@@ -262,6 +321,37 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		}
 	}
 
+	// The same recursive importer allocates all map-owned objects before any
+	// reflected actor or Kismet link is read. Clipboard imports retain their semantics.
+	if (!bPaste)
+	{
+		if (!ImportT3DHierarchy(GWorld, *WorldObjects, T3D_Allocate, Warn) ||
+			!ImportT3DHierarchy(GWorld->CurrentLevel, *LevelSequences, T3D_Allocate, Warn))
+			return NULL;
+		for (TMap<AActor*, FString>::TIterator It(ActorProperties); It; ++It)
+			if (!ImportT3DHierarchy(It.Key(), *It.Value(), T3D_Allocate, Warn))
+				return NULL;
+		if (!ImportT3DHierarchy(GWorld, *WorldObjects, T3D_Apply, Warn, &Imported) ||
+			!ImportT3DHierarchy(GWorld->CurrentLevel, *LevelSequences, T3D_Apply, Warn, &Imported))
+			return NULL;
+		GWorld->CurrentLevel->GameSequences.Empty();
+		for (INT I = 0; I < SequenceOrder.Num(); ++I)
+		{
+			USequence* Sequence = FindObject<USequence>(ANY_PACKAGE, *SequenceOrder(I));
+			if (SequenceOrder(I) != TEXT("None") && (!Sequence || Sequence->GetOuter() != GWorld->CurrentLevel))
+			{
+				Warn->Logf(NAME_Error, TEXT("Unresolved level sequence %s"), *SequenceOrder(I));
+				return NULL;
+			}
+			GWorld->CurrentLevel->GameSequences.AddItem(Sequence);
+		}
+		for (INT I = 0; I < Imported.Num(); ++I)
+			if (USequence* Seq = Cast<USequence>(Imported(I)))
+				for (INT J = 0; J < Seq->SequenceObjects.Num(); ++J)
+					if (Seq->SequenceObjects(J))
+						Seq->SequenceObjects(J)->ParentSequence = Seq;
+	}
+
 	// Spawn every actor before resolving textual references between them.
 	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
 	for (FActorIterator It; It; ++It)
@@ -272,10 +362,14 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		if (PropertyText)
 		{
 			Actor->PreEditChange(NULL);
-			ImportObjectProperties(reinterpret_cast<BYTE*>(Actor), **PropertyText, Actor->GetClass(),
-				Actor, Actor, Warn, 0);
 			if (bPaste)
+			{
+				ImportObjectProperties(reinterpret_cast<BYTE*>(Actor), **PropertyText, Actor->GetClass(),
+					Actor, Actor, Warn, 0);
 				GObjectPropagator->PropagateActor(Actor);
+			}
+			else if (!ImportT3DHierarchy(Actor, **PropertyText, T3D_Apply, Warn, &Imported))
+				return NULL;
 			UE3::RetailUnrealEd::SelectImportedActor(Actor);
 		}
 
@@ -319,7 +413,12 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		Actor->PostEditChange();
 	}
 
-	GIsImportingT3D = FALSE;
+	for (INT I = 0; I < Imported.Num(); ++I)
+	{
+		Imported(I)->PostEditImport();
+		Imported(I)->PostEditChange();
+	}
+
 	return GWorld;
 }
 IMPLEMENT_CLASS(ULevelFactory);
