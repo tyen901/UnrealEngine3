@@ -4095,6 +4095,8 @@ public:
 	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
 	void PreSave();
 	virtual void Serialize(FArchive& Ar);
+	virtual void ExportCustomProperties(FOutputDevice& Out, UINT Indent) override;
+	virtual void ImportCustomProperties(const TCHAR* SourceText, FFeedbackContext* Warn) override;
 	virtual void PostLoad();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void BeginDestroy();
