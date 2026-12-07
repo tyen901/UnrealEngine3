@@ -6,12 +6,19 @@
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
 #include "../Inc/UnEdTextureImport.h"
+#include "InterchangeFont.h"
+#include "FaceFXInterchange.h"
+#include "../Inc/UnFbxSkeletalImport.h"
+#include "../Inc/UnFbxAssetExport.h"
+#include "EngineAnimClasses.h"
 UBOOL HasT3DSourcePayload(UObject* Object);
+UBOOL IsT3DMapLightIdentity(UProperty* Property);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassModelFactory();
 	UClass* StaticClassPolysFactory();
 	UClass* StaticClassStaticMeshFactory();
+	UClass* StaticClassTextureMovieFactory();
 }
 #else
 #include "UnrealEd.h"
@@ -966,7 +973,7 @@ static const TCHAR* ImportProperties(
 					{
 						// if we had the class, find the archetype
 						// @fixme ronp subobjects: this _may_ need StaticLoadObject, but there is currently a bug in StaticLoadObject that it can't take a non-package pathname properly
-						Archetype = UObject::StaticFindObject(ArchetypeClass, ANY_PACKAGE, *Refs(1));
+						Archetype = UObject::StaticFindObject(ArchetypeClass, ANY_PACKAGE, *Refs(1), GT3DPass != T3D_Normal);
 						if (!Archetype && GT3DPass != T3D_Normal && ComponentOwnerClass && ArchetypeClass->IsChildOf(UComponent::StaticClass()))
 						{
 							for (UClass* Owner = ComponentOwnerClass; Owner && !Archetype; Owner = Owner->GetSuperClass())
@@ -998,12 +1005,10 @@ static const TCHAR* ImportProperties(
 					Archetype = BaseTemplate;
 				}
 
-				UObject* ExistingObject = UObject::StaticFindObjectFast(UObject::StaticClass(), SubobjectOuter, ObjectName);
-				if (GT3DPass != T3D_Normal && ExistingObject && ExistingObject->GetClass() != TemplateClass)
-				{
-					Warn->Logf(NAME_Error, TEXT("T3D class conflict for %s: %s"), *ExistingObject->GetFullName(), *StrLine);
-					return NULL;
-				}
+				// Native package exports can share a name and outer, but not an exact class.
+				UObject* ExistingObject = GT3DPass == T3D_Normal
+					? UObject::StaticFindObjectFast(UObject::StaticClass(), SubobjectOuter, ObjectName)
+					: UObject::StaticFindObjectFast(TemplateClass, SubobjectOuter, ObjectName, TRUE);
 				// Propagate object flags to the sub object.
 				EObjectFlags NewFlags = SubobjectOuter->GetMaskedFlags(RF_PropagateToSubObjects);
 				if (GT3DPass != T3D_Normal)
@@ -1020,14 +1025,31 @@ static const TCHAR* ImportProperties(
 					INT SourceData = 0;
 					if (Parse(Str, TEXT("SourceFile="), SourceFile, FALSE))
 					{
-						if (!TemplateClass->IsChildOf(UTexture2D::StaticClass()) || !UFactory::CurrentFilename.Len())
+						if (!UFactory::CurrentFilename.Len())
+							return NULL;
+						const FString Filename = FFilename(UFactory::CurrentFilename).GetPath() * SourceFile;
+						if (TemplateClass->IsChildOf(UTexture2D::StaticClass()))
+							ExistingObject = UTextureFactory::ImportSourceImage(TemplateClass, SubobjectOuter, ObjectName, NewFlags, Filename, Warn);
+						else if (TemplateClass->IsChildOf(UFaceFXAsset::StaticClass()) || TemplateClass->IsChildOf(UFaceFXAnimSet::StaticClass()))
+							ExistingObject = UE3::FaceFX::ImportInterchange(TemplateClass, SubobjectOuter, ObjectName, NewFlags, Filename, Str, Warn);
+						else if (TemplateClass == USkeletalMesh::StaticClass())
 						{
-							Warn->Logf(NAME_Error, TEXT("Unsupported source image on %s"), *StrLine);
+							INT LODs = 0;
+							ExistingObject = Parse(Str, TEXT("SourceLODs="), LODs) && LODs > 0
+								? UnFbx::ImportAuthoredSkeletalMesh(SubobjectOuter, ObjectName, NewFlags, Filename, LODs, *Warn) : NULL;
+						}
+						else if (TemplateClass->IsChildOf(UTextureMovie::StaticClass()))
+						{
+							TGuardValue<FString> EnclosingFile(UFactory::CurrentFilename, UFactory::CurrentFilename);
+							UFactory* Factory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassTextureMovieFactory());
+							ExistingObject = UFactory::StaticImportObject(TemplateClass, SubobjectOuter, ObjectName, NewFlags,
+								*Filename, NULL, Factory, NULL, Warn);
+						}
+						else
+						{
+							Warn->Logf(NAME_Error, TEXT("No source factory for %s"), *StrLine);
 							return NULL;
 						}
-						const FString Filename = FFilename(UFactory::CurrentFilename).GetPath() * SourceFile;
-						ExistingObject = UTextureFactory::ImportSourceImage(TemplateClass, SubobjectOuter, ObjectName,
-							NewFlags, Filename, Warn);
 						if (!ExistingObject)
 						{
 							Warn->Logf(NAME_Error, TEXT("Could not import %s into %s.%s"), *Filename,
@@ -1151,6 +1173,17 @@ static const TCHAR* ImportProperties(
 		{
 			check(SubobjectOuter);
 
+#if UE3_RETAIL_TD
+			if (GT3DPass == T3D_Apply && ParseCommand(&Str, TEXT("FontData")))
+			{
+				if (!ImportInterchangeFont(Cast<UFont>(SubobjectOuter), Str))
+				{
+					Warn->Logf(NAME_Error, TEXT("Invalid FontData on %s"), *SubobjectOuter->GetPathName());
+					return NULL;
+				}
+				continue;
+			}
+#endif
 			SubobjectOuter->ImportCustomProperties(Str, Warn);
 		}
 		else if( GetEND(&Str,TEXT("Actor")) || GetEND(&Str,TEXT("DefaultProperties")) || GetEND(&Str,TEXT("structdefaultproperties")) || (GetEND(&Str,TEXT("Object")) && Depth) || (GT3DPass != T3D_Normal && !Depth && GetEND(&Str,TEXT("TopLevelPackage"))) )
@@ -1240,10 +1273,17 @@ static const TCHAR* ImportProperties(
 				// an editor user to be able to copy/paste native properties, in which case the properly
 				// will be marked as SerializeText.
 				const UBOOL bIsNativeProperty = ( Property->PropertyFlags & CPF_Native );
-				const UBOOL bAllowSerializeText = ( Property->PropertyFlags & CPF_SerializeText );
-				if ( !GIsUCCMake &&
-					 ( ( bIsNativeProperty && !bAllowSerializeText ) ||
-					   (Property->PropertyFlags&(CPF_NoImport|CPF_DuplicateTransient)) != 0 ) )
+				const UBOOL bAllowSerializeText = ( Property->PropertyFlags & CPF_SerializeText )
+#if UE3_RETAIL_TD
+					|| (GT3DPass == T3D_Apply && UnFbx::IsSkeletalInterchangeProperty(SubobjectOuter, Property))
+#endif
+					;
+				QWORD ExcludedFlags = CPF_NoImport | CPF_DuplicateTransient;
+#if UE3_RETAIL_TD
+				if (GIsImportingT3D && GT3DPass == T3D_Apply && IsT3DMapLightIdentity(Property))
+					ExcludedFlags = CPF_NoImport;
+#endif
+				if (!GIsUCCMake && ((bIsNativeProperty && !bAllowSerializeText) || Property->HasAnyPropertyFlags(ExcludedFlags)))
 				{
 					// this property shouldn't be imported, so just skip it
 					continue;
@@ -1736,6 +1776,14 @@ static const TCHAR* ImportProperties(
 		}
 	}
 
+#if UE3_RETAIL_TD
+	if (GT3DPass == T3D_Apply)
+	{
+		FinishInterchangeFont(Cast<UFont>(SubobjectOuter));
+		if (UMorphTargetSet* Set = Cast<UMorphTargetSet>(SubobjectOuter))
+			if (!UnFbx::ImportAuthoredMorphTargets(*Set, *Warn)) return NULL;
+	}
+#endif
 	return SourceText;
 }
 

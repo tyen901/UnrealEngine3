@@ -621,6 +621,7 @@ public:
 	virtual UBOOL IsReadyForFinishDestroy();
 
 	// Accessors.
+	void SerializeSamples(FArchive& Ar) { Ar << Samples << LightGuid; }
 	INT NumSamples() const { return Samples.Num(); }
 	const FGuid& GetLightGuid() const { return LightGuid; }
 

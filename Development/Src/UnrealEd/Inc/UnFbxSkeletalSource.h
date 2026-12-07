@@ -21,7 +21,7 @@ class FSourceSkeleton
 public:
 	FSourceSkeleton();
 	~FSourceSkeleton();
-	UBOOL Build(const ufbx_scene& Scene, const TArray<const ufbx_node*>& Meshes, const UFbxImportUI& Options,
+	UBOOL Build(const ufbx_scene& Scene, const TArray<const ufbx_node*>& Meshes, UBOOL bUseT0AsRefPose, UBOOL bImportRigidAnimation,
 		FSkeletalMeshBinaryImport& Output, UBOOL& bChangedReferencePose, UBOOL bSuppressMissingBindPose);
 	UBOOL AppendInfluences(const ufbx_node& Mesh, INT BaseVertex, FSkeletalMeshBinaryImport& Output) const;
 

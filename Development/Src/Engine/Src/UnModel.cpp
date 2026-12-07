@@ -138,10 +138,8 @@ FArchive& operator<<(FArchive& Ar, FModelVertexBuffer& Buffer)
 	return Ar;
 }
 
-void UModel::Serialize(FArchive& Ar)
+void UModel::SerializeBspSurfaces(FArchive& Ar)
 {
-	Super::Serialize(Ar);
-
 	Ar << Bounds;
 
 	Vectors.BulkSerialize(Ar);
@@ -161,12 +159,19 @@ void UModel::Serialize(FArchive& Ar)
 	Verts.BulkSerialize(Ar, FVert::GetSizeForBulkSerialization(Ar));
 #endif
 	Ar << NumSharedSides << NumZones;
+	if (NumZones < 0 || NumZones > ARRAY_COUNT(Zones))
+	{
+		appErrorf(TEXT("Invalid BSP zone count: %i"), NumZones);
+		return;
+	}
 	for (INT Index = 0; Index < NumZones; ++Index)
 	{
 		Ar << Zones[Index];
 	}
-	Ar << Polys;
+}
 
+void UModel::SerializeBspHulls(FArchive& Ar)
+{
 	LeafHulls.BulkSerialize(Ar);
 	Leaves.BulkSerialize(Ar);
 	Ar << RootOutside << Linked;
@@ -181,6 +186,14 @@ void UModel::Serialize(FArchive& Ar)
 	}
 
 #endif
+}
+
+void UModel::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	SerializeBspSurfaces(Ar);
+	Ar << Polys;
+	SerializeBspHulls(Ar);
 	Ar << NumUniqueVertices << VertexBuffer;
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)

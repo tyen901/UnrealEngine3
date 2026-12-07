@@ -4,11 +4,18 @@
 #include "UnFbxSkeletalScene.h"
 
 class UFbxImportUI;
+class UMorphTargetSet;
 class USkeletalMesh;
 class FSkelMeshOptionalImportData;
 
 namespace UnFbx
 {
+#if UE3_RETAIL_TD
+USkeletalMesh* ImportAuthoredSkeletalMesh(UObject* Outer, FName Name, EObjectFlags Flags,
+	const FString& Filename, INT LODCount, FFeedbackContext& Warn);
+UBOOL ImportAuthoredMorphTargets(UMorphTargetSet& Set, FFeedbackContext& Warn);
+#endif
+
 UObject* ImportSkeletalScene(const TCHAR* Filename, UObject* Parent, FName Name, EObjectFlags Flags,
 	const UFbxImportUI& Options, FFeedbackContext& Warn);
 UBOOL ReimportSkeletalScene(USkeletalMesh& Mesh, const TCHAR* Filename, const UFbxImportUI& Options,

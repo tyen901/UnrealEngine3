@@ -107,9 +107,7 @@ UTexture2D* UTextureFactory::ImportSourceImage(UClass* Class, UObject* Outer, FN
 {
 	if (!Class || !Class->IsChildOf(UTexture2D::StaticClass()))
 		return NULL;
-	UObject* Existing = FindObject<UObject>(Outer, *Name.ToString());
-	if (Existing && Existing->GetClass() != Class)
-		return NULL;
+	UObject* Existing = StaticFindObjectFast(Class, Outer, Name, TRUE);
 
 	// A nested PNG import must not change the path used by its enclosing text factory.
 	const TGuardValue<FString> EnclosingFile(CurrentFilename, CurrentFilename);
@@ -355,7 +353,8 @@ namespace
 UObject* UTextureFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags,
 	UObject* Context, const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn)
 {
-	UTexture2D* ExistingTexture = FindObject<UTexture2D>(InParent, *Name.ToString());
+	UTexture2D* ExistingTexture = Cast<UTexture2D>(StaticFindObjectFast(
+		bFlipBook ? UTextureFlipBook::StaticClass() : Class, InParent, Name, TRUE));
 	const UBOOL bImportTurtleLightmaps = GWorld && GWorld->bUseTurtleLighting;
 	UBOOL bUseExistingSettings = bSuppressImportOverwriteDialog && !bImportTurtleLightmaps;
 	if (ExistingTexture && !bSuppressImportOverwriteDialog && !bImportTurtleLightmaps)

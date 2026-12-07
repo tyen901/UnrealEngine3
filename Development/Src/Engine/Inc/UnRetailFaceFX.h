@@ -17,6 +17,24 @@ const FAnim* FindRetailAnim(const UFaceFXAsset& Asset, const FActor& Actor,
 namespace UE3::FaceFX
 {
 template<typename T, typename Read>
+bool LoadRetailFaceFX(const TArray<BYTE>& Bytes, FPointer& Data, Read ReadArchive, FArchiveError& Error)
+{
+	T* Parsed = NULL;
+	if (Bytes.Num())
+	{
+		Parsed = new T;
+		if (!ReadArchive({Bytes.GetData(), static_cast<std::size_t>(Bytes.Num())}, *Parsed, Error))
+		{
+			delete Parsed;
+			return false;
+		}
+	}
+	delete static_cast<T*>(Data);
+	Data = Parsed;
+	return true;
+}
+
+template<typename T, typename Read>
 void SerializeRetailFaceFX(UObject& Owner, FArchive& Ar, TArray<BYTE>& Bytes, TArray<BYTE>& Session,
 	FPointer& Data, INT& LoadErrors, Read ReadArchive)
 {
@@ -31,21 +49,14 @@ void SerializeRetailFaceFX(UObject& Owner, FArchive& Ar, TArray<BYTE>& Bytes, TA
 	}
 	delete static_cast<T*>(Data);
 	Data = NULL;
-	if (Ar.IsError() || !Bytes.Num())
+	if (!Ar.IsError())
 	{
-		return;
-	}
-	T* Parsed = new T;
-	FArchiveError Error;
-	if (ReadArchive({Bytes.GetData(), static_cast<std::size_t>(Bytes.Num())}, *Parsed, Error))
-	{
-		Data = Parsed;
-	}
-	else
-	{
-		++LoadErrors;
-		warnf(TEXT("FaceFX %s at byte %u: %s"), *Owner.GetPathName(), static_cast<UINT>(Error.Offset), ANSI_TO_TCHAR(Error.Message));
-		delete Parsed;
+		FArchiveError Error;
+		if (!LoadRetailFaceFX<T>(Bytes, Data, ReadArchive, Error))
+		{
+			++LoadErrors;
+			warnf(TEXT("FaceFX %s at byte %u: %s"), *Owner.GetPathName(), static_cast<UINT>(Error.Offset), ANSI_TO_TCHAR(Error.Message));
+		}
 	}
 }
 }

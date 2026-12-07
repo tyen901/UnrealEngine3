@@ -239,7 +239,7 @@ UBOOL ReadSkeletalMeshData(const ufbx_scene& Scene, const TArray<const ufbx_node
 	FSkeletalMeshBinaryImport& Output, TArray<UMaterialInterface*>& Materials, UBOOL bCreateAssets)
 {
 	UBOOL bChangedReferencePose = FALSE;
-	if (!Skeleton.Build(Scene, Meshes, Options, Output, bChangedReferencePose, Shapes != NULL))
+	if (!Skeleton.Build(Scene, Meshes, Options.bUseT0AsRefPose, Options.bImportRigidAnimation, Output, bChangedReferencePose, Shapes != NULL))
 	{
 		return FALSE;
 	}

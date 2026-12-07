@@ -229,7 +229,7 @@ UObject* USoundFactory::FactoryCreateBinary(UClass*, UObject* InParent, FName Na
 
 	FExistingWaveSettings Previous;
 	UBOOL bPreserve = FALSE;
-	if (USoundNodeWave* Existing = FindObject<USoundNodeWave>(InParent, *Name.ToString()))
+	if (USoundNodeWave* Existing = Cast<USoundNodeWave>(StaticFindObjectFast(USoundNodeWave::StaticClass(), InParent, Name, TRUE)))
 	{
 		if (OverwriteYesOrNoToAllState != ART_YesAll && OverwriteYesOrNoToAllState != ART_NoAll)
 		{
@@ -328,15 +328,7 @@ UObject* USoundSurroundFactory::FactoryCreateBinary(UClass*, UObject* InParent, 
 	}
 
 	const FName BaseName(*ChannelName.LeftChop(3));
-	USoundNodeWave* Sound = NULL;
-	for (TObjectIterator<USoundNodeWave> It; It; ++It)
-	{
-		if (It->GetFName() == BaseName)
-		{
-			Sound = *It;
-			break;
-		}
-	}
+	USoundNodeWave* Sound = Cast<USoundNodeWave>(StaticFindObjectFast(USoundNodeWave::StaticClass(), InParent, BaseName, TRUE));
 	if (!Sound)
 	{
 		Sound = new(InParent, BaseName, Flags) USoundNodeWave;

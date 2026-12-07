@@ -17,6 +17,124 @@ void UBatchExportCommandlet::CreateCustomEngine()
 {
 	UE3::RetailEditor::CreateAssetOnlyEngine();
 }
+namespace UE3::RetailEditor
+{
+void WriteSelectedPackage(const FExportObjectInnerContext& Context, UPackage* Package,
+	const TSet<UObject*>& Selected, FOutputDevice& Out);
+}
+
+namespace
+{
+class FTextFile : public FOutputDevice
+{
+public:
+	FArchive& File;
+	explicit FTextFile(FArchive& Ar) : File(Ar)
+	{
+		WORD BOM = UNICODE_BOM;
+		File.Serialize(&BOM, sizeof(BOM));
+	}
+	void Serialize(const TCHAR* Text, EName) override
+	{
+		static_assert(sizeof(TCHAR) == 2);
+		File.Serialize((void*)Text, appStrlen(Text) * sizeof(TCHAR));
+	}
+};
+
+class FSelectedChildren : public FExportObjectInnerContext
+{
+	TSet<UObject*> Visited;
+public:
+	FSelectedChildren() : FExportObjectInnerContext(FALSE) {}
+	void Add(UObject* Object, UPackage* Root)
+	{
+		while (Object != Root && !Visited.Contains(Object))
+		{
+			Visited.Add(Object);
+			ObjectToInnerMap.FindOrAdd(Object->GetOuter()).AddItem(Object);
+			Object = Object->GetOuter();
+		}
+	}
+};
+
+UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString& Directory)
+{
+	FString Text, Line, Owner, IndexString;
+	if (!appLoadFileToString(Text, *Plan)) return FALSE;
+	TMap<FString,TArray<INT> > Rows;
+	const TCHAR* Cursor = *Text;
+	while (ParseLine(&Cursor, Line, TRUE))
+	{
+		if (!Line.Len()) continue;
+		if (!Line.Split(TEXT("\t"), &Owner, &IndexString) || !Owner.Len()) return FALSE;
+		Rows.FindOrAdd(Owner).AddItem(appAtoi(*IndexString) - 1);
+	}
+	TMap<FString,TSet<UObject*> > Objects;
+	TMap<FString,UPackage*> Packages;
+	UBOOL OK = TRUE;
+	{
+		// Only the physical source-reader process uses cooked forced-export resolution.
+		// The editor's regular lookup would search an uncooked install by canonical name.
+		TGuardValue<UBOOL> ReadCooked(GIsEditor, FALSE);
+		UObject::BeginLoad();
+		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Physical, LOAD_NoVerify, NULL, NULL);
+		if (Linker)
+		{
+			Linker->LoadAllObjects(TRUE);
+			for (TMap<FString,TArray<INT> >::TIterator It(Rows); It && OK; ++It)
+			{
+				TSet<UObject*>& Set = Objects.FindOrAdd(It.Key());
+				for (INT J = 0; J < It.Value().Num(); ++J)
+				{
+					const INT I = It.Value()(J);
+					if (!Linker->ExportMap.IsValidIndex(I)) { OK = FALSE; break; }
+					UObject* Obj = Linker->ExportMap(I)._Object;
+					if (!Obj || Obj->IsA(UField::StaticClass()) || Obj->HasAnyFlags(RF_ClassDefaultObject) ||
+						(Obj->GetClass() != UPackage::StaticClass() && (Obj->GetLinker() != Linker || Obj->GetLinkerIndex() != I)))
+					{
+						warnf(NAME_Error, TEXT("Cannot read physical export %s [%d] from its own linker"), *Physical, I + 1);
+						OK = FALSE; break;
+					}
+					UPackage*& Root = Packages.FindOrAdd(It.Key());
+					if (Root && Root != Obj->GetOutermost()) { OK = FALSE; break; }
+					Root = Obj->GetOutermost();
+					Set.Add(Obj);
+				}
+			}
+		}
+		else OK = FALSE;
+		UObject::EndLoad();
+	}
+	if (!OK) return FALSE;
+	// All native property text must see the authored language package names,
+	// including references from one selected localized owner to another.
+	for (TMap<FString,UPackage*>::TIterator It(Packages); It; ++It)
+	{
+		UPackage* Pkg = It.Value();
+		if (Pkg->GetName() != It.Key() &&
+			(!Pkg->Rename(*It.Key(), NULL, REN_Test) || !Pkg->Rename(*It.Key(), NULL, REN_ForceNoResetLoaders | REN_DoNotDirty)))
+			return FALSE;
+	}
+	for (TMap<FString,TSet<UObject*> >::TIterator It(Objects); It; ++It)
+	{
+		UPackage* Pkg = Packages.FindRef(It.Key());
+		FSelectedChildren Context;
+		for (TSet<UObject*>::TIterator Obj(It.Value()); Obj; ++Obj) Context.Add(*Obj, Pkg);
+		const FString Folder = Directory * It.Key();
+		if (!GFileManager->MakeDirectory(*Folder, TRUE)) return FALSE;
+		const FString Filename = Folder * (It.Key() + TEXT(".t3dpkg"));
+		FArchive* File = GFileManager->CreateFileWriter(*Filename);
+		if (!File) return FALSE;
+		FTextFile Out(*File);
+		TGuardValue<FString> Dest(UExporter::CurrentFilename, Filename);
+		UE3::RetailEditor::WriteSelectedPackage(Context, Pkg, It.Value(), Out);
+		OK = File->Close();
+		delete File;
+		if (!OK) return FALSE;
+	}
+	return TRUE;
+}
+}
 #else
 #include "UnrealEd.h"
 #endif
@@ -68,6 +186,14 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 
 #if !UE3_RETAIL_TD
 	warnf( TEXT("Loading package %s..."), *Pkg );
+#endif
+	#if UE3_RETAIL_TD
+	FString Plan;
+	if (Parse(Parms, TEXT("ForcedPlan="), Plan, FALSE))
+	{
+		const INT Errors = GWarn->Errors.Num();
+		return ExportSelected(Pkg, Plan, Path) && Errors == GWarn->Errors.Num() ? 0 : 1;
+	}
 #endif
 	UObject* Package = LoadPackage(NULL,*Pkg,LOAD_None);
 	if (!Package)
@@ -128,13 +254,26 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		const FString Filename = Directory * *Object->GetName() + TEXT(".") + Ext;
 		for (FObjectIterator It; It; ++It)
 			It->ClearFlags(RF_TagImp | RF_TagExp);
-		UExporter::FExportToFileParams ExportParams = {};
-		ExportParams.Object = Object;
-		ExportParams.Filename = *Filename;
-		if (UExporter::ExportToFileEx(ExportParams) != 1)
+		if (!appStricmp(*Ext, TEXT("T3D")) || !appStricmp(*Ext, TEXT("T3DPKG")))
 		{
-			warnf(NAME_Error, TEXT("Could not export %s to %s"), *Object->GetFullName(), *Filename);
-			return 1;
+			UExporter* Exporter = UExporter::FindExporter(Object, *Ext);
+			FArchive* File = Exporter ? GFileManager->CreateFileWriter(*Filename) : NULL;
+			if (!File) return 1;
+			FTextFile Out(*File);
+			TGuardValue<FString> Dest(UExporter::CurrentFilename, Filename);
+			FExportObjectInnerContext Context;
+			const INT Errors = GWarn->Errors.Num();
+			const UBOOL Wrote = Exporter->ExportText(&Context, Object, *Ext, Out, GWarn);
+			const UBOOL Saved = File->Close();
+			delete File;
+			if (!Wrote || !Saved || Errors != GWarn->Errors.Num()) return 1;
+		}
+		else
+		{
+			UExporter::FExportToFileParams ExportParams = {};
+			ExportParams.Object = Object;
+			ExportParams.Filename = *Filename;
+			if (UExporter::ExportToFileEx(ExportParams) != 1) return 1;
 		}
 		warnf(TEXT("Exported %s to %s"), *Object->GetFullName(), *Filename);
 	}

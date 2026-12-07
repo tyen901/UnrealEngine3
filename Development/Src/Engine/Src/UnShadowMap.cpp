@@ -1324,8 +1324,7 @@ void UShadowMap1D::Serialize(FArchive& Ar)
 	static_assert(offsetof(UShadowMap1D, ReleaseFence) == 0x78);
 #endif
 	Super::Serialize(Ar);
-	Ar << Samples;
-	Ar << LightGuid;
+	SerializeSamples(Ar);
 }
 
 void UShadowMap1D::PostLoad()

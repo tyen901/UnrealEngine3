@@ -32,7 +32,7 @@ inline ufbxw_node AddBone(ufbxw_scene* Scene, ufbxw_node Parent, bool Root, cons
 	const ufbxw_bone Bone = ufbxw_create_bone(Scene, Root ? UFBXW_BONE_ROOT : UFBXW_BONE_LIMB_NODE, Node);
 	ufbxw_set_name(Scene, Node.id, Name);
 	ufbxw_set_name(Scene, Bone.id, Name);
-	ufbxw_node_set_parent(Scene, Node, Parent);
+	if (Parent.id) ufbxw_node_set_parent(Scene, Node, Parent);
 	Location.y = -Location.y;
 	Euler.y = -Euler.y;
 	Euler.z = -Euler.z;

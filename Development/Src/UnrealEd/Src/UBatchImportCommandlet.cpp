@@ -63,6 +63,14 @@ UBOOL ReadPackageBody(const FPackageImport& Job, FString& Text, const TCHAR*& Bo
 
 UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 {
+	TSet<UObject*> Seen;
+	INT Count = 0;
+	for (INT I = 0; I < Imported.Num(); ++I)
+	{
+		UObject* Obj = Imported(I);
+		if (!Seen.Contains(Obj)) { Seen.Add(Obj); Imported(Count++) = Obj; }
+	}
+	Imported.Remove(Count, Imported.Num() - Count);
 	UMaterial* Special = NULL;
 	UBOOL NeedsMaterials = FALSE;
 	for (INT I = 0; I < Imported.Num(); ++I)
@@ -124,8 +132,9 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 	return TRUE;
 }
 
-UBOOL ImportMap(const FPackageImport& Job)
+UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 {
+	const FPackageImport& Job = Jobs(0);
 	GEngine->LoadConfig();
 	GEngine->InitializeObjectReferences();
 	{
@@ -139,8 +148,26 @@ UBOOL ImportMap(const FPackageImport& Job)
 		return FALSE;
 	UFactory* Factory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassLevelFactory());
 	const INT Errors = GWarn->Errors.Num();
-	return ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) == GWorld &&
-		Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
+	FString Text;
+	const TCHAR* Body = NULL;
+	for (INT I = 1; I < Jobs.Num(); ++I)
+	{
+		Jobs(I).Package = Pkg;
+		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
+		if (Jobs(I).Output != Job.Output || !ReadPackageBody(Jobs(I), Text, Body) ||
+			!ImportT3DHierarchy(Pkg, Body, T3D_Allocate, GWarn)) return FALSE;
+	}
+	if (ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) != GWorld)
+		return FALSE;
+	TArray<UObject*> Imported;
+	for (INT I = 1; I < Jobs.Num(); ++I)
+	{
+		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
+		if (!ReadPackageBody(Jobs(I), Text, Body) ||
+			!ImportT3DHierarchy(Pkg, Body, T3D_Apply, GWarn, &Imported)) return FALSE;
+	}
+	return (!Imported.Num() || FinalizeObjects(Imported)) && Errors == GWarn->Errors.Num() &&
+		GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }
 }
 
@@ -189,18 +216,24 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 			return 1;
 		}
 	}
-	if (Jobs.Num() == 1 && Jobs(0).Input.GetExtension() == TEXT("t3d"))
+	if (Jobs(0).Input.GetExtension() == TEXT("t3d"))
 	{
-		if (!ImportMap(Jobs(0)))
+		if (!ImportMap(Jobs))
 			return 1;
 		warnf(TEXT("Saved editable map %s"), *Jobs(0).Output);
 		return 0;
 	}
+	TMap<FString,UPackage*> Outputs;
 	for (INT I = 0; I < Jobs.Num(); ++I)
 	{
 		FPackageImport& Job = Jobs(I);
 		if (Job.Input.GetExtension() != TEXT("t3dpkg"))
 			return 1;
+		if (UPackage** Known = Outputs.Find(Job.Output))
+		{
+			Job.Package = *Known;
+			continue;
+		}
 		Job.Package = GFileManager->FileSize(*Job.Output) >= 0 ? LoadPackage(NULL, *Job.Output, LOAD_None)
 			: CreatePackage(NULL, *Job.Output.GetBaseFilename());
 		if (!Job.Package || Job.Package->GetName() != Job.Output.GetBaseFilename() ||
@@ -209,6 +242,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 			warnf(NAME_Error, TEXT("Not an editable asset package: %s"), *Job.Output);
 			return 1;
 		}
+		Outputs.Set(Job.Output, Job.Package);
 	}
 	TArray<UObject*> Imported;
 	const INT Errors = GWarn->Errors.Num();
@@ -228,6 +262,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	}
 	for (INT I = Jobs.Num() - 1; I >= 0; --I)
 	{
+		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
 		if ((I != Jobs.Num() - 1 && !ReadPackageBody(Jobs(I), Text, Body)) ||
 			!ImportT3DHierarchy(Jobs(I).Package, Body, T3D_Apply, GWarn, &Imported) || Errors != GWarn->Errors.Num())
 		{
@@ -238,13 +273,11 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	Text.Empty();
 	if (!FinalizeObjects(Imported) || Errors != GWarn->Errors.Num())
 		return 1;
-	for (INT I = 0; I < Jobs.Num(); ++I)
+	for (TMap<FString,UPackage*>::TIterator It(Outputs); It; ++It)
 	{
-		FPackageImport& Job = Jobs(I);
-		if (!SavePackage(Job.Package, NULL, RF_Standalone | RF_Public, *Job.Output, GWarn))
-			return 1;
-		GPackageFileCache->CachePackage(*Job.Output, TRUE, FALSE);
-		warnf(TEXT("Saved editable package %s"), *Job.Output);
+		if (!SavePackage(It.Value(), NULL, RF_Standalone | RF_Public, *It.Key(), GWarn)) return 1;
+		GPackageFileCache->CachePackage(*It.Key(), TRUE, FALSE);
+		warnf(TEXT("Saved editable package %s"), *It.Key());
 	}
 	return 0;
 }

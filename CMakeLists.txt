@@ -1223,6 +1223,10 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         Development/External/ufbx/ufbx.c
         "${stock_ue3}/UnrealEd/Src/UnFbxSource.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxStaticGeometry.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxRigExport.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxSkeletalSource.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxSkeletalGeometry.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxAuthoredSkeletal.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxStaticMeshImport.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxStaticMeshExport.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxRetailLevelScene.cpp")

@@ -1,6 +1,11 @@
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "UnSkeletalMesh.h"
+#else
 #include "UnrealEd.h"
+#endif
 
-#if WITH_FBX
+#if WITH_FBX || UE3_RETAIL_TD
 
 #include "SkelImport.h"
 #include "UnFbxSkeletalSource.h"

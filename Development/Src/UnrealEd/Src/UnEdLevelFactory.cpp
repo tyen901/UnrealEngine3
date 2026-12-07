@@ -4,6 +4,7 @@
 
 #include "../Inc/Editor.h"
 #include "BSPOps.h"
+#include "MapBakedData.h"
 #include "RetailEditorMapIO.h"
 #include "EngineMaterialClasses.h"
 #include "EngineSequenceClassesProfile.h"
@@ -176,7 +177,8 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	INT ActorIndex = 0;
 	TMap<AActor*, FString> ActorProperties;
 	FString MapObjects, WorldObjects, LevelObjects, ModelPath;
-	TArray<FString> SequenceOrder;
+	TArray<FString> SequenceOrder, ComponentOrder;
+	TArray<UE3::MapText::FBakedData> Baked;
 	TArray<UObject*> Imported;
 	UBOOL bOwnedLevel = FALSE;
 	FString Line;
@@ -212,6 +214,21 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 			bOwnedLevel = TRUE;
 			if (!ReadOwnedBlock(Buffer, TEXT("LevelObjects"), LevelObjects, Warn))
 				return NULL;
+		}
+		else if (bOwnedLevel && GetBEGIN(&Str, TEXT("BakedData")))
+		{
+			if (!(new(Baked) UE3::MapText::FBakedData)->Read(Str, Buffer))
+			{
+				Warn->Logf(NAME_Error, TEXT("Invalid T3D baked data: %s"), *Line);
+				return NULL;
+			}
+		}
+		else if (bOwnedLevel && ParseCommand(&Str, TEXT("ModelComponent")))
+		{
+			FString Path;
+			if (!Parse(Str, TEXT("="), Path))
+				return NULL;
+			ComponentOrder.AddItem(Path);
 		}
 		else if (bOwnedLevel && ParseCommand(&Str, TEXT("Model")))
 		{
@@ -386,7 +403,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				Warn->Logf(NAME_Error, TEXT("Unresolved level BSP model %s"), *ModelPath);
 				return NULL;
 			}
-			if (Model->Polys)
+			if (!Baked.Num() && Model->Polys)
 			{
 				FBSPOps::RebuildBrush(Model);
 				Level->InvalidateModelGeometry();
@@ -469,8 +486,56 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 			for (INT J = 0; J < Seq->SequenceObjects.Num(); ++J)
 				if (Seq->SequenceObjects(J))
 					Seq->SequenceObjects(J)->ParentSequence = Seq;
+		// Light paste/edit callbacks erase built flags and GUIDs; this is the same light.
+		if (bOwnedLevel && Imported(I)->IsA(ULightComponent::StaticClass()))
+			continue;
 		Imported(I)->PostEditImport();
 		Imported(I)->PostEditChange();
+	}
+
+	if (Baked.Num())
+	{
+		// PostEditChange invalidates lighting by design. Restore these bindings only
+		// after all edits, with every referenced object already at its final path.
+		Level->InvalidateModelGeometry();
+		Level->Model->ReleaseResourcesFence.Wait();
+		UE3::MapText::FLightingDomains Domains;
+		for (INT I = 0; I < Baked.Num(); ++I)
+		{
+			UObject* Object = Baked(I).Owner.Resolve();
+			if (!Object || Object->GetOutermost() != Level->GetOutermost() ||
+				(Object->IsA(UModel::StaticClass()) && Object != Level->Model) ||
+				!UE3::MapText::Apply(Baked(I), Object, Warn, Domains))
+			{
+				Warn->Logf(NAME_Error, TEXT("Could not restore baked map data for %s"), *Baked(I).Owner.Path);
+				return NULL;
+			}
+		}
+		if (Level->Model->Polys && !Level->Model->Polys->Element.Num() && Level->Model->Nodes.Num())
+			GEditor->bspBuildFPolys(Level->Model, FALSE, 0);
+		for (INT I = 0; I < ComponentOrder.Num(); ++I)
+		{
+			UModelComponent* Component = ComponentOrder(I) == TEXT("None") ? NULL :
+				FindObject<UModelComponent>(ANY_PACKAGE, *ComponentOrder(I));
+			if (ComponentOrder(I) != TEXT("None") && (!Component || Component->GetOuter() != Level ||
+				Component->GetModel() != Level->Model))
+			{
+				Warn->Logf(NAME_Error, TEXT("Unresolved BSP component %s"), *ComponentOrder(I));
+				return NULL;
+			}
+			Level->ModelComponents.AddItem(Component);
+		}
+		// The native vertex buffer is derived from the restored BSP (including both shadow UVs).
+		if (GIsUCC)
+			Level->Model->BuildVertexBuffers();
+		else
+		{
+			Level->Model->UpdateVertices();
+			for (INT I = 0; I < Level->ModelComponents.Num(); ++I)
+				if (Level->ModelComponents(I))
+					Level->ModelComponents(I)->BuildRenderData();
+			Level->UpdateModelComponents();
+		}
 	}
 
 	return GWorld;

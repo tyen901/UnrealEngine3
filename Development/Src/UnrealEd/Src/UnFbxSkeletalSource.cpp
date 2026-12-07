@@ -1,6 +1,11 @@
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "UnSkeletalMesh.h"
+#else
 #include "UnrealEd.h"
+#endif
 
-#if WITH_FBX
+#if WITH_FBX || UE3_RETAIL_TD
 
 #include "EngineAnimClasses.h"
 #include "AnimationEncodingFormat.h"
@@ -164,14 +169,18 @@ void GatherSourceBones(const ufbx_node& Root, TArray<const ufbx_node*>& Bones)
 
 FString GetSourceBoneName(const ufbx_node& Node)
 {
+	#if UE3_RETAIL_TD
+	const FString CleanName = UTF8_TO_TCHAR(Node.name.data);
+#else
 	const FString CleanName = MakeImportName(Node.name.data);
+#endif
 	ANSICHAR Raw[ARRAY_COUNT(((VBone*)NULL)->Name)];
 	appStrcpyANSI(Raw, ARRAY_COUNT(Raw), TCHAR_TO_ANSI(*CleanName));
 	return FSkeletalMeshBinaryImport::FixupBoneName(Raw);
 }
 
 UBOOL FSourceSkeleton::Build(const ufbx_scene& Scene, const TArray<const ufbx_node*>& Meshes,
-	const UFbxImportUI& Options, FSkeletalMeshBinaryImport& Output, UBOOL& bChangedReferencePose,
+	UBOOL bUseT0AsRefPose, UBOOL bImportRigidAnimation, FSkeletalMeshBinaryImport& Output, UBOOL& bChangedReferencePose,
 	UBOOL bSuppressMissingBindPose)
 {
 	ufbx_free_scene(FrameZero);
@@ -238,6 +247,26 @@ UBOOL FSourceSkeleton::Build(const ufbx_scene& Scene, const TArray<const ufbx_no
 	{
 		GatherBones(*Roots(Root), Bones, BoneIndices);
 	}
+	#if UE3_RETAIL_TD
+	if (Bones.Num() && ufbx_find_prop(&Bones(0)->props, "UE3_BoneIndex"))
+	{
+		TArray<const ufbx_node*> Ordered;
+		Ordered.AddZeroed(Bones.Num());
+		for (INT B = 0; B < Bones.Num(); ++B)
+		{
+			const INT Index = INT(ufbx_find_int(&Bones(B)->props, "UE3_BoneIndex", -1));
+			if (!Ordered.IsValidIndex(Index) || Ordered(Index)) return FALSE;
+			Ordered(Index) = Bones(B);
+			BoneIndices.Set(Bones(B), Index);
+		}
+		for (INT B = 1; B < Ordered.Num(); ++B)
+		{
+			const INT* Parent = BoneIndices.Find(Ordered(B)->parent);
+			if (!Parent || *Parent >= B) return FALSE;
+		}
+		Exchange(Bones, Ordered);
+	}
+#endif
 	if (Bones.Num() == 0 || Bones.Num() > MAX_BONES)
 	{
 		warnf(NAME_Error, LocalizeSecure(LocalizeUnrealEd("SkelMeshImporter_MaxBonesExceededError"),
@@ -245,7 +274,7 @@ UBOOL FSourceSkeleton::Build(const ufbx_scene& Scene, const TArray<const ufbx_no
 		return FALSE;
 	}
 
-	if (Options.bUseT0AsRefPose)
+	if (bUseT0AsRefPose)
 	{
 		ufbx_error Error;
 		FrameZero = ufbx_evaluate_scene(&Scene, Scene.anim, 0, NULL, &Error);
@@ -269,7 +298,7 @@ UBOOL FSourceSkeleton::Build(const ufbx_scene& Scene, const TArray<const ufbx_no
 		const ufbx_matrix* Bind = GetBindMatrix(ValidPoses, Node);
 		if (Bind == NULL)
 		{
-			if (!Options.bUseT0AsRefPose && !bSuppressMissingBindPose && Clusters.Num() != 0)
+			if (!bUseT0AsRefPose && !bSuppressMissingBindPose && Clusters.Num() != 0)
 			{
 				MissingBindPoses += FString(UTF8_TO_TCHAR(Node.name.data)) + TEXT("\n");
 			}
@@ -299,7 +328,7 @@ UBOOL FSourceSkeleton::Build(const ufbx_scene& Scene, const TArray<const ufbx_no
 		}
 		ufbx_transform Transform = ufbx_matrix_to_transform(&Local);
 		bNonIdentityScale |= ApplySourceParentScale(Transform, World, ReferenceWorld(Parent),
-			Index != 0, Options.bImportRigidAnimation != FALSE);
+			Index != 0, bImportRigidAnimation != FALSE);
 
 		VBone Bone = {};
 		const FString Name = GetSourceBoneName(Node);

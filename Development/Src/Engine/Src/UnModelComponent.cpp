@@ -186,7 +186,11 @@ void UModelComponent::Serialize(FArchive& Ar)
 #endif
 
 	Super::Serialize(Ar);
+	SerializeModelElements(Ar);
+}
 
+void UModelComponent::SerializeModelElements(FArchive& Ar)
+{
 	Ar << Model;
 	Ar << ZoneIndex << Elements;
 	Ar << ComponentIndex << Nodes;

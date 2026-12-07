@@ -492,6 +492,8 @@ class UModel : public UObject
 	virtual void PreSave();
 	virtual void Serialize( FArchive& Ar );
 	virtual void PostLoad();
+	void SerializeBspSurfaces(FArchive& Ar);
+	void SerializeBspHulls(FArchive& Ar);
 	virtual void PreEditUndo();
 	virtual void PostEditUndo();
 	virtual UBOOL Rename( const TCHAR* InName=NULL, UObject* NewOuter=NULL, ERenameFlags Flags=REN_None );
@@ -814,6 +816,7 @@ class UModelComponent : public UPrimitiveComponent
 
 	// Accessors.
 
+	void SerializeModelElements(FArchive& Ar);
 	UModel* GetModel() const { return Model; }
 	INT GetZoneIndex() const { return ZoneIndex; }
 	const TIndirectArray<FModelElement>& GetElements() const { return Elements; }
