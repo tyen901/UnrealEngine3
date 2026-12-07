@@ -1286,7 +1286,8 @@ void USkeletalMesh::PostLoad()
 			}
 		}
 	}
-	if (!GIsCooking && !bUseFullPrecisionUVs && !GVertexElementTypeSupport.IsSupported(VET_Half2))
+	// A headless authoring run has no GPU precision requirement.
+	if (!GUsingNullRHI && !GIsCooking && !bUseFullPrecisionUVs && !GVertexElementTypeSupport.IsSupported(VET_Half2))
 	{
 		bUseFullPrecisionUVs = TRUE;
 		for (INT Idx = 0; Idx < LODModels.Num(); ++Idx)
@@ -2115,140 +2116,76 @@ void FStaticLODModel::BuildVertexBuffers(const class USkeletalMesh* Mesh, UBOOL 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 namespace UE3::RetailEditor
 {
-UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Dest, USkeletalMesh& Source)
+UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Mesh)
 {
-	const auto Fail = [&Dest](INT LOD, const TCHAR* Why) -> UBOOL
+	for (INT L = 0; L < Mesh.LODModels.Num(); ++L)
 	{
-		warnf(NAME_Error, TEXT("Cannot author retail skeletal mesh %s LOD %d: %s"), *Dest.GetPathName(), LOD, Why);
-		return FALSE;
-	};
-	if (&Dest == &Source || (Dest.GetOutermost()->PackageFlags & PKG_Cooked) ||
-		!(Source.GetOutermost()->PackageFlags & PKG_Cooked) ||
-		Dest.LODModels.Num() != Source.LODModels.Num() || Dest.RefSkeleton.Num() != Source.RefSkeleton.Num())
-		return Fail(INDEX_NONE, TEXT("native archive did not replay into a matching editable mesh"));
-
-	for (INT L = 0; L < Dest.LODModels.Num(); ++L)
-	{
-		const FStaticLODModel& Original = Source.LODModels(L);
-		FStaticLODModel& Model = Dest.LODModels(L);
-		const FSkeletalMeshVertexBuffer& GPU = Original.VertexBufferGPUSkin;
-		const UINT Count = Original.NumVertices;
-		const UINT UVs = Original.NumTexCoords;
-		if (Model.NumVertices != Count || Model.NumTexCoords != UVs ||
-			Model.Chunks.Num() != Original.Chunks.Num() || Model.Sections.Num() != Original.Sections.Num() ||
-			GPU.GetNumVertices() != Count || Model.VertexBufferGPUSkin.GetNumVertices() != Count ||
-			(Count && (!UVs || UVs != GPU.GetNumTexCoords() || UVs > RETAIL_SKIN_VERTEX_UVS)))
-			return Fail(L, TEXT("render buffers or UVs do not match the native archive"));
-
-		UINT Base = 0;
+		FStaticLODModel& Model = Mesh.LODModels(L);
+		const FSkeletalMeshVertexBuffer& GPU = Model.VertexBufferGPUSkin;
 		for (INT C = 0; C < Model.Chunks.Num(); ++C)
 		{
-			const FSkelMeshChunk& From = Original.Chunks(C);
 			FSkelMeshChunk& Chunk = Model.Chunks(C);
-			if (From.BaseVertexIndex != Base || Chunk.BaseVertexIndex != Base ||
-				From.NumRigidVertices < 0 || From.NumSoftVertices < 0 ||
-				Chunk.NumRigidVertices != From.NumRigidVertices || Chunk.NumSoftVertices != From.NumSoftVertices ||
-				!(Chunk.BoneMap == From.BoneMap))
-				return Fail(L, TEXT("invalid chunk ordering, vertex counts or bone map"));
-			const UINT RigidCount = From.NumRigidVertices;
-			const UINT SoftCount = From.NumSoftVertices;
-			if (RigidCount > Count - Base || SoftCount > Count - Base - RigidCount ||
-				(From.RigidVertices.Num() && UINT(From.RigidVertices.Num()) != RigidCount) ||
-				(From.SoftVertices.Num() && UINT(From.SoftVertices.Num()) != SoftCount) ||
-				Chunk.RigidVertices.Num() != From.RigidVertices.Num() || Chunk.SoftVertices.Num() != From.SoftVertices.Num())
-				return Fail(L, TEXT("partial native chunk vertex arrays"));
-			for (INT B = 0; B < Chunk.BoneMap.Num(); ++B)
-				if (INT(Chunk.BoneMap(B)) >= Dest.RefSkeleton.Num())
-					return Fail(L, TEXT("chunk references a bone outside the authored skeleton"));
+			if (Chunk.RigidVertices.Num() == Chunk.NumRigidVertices &&
+				Chunk.SoftVertices.Num() == Chunk.NumSoftVertices)
+				continue; // PC packages commonly retain both editable arrays.
 
-			const UBOOL FillRigid = RigidCount && !From.RigidVertices.Num();
-			const UBOOL FillSoft = SoftCount && !From.SoftVertices.Num();
-			if (FillRigid) Chunk.RigidVertices.AddZeroed(RigidCount);
-			if (FillSoft) Chunk.SoftVertices.AddZeroed(SoftCount);
-			const auto ReadVertex = [&](auto& V, UINT Index) -> UBOOL
+			const UINT Count = GPU.GetNumVertices();
+			const UINT Base = Chunk.BaseVertexIndex;
+			const UINT UVs = GPU.GetNumTexCoords();
+			if (Base > Count || UINT(Chunk.NumRigidVertices) > Count - Base ||
+				UINT(Chunk.NumSoftVertices) > Count - Base - Chunk.NumRigidVertices ||
+				(Chunk.RigidVertices.Num() && Chunk.RigidVertices.Num() != Chunk.NumRigidVertices) ||
+				(Chunk.SoftVertices.Num() && Chunk.SoftVertices.Num() != Chunk.NumSoftVertices) ||
+				!UVs || UVs > RETAIL_SKIN_VERTEX_UVS)
+			{
+				warnf(NAME_Error, TEXT("Cannot restore skeletal vertices for %s LOD %d chunk %d"), *Mesh.GetPathName(), L, C);
+				return FALSE;
+			}
+
+			const auto RestoreVertex = [&](auto& V, UINT Index) -> const FGPUSkinVertexBase&
 			{
 				const FGPUSkinVertexBase& P = *GPU.GetVertexPtr(Index);
 				V.Position = GPU.GetVertexPosition(&P);
 				V.TangentX = P.TangentX;
 				V.TangentZ = P.TangentZ;
-				const FVector Y = (FVector(P.TangentZ) ^ FVector(P.TangentX)).SafeNormal();
-				if (V.Position.ContainsNaN() || Y.IsNearlyZero() || (P.TangentZ.Vector.W != 0 && P.TangentZ.Vector.W != 255))
-					return FALSE;
-				V.TangentY = Y * (P.TangentZ.Vector.W == 0 ? -1.f : 1.f);
+				V.TangentY = (FVector(P.TangentZ) ^ FVector(P.TangentX)).SafeNormal() *
+					(P.TangentZ.Vector.W < 128 ? -1.f : 1.f);
 				for (UINT UV = 0; UV < UVs; ++UV)
 					V.UVs[UV] = GPU.GetVertexUV(Index, UV);
-				V.Color = FColor(255,255,255); // The native Retail CPU archive has no vertex color channel.
-				return TRUE;
+				V.Color = FColor(255,255,255);
+				return P;
 			};
-			for (UINT I = 0; I < RigidCount; ++I)
+			if (!Chunk.RigidVertices.Num() && Chunk.NumRigidVertices)
 			{
-				FRigidSkinVertex& V = Chunk.RigidVertices(I);
-				if (FillRigid)
+				Chunk.RigidVertices.AddZeroed(Chunk.NumRigidVertices);
+				for (INT I = 0; I < Chunk.NumRigidVertices; ++I)
 				{
-					const UINT Vertex = Base + I;
-					const FGPUSkinVertexBase& P = *GPU.GetVertexPtr(Vertex);
-					INT Bone = INDEX_NONE;
-					for (INT J = 0; J < MAX_INFLUENCES; ++J)
-						if (P.InfluenceWeights[J])
-						{
-							if (Bone != INDEX_NONE || P.InfluenceWeights[J] != 255)
-								return Fail(L, TEXT("packed rigid vertex is not fully weighted to one bone"));
-							Bone = P.InfluenceBones[J];
-						}
-					if (Bone == INDEX_NONE || !ReadVertex(V, Vertex) ||
-						GetBasisDeterminantSignByte(V.TangentX, V.TangentY, V.TangentZ) != P.TangentZ.Vector.W)
-						return Fail(L, TEXT("invalid packed rigid vertex or tangent sign"));
-					V.Bone = BYTE(Bone);
+					FRigidSkinVertex& V = Chunk.RigidVertices(I);
+					const FGPUSkinVertexBase& P = RestoreVertex(V, Base + I);
+					INT Slot = 0;
+					while (Slot < MAX_INFLUENCES && P.InfluenceWeights[Slot] != 255)
+						++Slot;
+					if (Slot == MAX_INFLUENCES)
+					{
+						warnf(NAME_Error, TEXT("No rigid bone for %s LOD %d vertex %u"), *Mesh.GetPathName(), L, Base + I);
+						return FALSE;
+					}
+					V.Bone = P.InfluenceBones[Slot];
 				}
-				if (INT(V.Bone) >= Chunk.BoneMap.Num())
-					return Fail(L, TEXT("rigid vertex has an invalid chunk-local bone index"));
 			}
-			for (UINT I = 0; I < SoftCount; ++I)
+			if (!Chunk.SoftVertices.Num() && Chunk.NumSoftVertices)
 			{
-				FSoftSkinVertex& V = Chunk.SoftVertices(I);
-				if (FillSoft)
+				Chunk.SoftVertices.AddZeroed(Chunk.NumSoftVertices);
+				for (INT I = 0; I < Chunk.NumSoftVertices; ++I)
 				{
-					const UINT Vertex = Base + RigidCount + I;
-					const FGPUSkinVertexBase& P = *GPU.GetVertexPtr(Vertex);
-					if (!ReadVertex(V, Vertex))
-						return Fail(L, TEXT("invalid packed soft vertex or tangent basis"));
+					FSoftSkinVertex& V = Chunk.SoftVertices(I);
+					const FGPUSkinVertexBase& P = RestoreVertex(V, Base + Chunk.NumRigidVertices + I);
 					appMemcpy(V.InfluenceBones, P.InfluenceBones, sizeof(V.InfluenceBones));
 					appMemcpy(V.InfluenceWeights, P.InfluenceWeights, sizeof(V.InfluenceWeights));
 				}
-				UINT TotalWeight = 0;
-				for (INT J = 0; J < MAX_INFLUENCES; ++J)
-				{
-					if (V.InfluenceWeights[J] && INT(V.InfluenceBones[J]) >= Chunk.BoneMap.Num())
-						return Fail(L, TEXT("soft vertex has an invalid chunk-local bone index"));
-					TotalWeight += V.InfluenceWeights[J];
-				}
-				if (TotalWeight != 255)
-					return Fail(L, TEXT("soft vertex weights do not total 255"));
-			}
-			Base += RigidCount + SoftCount;
-		}
-		if (Base != Count)
-			return Fail(L, TEXT("chunks do not cover the entire packed vertex stream"));
-		const FRawStaticIndexBuffer16or32Interface* Indices = Model.MultiSizeIndexContainer.IsIndexBufferValid()
-			? Model.MultiSizeIndexContainer.GetIndexBuffer() : NULL;
-		const UINT NumIndices = Indices ? UINT(Indices->Num()) : 0;
-		for (INT S = 0; S < Model.Sections.Num(); ++S)
-		{
-			const FSkelMeshSection& Section = Model.Sections(S);
-			if (!Section.NumTriangles) continue;
-			if (INT(Section.ChunkIndex) >= Model.Chunks.Num() || Section.BaseIndex > NumIndices ||
-				Section.NumTriangles > (NumIndices - Section.BaseIndex) / 3)
-				return Fail(L, TEXT("section has an invalid native index range"));
-			const FSkelMeshChunk& Chunk = Model.Chunks(Section.ChunkIndex);
-			for (UINT I = Section.BaseIndex; I < Section.BaseIndex + Section.NumTriangles * 3; ++I)
-			{
-				const DWORD Vertex = Indices->Get(I);
-				if (Vertex < Chunk.BaseVertexIndex || Vertex - Chunk.BaseVertexIndex >= UINT(Chunk.GetNumVertices()))
-					return Fail(L, TEXT("section index lies outside its native skin chunk"));
 			}
 		}
 	}
-	Dest.SkelMeshGUID = Source.SkelMeshGUID;
 	return TRUE;
 }
 }

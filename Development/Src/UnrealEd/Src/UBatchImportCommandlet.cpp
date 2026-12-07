@@ -13,7 +13,7 @@ namespace UE3::RetailEditor
 void CreateAssetOnlyEngine();
 UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source);
 UBOOL HydrateRetailTextureMovie(UTextureMovie& Dest, UTextureMovie& Source);
-UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Dest, USkeletalMesh& Source);
+UBOOL HydrateRetailSkeletalMesh(USkeletalMesh& Mesh);
 UClass* StaticClassLevelFactory();
 }
 
@@ -610,7 +610,7 @@ UBOOL HydratePackedPayload(const UE3::RetailEditor::FPackedDonorExport& Item, UO
 	else if (UStaticMesh* Mesh = Cast<UStaticMesh>(&Object))
 		Complete = HydrateRetailStaticMesh(*Mesh);
 	else if (USkeletalMesh* Mesh = Cast<USkeletalMesh>(&Object))
-		Complete = HydrateRetailSkeletalMesh(*Mesh, *CastChecked<USkeletalMesh>(Item.Source));
+		Complete = HydrateRetailSkeletalMesh(*Mesh);
 	else if (UAnimSequence* Sequence = Cast<UAnimSequence>(&Object))
 	{
 		UAnimSequence* Original = CastChecked<UAnimSequence>(Item.Source);
@@ -672,71 +672,130 @@ UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Co
 	return Complete;
 }
 
+const TMap<FName, FString>* GPackedCanonicalFiles = NULL;
+
+UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& Resolved)
+{
+	if (!GPackedCanonicalFiles)
+		return FALSE;
+	INT Root = Index;
+	for (INT Depth = 0; Depth < Physical.ExportMap.Num(); ++Depth)
+	{
+		const INT Outer = Physical.ExportMap(Root).OuterIndex;
+		if (!Outer)
+			break;
+		if (Outer < 0 || !Physical.ExportMap.IsValidIndex(Outer - 1))
+			return FALSE;
+		Root = Outer - 1;
+	}
+	const FObjectExport& Owner = Physical.ExportMap(Root);
+	if (Owner.OuterIndex || !Owner.HasAnyFlags(EF_ForcedExport) ||
+		Physical.GetExportClassName(Root) != NAME_Package || Owner.ObjectName == Physical.LinkerRoot->GetFName())
+		return FALSE;
+	const FString* File = GPackedCanonicalFiles->Find(Owner.ObjectName);
+	if (!File)
+		return FALSE;
+
+	const FString OwnerName = Owner.ObjectName.ToString();
+	UPackage* Package = UObject::CreatePackage(NULL, *OwnerName);
+	if (Index == Root)
+	{
+		Resolved = Package;
+		return TRUE;
+	}
+	UClass* Class = Physical.ResolvePackedExportClass(Index);
+	const FString Path = Physical.GetExportPathName(Index, NULL, TRUE);
+	Resolved = Class ? UObject::StaticFindObject(Class, NULL, *Path, TRUE) : NULL;
+	if (!Resolved && Class)
+		Resolved = UObject::StaticLoadObject(Class, NULL, *Path, NULL, LOAD_Quiet, NULL);
+	if (!Resolved || Resolved->GetOutermost() != Package || Resolved->GetClass() != Class)
+	{
+		warnf(NAME_Error, TEXT("No canonical export %s in %s (referenced by %s)"), *Path, **File, *Physical.Filename);
+		Resolved = NULL;
+	}
+	return TRUE;
+}
+
 UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot,
-	TSet<UPackage*>& PublishedRoots, UObjectReferencer& PublicationLifetime)
+	const TMap<FName, FString>& AuthoredFiles, UBOOL& WorldReferencesReady)
 {
 	using namespace UE3::RetailEditor;
 	TArray<UPackage*> Donors;
 	TArray<FPackedDonorExport> Items;
-	if (!LoadPackedCohort(Inputs, Cohort, Donors, Items))
-		return FALSE;
-
-	TMap<UPackage*, INT> Owners;
-	for (INT I = 0; I < Donors.Num(); ++I)
-		for (INT J = 0; J < Cohort.Num(); ++J)
-			if (Donors(I)->GetFName() == Inputs(Cohort(J)).Name)
-				Owners.Set(Donors(I), Cohort(J));
-
-	FPackedObjectGraph Graph;
-	TMap<UObject*, UObject*> AuthoredDependencies;
-	if (!Graph.Build(Donors, Items, AuthoredDependencies, PackedRoot, HydratePackedPayload, *GWarn, NULL, &PublishedRoots))
-		return FALSE;
-
-	for (INT I = 0; I < Graph.Packages.Num(); ++I)
 	{
-		const FPackedGraphPackage& Pair = Graph.Packages(I);
-		const INT* Index = Owners.Find(Pair.Donor);
-		if (!Index)
-		{
-			warnf(NAME_Error, TEXT("No output ownership for %s"), *Pair.Editable->GetName());
+		TGuardValue<const TMap<FName, FString>*> Canonical(GPackedCanonicalFiles, &AuthoredFiles);
+		TGuardValue<ULinkerLoad::FPackedForcedExportResolver> Resolve(
+			ULinkerLoad::PackedForcedExportResolver, &ResolvePackedCanonicalExport);
+		const INT Errors = GWarn->Errors.Num();
+		if (!LoadPackedCohort(Inputs, Cohort, Donors, Items) || Errors != GWarn->Errors.Num())
 			return FALSE;
+	}
+
+	const DWORD EditableFlags = PKG_AllowDownload | PKG_ClientOptional | PKG_ServerSideOnly |
+		PKG_ContainsMap | PKG_ContainsFaceFXData | PKG_OnlyAffectSameLevelStaticLighting;
+	{
+		TGuardValue<UBOOL> NoRenderFallback(GForceMinimalShaderCompilation, TRUE);
+		for (INT I = 0; I < Items.Num(); ++I)
+		{
+			const FPackedDonorExport& Item = Items(I);
+			UObject* Object = Item.Source;
+			if (Item.LogicalOwner != Item.Linker->LinkerRoot)
+			{
+				warnf(NAME_Error, TEXT("No standalone packed owner for %s in %s"), *Object->GetFullName(), *Item.Linker->Filename);
+				return FALSE;
+			}
+			if (UPackage* Group = Cast<UPackage>(Object))
+				Group->PackageFlags &= EditableFlags;
+			else if (!HydratePackedPayload(Item, *Object, PackedRoot, *GWarn))
+				return FALSE;
 		}
-		const FPackedInput& Input = Inputs(*Index);
+	}
+
+	// Native save tags the same UObject identities. Drop cooked loader state for
+	// the entire dependency cohort before any member is saved.
+	for (INT I = 0; I < Donors.Num(); ++I)
+	{
+		UPackage* Package = Donors(I);
+		ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Package);
+		if (Linker)
+			Package->LookupAllOutstandingCrossLevelExports(Linker);
+		UObject::ResetLoaders(Package);
+		Package->PackageFlags &= EditableFlags;
+	}
+
+	for (INT I = 0; I < Cohort.Num(); ++I)
+	{
+		UPackage* Package = Donors(I);
+		const FPackedInput& Input = Inputs(Cohort(I));
 		if (!GFileManager->MakeDirectory(*Input.Destination.GetPath(), TRUE))
 			return FALSE;
 		UBOOL Saved;
 		if (Input.Flags & PKG_ContainsMap)
 		{
-			UWorld* World = FindObject<UWorld>(Pair.Editable, TEXT("TheWorld"));
+			UWorld* World = FindObject<UWorld>(Package, TEXT("TheWorld"));
 			if (!World)
 				return FALSE;
 			TGuardValue<UWorld*> AuthoredWorld(GWorld, World);
-			GEngine->LoadConfig();
-			GEngine->InitializeObjectReferences();
+			if (!WorldReferencesReady)
+			{
+				GEngine->LoadConfig();
+				GEngine->InitializeObjectReferences();
+				WorldReferencesReady = TRUE;
+			}
 			World->Init();
 			Saved = World->SaveWorld(*Input.Destination, FALSE, FALSE, FALSE);
 		}
 		else
-			Saved = UObject::SavePackage(Pair.Editable, NULL, RF_Public | RF_Standalone, *Input.Destination, GWarn);
-		if (!Saved)
+			Saved = UObject::SavePackage(Package, NULL, RF_Public | RF_Standalone, *Input.Destination, GWarn);
+		if (!Saved || !GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
 		{
-			warnf(NAME_Error, TEXT("Cannot save editable package %s from %s"), *Input.Destination, *Input.Source);
+			warnf(NAME_Error, TEXT("Cannot publish editable package %s from %s"), *Input.Destination, *Input.Source);
 			return FALSE;
 		}
-		if (!GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
-		{
-			warnf(NAME_Error, TEXT("Cannot register editable package %s"), *Input.Destination);
-			return FALSE;
-		}
-		PublishedRoots.Add(Pair.Editable);
-		PublicationLifetime.ReferencedObjects.AddItem(Pair.Editable);
 		warnf(TEXT("Saved editable %s"), *Input.Destination);
 	}
-	for (INT I = 0; I < Donors.Num(); ++I)
-		UObject::ResetLoaders(Donors(I));
 	return TRUE;
 }
-
 
 UBOOL AuthorPackedScope(const TArray<FPackedInput>& Inputs, INT Index, const FString& PackedRoot,
 	const FString& OutputRoot, const TMap<FName, FString>& AuthoredFiles)
@@ -827,20 +886,14 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 	if (!EngineWasRooted)
 		GEngine->AddToRoot();
 	UBOOL Complete = TRUE;
+	UBOOL WorldReferencesReady = FALSE;
+	for (INT I = 0; I < Cohorts.Num() && Complete; ++I)
 	{
-		TSet<UPackage*> PublishedRoots;
-		UObjectReferencer* PublicationLifetime = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
-			UObject::GetTransientPackage(), NAME_None, RF_Transient);
-		PublicationLifetime->AddToRoot();
-		for (INT I = 0; I < Cohorts.Num() && Complete; ++I)
-		{
-			warnf(TEXT("Authoring packed cohort %i/%i (%i packages), starting with %s"),
-				I + 1, Cohorts.Num(), Cohorts(I).Num(), *Inputs(Cohorts(I)(0)).Relative);
-			Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, PublishedRoots, *PublicationLifetime);
-			if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
-				UObject::CollectGarbage(RF_Native);
-		}
-		PublicationLifetime->RemoveFromRoot();
+		warnf(TEXT("Authoring packed cohort %i/%i (%i packages), starting with %s"),
+			I + 1, Cohorts.Num(), Cohorts(I).Num(), *Inputs(Cohorts(I)(0)).Relative);
+		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, AuthoredFiles, WorldReferencesReady);
+		if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
+			UObject::CollectGarbage(RF_Native);
 	}
 	const FString ScopedOutput = FFilename(Destination).GetPath() * TEXT("LocalizedContent");
 	for (INT I = 0; I < Inputs.Num() && Complete; ++I)

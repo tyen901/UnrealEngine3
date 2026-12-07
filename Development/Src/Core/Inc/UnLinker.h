@@ -1128,6 +1128,14 @@ public:
 
 	FName GetExportClassPackage( INT i );
 	FName GetExportClassName( INT i );
+
+#if UE3_RETAIL_TD
+	/** A handled forced export belongs to the resolver, not to this linker's export slot. */
+	typedef UBOOL (*FPackedForcedExportResolver)(ULinkerLoad& Physical, INT ExportIndex, UObject*& Resolved);
+	static FPackedForcedExportResolver PackedForcedExportResolver;
+	UClass* ResolvePackedExportClass(INT ExportIndex);
+#endif
+
 	virtual FString GetArchiveName() const;
 
 	/**

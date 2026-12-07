@@ -790,6 +790,17 @@ void ULinker::BeginDestroy()
 FScriptPatcher* ULinkerLoad::ScriptPatcher = NULL;
 #endif
 
+#if UE3_RETAIL_TD
+ULinkerLoad::FPackedForcedExportResolver ULinkerLoad::PackedForcedExportResolver = NULL;
+
+UClass* ULinkerLoad::ResolvePackedExportClass(INT ExportIndex)
+{
+	const PACKAGE_INDEX ClassIndex = ExportMap(ExportIndex).ClassIndex;
+	return ClassIndex == UCLASS_INDEX ? UClass::StaticClass() : Cast<UClass>(IndexToObject(ClassIndex));
+}
+
+#endif
+
 namespace ULinkerDefs
 {
 	/** Number of progress steps for reporting status to a GUI while loading packages */
@@ -3926,6 +3937,18 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 	{
 		check(Export.ObjectName!=NAME_None || !(Export.ObjectFlags&RF_Public));
 		check(GObjBeginLoadCount>0);
+
+#if UE3_RETAIL_TD
+		if (PackedForcedExportResolver && !GIsEditor && (Summary.PackageFlags & PKG_Cooked) && Export.HasAnyFlags(EF_ForcedExport))
+		{
+			UObject* Resolved = NULL;
+			if (PackedForcedExportResolver(*this, Index, Resolved))
+			{
+				// Even a failed canonical lookup must not bind the duplicate to this linker.
+				return Resolved;
+			}
+		}
+#endif
 
 		// editor loads force exported object from original package, not cooked package (unless we are script patching)
 		if (GIsEditor && !GIsScriptPatcherActive && Export.HasAnyFlags(EF_ForcedExport))
