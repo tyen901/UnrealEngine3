@@ -1043,8 +1043,7 @@ UBOOL ReadInlineWave(USoundNodeWave& Wave, BYTE* Bytes, FSoundQualityInfo& Info)
 			MinChannelSize = Min(MinChannelSize, Header.SampleDataSize);
 			++Info.NumChannels;
 		}
-		if ((Info.NumChannels != 4 && Info.NumChannels != 6 && Info.NumChannels != 7 && Info.NumChannels != 8) ||
-			MinChannelSize > MAXINT / Info.NumChannels)
+		if (MinChannelSize > MAXINT / Info.NumChannels)
 			return FALSE;
 		Info.SampleDataSize = MinChannelSize * Info.NumChannels;
 	}
@@ -1077,18 +1076,35 @@ void WritePcmHeader(BYTE* Out, DWORD Size, DWORD Rate, WORD Channels)
 	appMemcpy(Out, &Header, sizeof(Header));
 }
 
-UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info)
+UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info, const TCHAR*& Failure)
 {
 	FVorbisAudioInfo Decoder;
-	if (!Decoder.ReadCompressedInfo(Compressed, Wave.CompressedPCData.GetBulkDataSize(), NULL) ||
-		ov_streams(&Decoder.vf) != 1)
+	Failure = TEXT("invalid PC Vorbis stream");
+	if (!Decoder.ReadCompressedInfo(Compressed, Wave.CompressedPCData.GetBulkDataSize(), NULL))
 		return FALSE;
 	const vorbis_info* Format = ov_info(&Decoder.vf, 0);
-	const ogg_int64_t Frames = ov_pcm_total(&Decoder.vf, 0);
+	const ogg_int64_t Frames = ov_pcm_total(&Decoder.vf, -1);
 	if (!Format || Format->channels < 1 || Format->channels > SPEAKER_Count ||
 		Format->rate <= 0 || Format->rate > MAXINT / (SPEAKER_Count * INT(sizeof(SWORD))) || Frames <= 0 ||
 		Frames > (MAXINT - SPEAKER_Count * INT(sizeof(FPcmWaveHeader))) / (Format->channels * INT(sizeof(SWORD))))
 		return FALSE;
+
+	// The runtime consumes all Vorbis links as one PCM stream. It can
+	// represent a chain with constant format without changing the payload.
+	Failure = TEXT("Vorbis links change channel count or sample rate");
+	const INT Links = ov_streams(&Decoder.vf);
+	for (INT Link = 1; Link < Links; ++Link)
+	{
+		const vorbis_info* LinkFormat = ov_info(&Decoder.vf, Link);
+		if (!LinkFormat || LinkFormat->channels != Format->channels || LinkFormat->rate != Format->rate)
+			return FALSE;
+	}
+	// Opening a seekable chain inspects its later links. Start at the
+	// first PCM frame instead of using the decoder's inspected position.
+	Failure = TEXT("cannot seek to the start of the Vorbis chain");
+	if (Links > 1 && ov_pcm_seek(&Decoder.vf, 0) != 0)
+		return FALSE;
+
 	Info.NumChannels = Format->channels;
 	Info.SampleRate = Format->rate;
 	Info.SampleDataSize = DWORD(Frames * Format->channels * sizeof(SWORD));
@@ -1097,6 +1113,7 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 	TArray<INT> Speakers;
 	if (Channels > 2)
 	{
+		Failure = TEXT("no speaker layout for the decoded channels");
 		if (Wave.ChannelSizes.Num() == SPEAKER_Count)
 		{
 			for (INT Speaker = 0; Speaker < SPEAKER_Count; ++Speaker)
@@ -1106,10 +1123,10 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 		else if (Wave.ChannelSizes.Num() != 0)
 			return FALSE;
 
-		if (Info.NumChannels != 4 && Info.NumChannels != 6 && Info.NumChannels != 7 && Info.NumChannels != SPEAKER_Count)
-			return FALSE;
 		if (!Speakers.Num())
 		{
+			if (Channels != 4 && Channels != 6 && Channels != 7 && Channels != SPEAKER_Count)
+				return FALSE;
 			// The PC cooker feeds Vorbis in UE3's EAudioSpeakers order, not
 			// Vorbis's conventional channel order. Cooked waves can omit the
 			// editor offsets/sizes; use the layouts supported by that same cooker.
@@ -1120,7 +1137,6 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 		if (DWORD(Speakers.Num()) != Info.NumChannels || !Speakers.ContainsItem(SPEAKER_FrontLeft) ||
 			!Speakers.ContainsItem(SPEAKER_FrontRight))
 			return FALSE;
-
 	}
 
 	// Allocate the final editable bulk once. Mono/stereo decode directly into
@@ -1152,13 +1168,14 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 
 	SWORD Interleaved[2048];
 	INT Frame = 0;
+	long Read = 0;
 	const INT FrameBytes = Channels * sizeof(SWORD);
 	while (Frame < Frames)
 	{
 		char* Output = reinterpret_cast<char*>(Streams == 1 ? Samples[0] + Frame * Channels : Interleaved);
 		const INT Remaining = INT(Frames - Frame) * FrameBytes;
 		const INT Capacity = Streams == 1 ? Remaining : Min(Remaining, INT(sizeof(Interleaved)));
-		const long Read = ov_read(&Decoder.vf, Output, Capacity, 0, sizeof(SWORD), 1, NULL);
+		Read = ov_read(&Decoder.vf, Output, Capacity, 0, sizeof(SWORD), 1, NULL);
 		if (Read <= 0 || Read % FrameBytes)
 			break;
 		const INT Count = Read / FrameBytes;
@@ -1172,6 +1189,7 @@ UBOOL RestorePcm(USoundNodeWave& Wave, BYTE* Compressed, FSoundQualityInfo& Info
 	if (Frame != Frames)
 	{
 		Wave.RawData.RemoveBulkData();
+		Failure = Read < 0 ? TEXT("Vorbis packet decode failed") : TEXT("Vorbis ended before its PCM frame count");
 		return FALSE;
 	}
 	return TRUE;
@@ -1198,25 +1216,34 @@ UBOOL HydrateRetailSoundWave(USoundNodeWave& Dest, USoundNodeWave& Source)
 
 	FSoundQualityInfo Info = {};
 	UBOOL Ready = FALSE;
-	if (Dest.RawData.GetBulkDataSize())
+	const INT RawSize = Dest.RawData.GetBulkDataSize();
+	const INT VorbisSize = Dest.CompressedPCData.GetBulkDataSize();
+	const TCHAR* Failure = TEXT("no PCM or PC Vorbis payload");
+	if (RawSize)
 	{
 		BYTE* Raw = static_cast<BYTE*>(Dest.RawData.Lock(LOCK_READ_WRITE));
 		Ready = ReadInlineWave(Dest, Raw, Info);
+		Failure = TEXT("invalid inline PCM");
 		Dest.RawData.Unlock();
 	}
 #if WITH_OGGVORBIS && PLATFORM_DESKTOP
-	else if (Dest.CompressedPCData.GetBulkDataSize())
+	else if (VorbisSize)
 	{
 		BYTE* Compressed = static_cast<BYTE*>(Dest.CompressedPCData.Lock(LOCK_READ_ONLY));
-		Ready = RestorePcm(Dest, Compressed, Info);
+		Ready = RestorePcm(Dest, Compressed, Info, Failure);
 		Dest.CompressedPCData.Unlock();
 	}
 #endif
-	else if (Source.bUseTTS)
+	else if (!VorbisSize && (Source.bUseTTS || Source.NumChannels == 0))
+	{
+		// Zero channels is the native marker for an unconverted wave and
+		// the PC audio device has no stream to instantiate for it.
 		return TRUE;
+	}
 	if (!Ready)
 	{
-		warnf(NAME_Error, TEXT("Could not restore editable PCM: %s"), *Source.GetFullName());
+		warnf(NAME_Error, TEXT("Could not restore editable PCM: %s: %s (raw %d bytes, PC Vorbis %d bytes, %d decoded channels, %d speaker sizes)"),
+			*Source.GetFullName(), Failure, RawSize, VorbisSize, Info.NumChannels, Dest.ChannelSizes.Num());
 		return FALSE;
 	}
 	Dest.SampleRate = Info.SampleRate;
