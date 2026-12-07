@@ -1169,6 +1169,9 @@ public:
 	 */
 	void LoadAllObjects( UBOOL bForcePreload = FALSE );
 
+	/** Create an object by its exact ExportMap index within a BeginLoad/EndLoad scope. */
+	UObject* GetExportObject( INT Index ) { return CreateExport( Index ); }
+
 	/**
 	 * Returns the ObjectName associated with the resource indicated.
 	 * 

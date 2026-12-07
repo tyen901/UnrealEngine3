@@ -92,51 +92,21 @@ void CreateSoundCue(USoundNodeWave* Wave, UObject* Parent, EObjectFlags Flags, U
 	}
 }
 
-struct FExistingWaveSettings
+}
+
+namespace UE3::RetailEditor
 {
-	void Read(const USoundNodeWave& Sound)
-	{
-		CompressionQuality = Sound.CompressionQuality;
-		bForceRealTimeDecompression = Sound.bForceRealTimeDecompression;
-		bUseTTS = Sound.bUseTTS;
-		bAlwaysLocalise = Sound.bAlwaysLocalise;
-		bSuppressSubtitles = Sound.bSuppressSubtitles;
-		bMature = Sound.bMature;
-		bManualWordWrap = Sound.bManualWordWrap;
-		TTSSpeaker = Sound.TTSSpeaker;
-		SpokenText = Sound.SpokenText;
-		Comment = Sound.Comment;
-		Subtitles = Sound.Subtitles;
-	}
-
-	void Apply(USoundNodeWave& Sound) const
-	{
-		Sound.CompressionQuality = CompressionQuality;
-		Sound.bForceRealTimeDecompression = bForceRealTimeDecompression;
-		Sound.bUseTTS = bUseTTS;
-		Sound.bAlwaysLocalise = bAlwaysLocalise;
-		Sound.bSuppressSubtitles = bSuppressSubtitles;
-		Sound.bMature = bMature;
-		Sound.bManualWordWrap = bManualWordWrap;
-		Sound.TTSSpeaker = TTSSpeaker;
-		Sound.SpokenText = SpokenText;
-		Sound.Comment = Comment;
-		Sound.Subtitles.Append(Subtitles);
-		Sound.PostEditChange();
-	}
-
-	INT CompressionQuality;
-	UBOOL bForceRealTimeDecompression;
-	UBOOL bUseTTS;
-	UBOOL bAlwaysLocalise;
-	UBOOL bSuppressSubtitles;
-	UBOOL bMature;
-	UBOOL bManualWordWrap;
-	BYTE TTSSpeaker;
-	FString SpokenText;
-	FString Comment;
-	TArray<FSubtitleCue> Subtitles;
-};
+void DiscardWaveSource(USoundNodeWave& Sound)
+{
+	Sound.FreeResources();
+	Sound.RemoveAudioResource();
+	Sound.PCMData.Empty();
+	Sound.GetSampleDataSize() = 0;
+	Sound.ChannelOffsets.Empty();
+	Sound.ChannelSizes.Empty();
+	Sound.RawData.RemoveBulkData();
+	Sound.RawData.ClearBulkDataFlags(BULKDATA_StoreInSeparateFile | BULKDATA_Unused | BULKDATA_SingleUse);
+}
 }
 
 class USoundFactory : public UFactory
@@ -227,8 +197,7 @@ UObject* USoundFactory::FactoryCreateBinary(UClass*, UObject* InParent, FName Na
 		return NULL;
 	}
 
-	FExistingWaveSettings Previous;
-	UBOOL bPreserve = FALSE;
+	USoundNodeWave* Sound = NULL;
 	if (USoundNodeWave* Existing = Cast<USoundNodeWave>(StaticFindObjectFast(USoundNodeWave::StaticClass(), InParent, Name, TRUE)))
 	{
 		if (OverwriteYesOrNoToAllState != ART_YesAll && OverwriteYesOrNoToAllState != ART_NoAll)
@@ -240,8 +209,7 @@ UObject* USoundFactory::FactoryCreateBinary(UClass*, UObject* InParent, FName Na
 		{
 			case ART_No:
 			case ART_NoAll:
-				Previous.Read(*Existing);
-				bPreserve = TRUE;
+				Sound = Existing;
 				break;
 			case ART_Yes:
 			case ART_YesAll:
@@ -259,18 +227,23 @@ UObject* USoundFactory::FactoryCreateBinary(UClass*, UObject* InParent, FName Na
 		return NULL;
 	}
 
-	USoundNodeWave* Sound = new(InParent, Name, Flags) USoundNodeWave;
+	if (Sound)
+	{
+		UE3::RetailEditor::DiscardWaveSource(*Sound);
+		Sound->SetFlags(Flags);
+	}
+	else
+	{
+		Sound = new(InParent, Name, Flags) USoundNodeWave;
+	}
 	ResetCompressedWaveData(*Sound);
 	Sound->NumChannels = 0;
 	Sound->RawData.Lock(LOCK_READ_WRITE);
 	appMemcpy(Sound->RawData.Realloc(Size), Buffer, Size);
 	Sound->RawData.Unlock();
 	Sound->Duration = GetWaveDuration(Wave);
+	Sound->SampleRate = *Wave.pSamplesPerSec;
 
-	if (bPreserve)
-	{
-		Previous.Apply(*Sound);
-	}
 	if (bAutoCreateCue)
 	{
 		CreateSoundCue(Sound, InParent, Flags, bIncludeAttenuationNode, CueVolume);
@@ -329,7 +302,11 @@ UObject* USoundSurroundFactory::FactoryCreateBinary(UClass*, UObject* InParent, 
 
 	const FName BaseName(*ChannelName.LeftChop(3));
 	USoundNodeWave* Sound = Cast<USoundNodeWave>(StaticFindObjectFast(USoundNodeWave::StaticClass(), InParent, BaseName, TRUE));
-	if (!Sound)
+	if (Sound)
+	{
+		Sound->SetFlags(Flags);
+	}
+	else
 	{
 		Sound = new(InParent, BaseName, Flags) USoundNodeWave;
 	}
@@ -384,6 +361,7 @@ UObject* USoundSurroundFactory::FactoryCreateBinary(UClass*, UObject* InParent, 
 	Sound->RawData.Unlock();
 	ResetCompressedWaveData(*Sound);
 	Sound->Duration = GetWaveDuration(Wave);
+	Sound->SampleRate = *Wave.pSamplesPerSec;
 	return Sound;
 }
 

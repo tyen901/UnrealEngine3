@@ -5,6 +5,7 @@
 
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
+#include "EngineAnimClasses.h"
 #include "../Inc/BatchExportCommandlet.h"
 
 namespace UE3::RetailEditor
@@ -80,7 +81,7 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Physical, LOAD_NoVerify, NULL, NULL);
 		if (Linker)
 		{
-			Linker->LoadAllObjects(TRUE);
+			UBOOL WritesSkeletalMesh = FALSE;
 			for (TMap<FString,TArray<INT> >::TIterator It(Rows); It && OK; ++It)
 			{
 				TSet<UObject*>& Set = Objects.FindOrAdd(It.Key());
@@ -88,7 +89,7 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 				{
 					const INT I = It.Value()(J);
 					if (!Linker->ExportMap.IsValidIndex(I)) { OK = FALSE; break; }
-					UObject* Obj = Linker->ExportMap(I)._Object;
+					UObject* Obj = Linker->GetExportObject(I);
 					if (!Obj || Obj->IsA(UField::StaticClass()) || Obj->HasAnyFlags(RF_ClassDefaultObject) ||
 						(Obj->GetClass() != UPackage::StaticClass() && (Obj->GetLinker() != Linker || Obj->GetLinkerIndex() != I)))
 					{
@@ -99,6 +100,21 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 					if (Root && Root != Obj->GetOutermost()) { OK = FALSE; break; }
 					Root = Obj->GetOutermost();
 					Set.Add(Obj);
+					WritesSkeletalMesh = WritesSkeletalMesh || Obj->IsA(USkeletalMesh::StaticClass());
+				}
+			}
+			// FBX finds morph sets by BaseSkelMesh: the reference points towards the mesh.
+			// Seed this asset class along with the selected rows; EndLoad serializes their
+			// references and postloads the resulting graph without loading the whole carrier.
+			if (OK && WritesSkeletalMesh)
+			{
+				const UClass* MorphClass = UMorphTargetSet::StaticClass();
+				for (INT I = 0; I < Linker->ExportMap.Num(); ++I)
+				{
+					if (Linker->GetExportClassName(I) == MorphClass->GetFName() &&
+						Linker->GetExportClassPackage(I) == MorphClass->GetOuter()->GetFName() &&
+						!(Linker->ExportMap(I).ObjectFlags & RF_ClassDefaultObject))
+						Linker->GetExportObject(I);
 				}
 			}
 		}
