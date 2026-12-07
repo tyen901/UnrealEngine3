@@ -19,6 +19,6 @@ namespace UnFbx
 	};
 	UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODIndex, INT UVChannel,
 		ufbxw_node ExistingNode = ufbxw_null_node, FColorVertexBuffer* OverrideColor = NULL,
-		const TArray<UMaterialInterface*>* MaterialOrder = NULL);
+		const TArray<UMaterialInterface*>* MaterialOrder = NULL, UBOOL bSectionSlots = FALSE);
 	UBOOL SaveDocument(FMeshDocument& Document, FArchive& Destination, const FString& Name, FFeedbackContext& Warn);
 }

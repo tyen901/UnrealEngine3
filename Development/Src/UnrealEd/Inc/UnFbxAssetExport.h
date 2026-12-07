@@ -27,6 +27,8 @@ namespace UnFbx
 	{
 		return LOD ? FFilename(Filename).GetBaseFilename(FALSE) + FString::Printf(TEXT(".LOD%d.fbx"), LOD) : Filename;
 	}
+	UBOOL ExportAuthoredStaticSources(UStaticMesh& Mesh, const FString& TextFilename,
+		FOutputDevice& Out, INT Indent, FFeedbackContext& Warn);
 #endif
 	UBOOL WriteStaticMesh(FArchive& Destination, UStaticMesh& Mesh, INT LODIndex, INT UVChannel, FFeedbackContext& Warn);
 	UBOOL WriteSkeletalMesh(FArchive& Destination, const USkeletalMesh& Mesh, FFeedbackContext& Warn);

@@ -755,9 +755,59 @@ UStaticMesh* FStaticLodSource::BuildTransientLOD(INT SourceIndex, const UFbxImpo
 }
 
 #else
+UBOOL ReadStaticLOD(const TCHAR* Text, const FString& TextFilename, TArray<FAuthoredStaticLOD>& Sources)
+{
+	FString Relative;
+	FAuthoredStaticLOD LOD;
+	if (!Parse(Text, TEXT("File="), Relative, FALSE) || !Parse(Text, TEXT("UVChannels="), LOD.UVChannels)
+		|| LOD.UVChannels < 1 || LOD.UVChannels > MAX_TEXCOORDS)
+		return FALSE;
+	LOD.Filename = FFilename(TextFilename).GetPath() * Relative;
+	Sources.AddItem(LOD);
+	return TRUE;
+}
+
+UBOOL ReadStaticSection(const TCHAR* Text, TArray<FAuthoredStaticLOD>& Sources)
+{
+	FString Reference;
+	INT Slot, Triangles, Collision, OldCollision, Shadow;
+	if (!Sources.Num() || !Parse(Text, TEXT("Material="), Reference, FALSE)
+		|| !Parse(Text, TEXT("Override="), Slot) || !Parse(Text, TEXT("Triangles="), Triangles) || Triangles < 0
+		|| !Parse(Text, TEXT("Collision="), Collision) || !Parse(Text, TEXT("OldCollision="), OldCollision)
+		|| !Parse(Text, TEXT("Shadow="), Shadow))
+		return FALSE;
+	UMaterialInterface* Material = NULL;
+	if (Reference != TEXT("None"))
+	{
+		TArray<FString> Parts;
+		if (Reference.ParseIntoArray(&Parts, TEXT("'"), TRUE) != 2 || !Reference.EndsWith(TEXT("'"))) return FALSE;
+		const FString& Path = Parts(1);
+		UClass* Type = FindObject<UClass>(ANY_PACKAGE, *Parts(0));
+		if (!Type || !Type->IsChildOf(UMaterialInterface::StaticClass())) return FALSE;
+		Material = Cast<UMaterialInterface>(UObject::StaticFindObject(Type, NULL, *Path, TRUE));
+		if (!Material)
+			Material = Cast<UMaterialInterface>(UObject::StaticLoadObject(Type, NULL, *Path, NULL, LOAD_NoWarn, NULL));
+		if (!Material || Material->GetClass() != Type) return FALSE;
+	}
+	FStaticMeshElement Element(Material, Slot);
+	Element.NumTriangles = Triangles;
+	Element.EnableCollision = Collision;
+	Element.OldEnableCollision = OldCollision;
+	Element.bEnableShadowCasting = Shadow;
+	Sources.Last().Sections.AddItem(Element);
+	return TRUE;
+}
+
 UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLOD>& Sources,
 	FFeedbackContext& Warn)
 {
+	if (Mesh.LODModels.Num())
+	{
+		Mesh.ReleaseResources();
+		Mesh.ReleaseResourcesFence.Wait();
+		Mesh.LODModels.Empty();
+		Mesh.LODInfo.Empty();
+	}
 	for (INT Index = 0; Index < Sources.Num(); ++Index)
 	{
 		const FAuthoredStaticLOD& Input = Sources(Index);

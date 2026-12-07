@@ -401,6 +401,9 @@ public:
 		UObject* Archetype = Obj->GetArchetype();
 		const UBOOL HasSource = HasT3DSourcePayload(Obj);
 		FString Source;
+		UStaticMesh* StaticMesh = HasSource ? Cast<UStaticMesh>(Obj) : NULL;
+		if (StaticMesh)
+			Source = FString::Printf(TEXT(" SourceLODs=%i"), StaticMesh->LODModels.Num());
 		if (HasSource && Obj->IsA(UTexture2D::StaticClass()) && (MapLevel || !Obj->GetOuter()->IsA(UPackage::StaticClass())))
 			Source = FString::Printf(TEXT(" SourceFile=\"%s/%s.png\""), *Obj->GetClass()->GetName(), *Obj->GetPathName().Replace(TEXT(":"), TEXT("/")).Replace(TEXT("."), TEXT("/")));
 		if (HasSource && UExporter::CurrentFilename.Len())
@@ -457,6 +460,9 @@ public:
 				Out.Logf(TEXT("%sBegin PolyList\r\n%sEnd PolyList\r\n"), appSpc(Indent+3), appSpc(Indent+3));
 		}
 		Properties(Obj, Indent + 3);
+		if (StaticMesh && (!UExporter::CurrentFilename.Len() ||
+			!UnFbx::ExportAuthoredStaticSources(*StaticMesh, UExporter::CurrentFilename, Out, Indent + 3, *GWarn)))
+			GWarn->Logf(NAME_Error, TEXT("Could not export static source %s"), *StaticMesh->GetPathName());
 		Out.Logf(TEXT("%sEnd Object\r\n"), appSpc(Indent));
 	}
 

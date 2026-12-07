@@ -9,6 +9,7 @@
 #include "InterchangeFont.h"
 #include "FaceFXInterchange.h"
 #include "../Inc/UnFbxSkeletalImport.h"
+#include "../Inc/UnFbxStaticImport.h"
 #include "../Inc/UnFbxAssetExport.h"
 #include "EngineAnimClasses.h"
 UBOOL HasT3DSourcePayload(UObject* Object);
@@ -588,6 +589,9 @@ static const TCHAR* ImportProperties(
 	}
 
 	TSet<FDefinedProperty> DefinedProperties;
+#if UE3_RETAIL_TD
+	TArray<UnFbx::FAuthoredStaticLOD> StaticLODs;
+#endif
 
 	// Parse all objects stored in the actor.
 	// Build list of all text properties.
@@ -1022,7 +1026,7 @@ static const TCHAR* ImportProperties(
 				if (GT3DPass == T3D_Allocate)
 				{
 					FString SourceFile;
-					INT SourceData = 0;
+					INT SourceData = 0, SourceLODs = 0;
 					if (Parse(Str, TEXT("SourceFile="), SourceFile, FALSE))
 					{
 						if (!UFactory::CurrentFilename.Len())
@@ -1057,7 +1061,8 @@ static const TCHAR* ImportProperties(
 							return NULL;
 						}
 					}
-					else if (Parse(Str, TEXT("SourceData="), SourceData) && SourceData &&
+					else if (!(TemplateClass->IsChildOf(UStaticMesh::StaticClass()) && Parse(Str, TEXT("SourceLODs="), SourceLODs) && SourceLODs > 0) &&
+						Parse(Str, TEXT("SourceData="), SourceData) && SourceData &&
 						(!ExistingObject || !HasT3DSourcePayload(ExistingObject)))
 					{
 						Warn->Logf(NAME_Error, TEXT("Missing typed source for %s.%s (%s)"),
@@ -1160,6 +1165,15 @@ static const TCHAR* ImportProperties(
 				{
 					return NULL;
 				}
+#if UE3_RETAIL_TD
+				INT ExpectedLODs;
+				if (GT3DPass == T3D_Apply && TemplateObject->IsA(UStaticMesh::StaticClass()) &&
+					Parse(Str, TEXT("SourceLODs="), ExpectedLODs) && CastChecked<UStaticMesh>(TemplateObject)->LODModels.Num() != ExpectedLODs)
+				{
+					Warn->Logf(NAME_Error, TEXT("Missing static mesh source LOD on %s"), *TemplateObject->GetPathName());
+					return NULL;
+				}
+#endif
 
 
 				UComponent* ComponentSubobject = Cast<UComponent>(TemplateObject);
@@ -1174,6 +1188,21 @@ static const TCHAR* ImportProperties(
 			check(SubobjectOuter);
 
 #if UE3_RETAIL_TD
+			if (GT3DPass == T3D_Apply && SubobjectOuter->IsA(UStaticMesh::StaticClass()))
+			{
+				if (ParseCommand(&Str, TEXT("StaticMeshLOD")))
+				{
+					if (UnFbx::ReadStaticLOD(Str, UFactory::CurrentFilename, StaticLODs)) continue;
+					Warn->Logf(NAME_Error, TEXT("Invalid static mesh LOD on %s: %s"), *SubobjectOuter->GetPathName(), Str);
+					return NULL;
+				}
+				if (ParseCommand(&Str, TEXT("StaticMeshSection")))
+				{
+					if (UnFbx::ReadStaticSection(Str, StaticLODs)) continue;
+					Warn->Logf(NAME_Error, TEXT("Invalid static mesh section on %s: %s"), *SubobjectOuter->GetPathName(), Str);
+					return NULL;
+				}
+			}
 			if (GT3DPass == T3D_Apply && ParseCommand(&Str, TEXT("FontData")))
 			{
 				if (!ImportInterchangeFont(Cast<UFont>(SubobjectOuter), Str))
@@ -1754,6 +1783,10 @@ static const TCHAR* ImportProperties(
 		Warn->Logf(NAME_Error, TEXT("Unterminated T3D object in %s"), *SubobjectOuter->GetPathName());
 		return NULL;
 	}
+#if UE3_RETAIL_TD
+	if (StaticLODs.Num() && !UnFbx::ImportAuthoredStaticMesh(*CastChecked<UStaticMesh>(SubobjectOuter), StaticLODs, *Warn))
+		return NULL;
+#endif
 
 	// Prepare brush.
 	if( ImportedBrush && ObjectStruct->IsChildOf(ABrush::StaticClass()) )

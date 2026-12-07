@@ -71,10 +71,11 @@ public:
 	FColorVertexBuffer* OverrideColors;
 	const UStaticMeshComponent* Component;
 	const TArray<UMaterialInterface*>* MaterialOrder;
+	UBOOL bSectionSlots;
 
 	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override,
-		const TArray<UMaterialInterface*>* Order, const UStaticMeshComponent* InComponent = NULL)
-		: Document(Doc), LOD(In), Faces(FaceCount), OverrideColors(Override), Component(InComponent), MaterialOrder(Order) {}
+		const TArray<UMaterialInterface*>* Order, const UStaticMeshComponent* InComponent = NULL, UBOOL InSectionSlots = FALSE)
+		: Document(Doc), LOD(In), Faces(FaceCount), OverrideColors(Override), Component(InComponent), MaterialOrder(Order), bSectionSlots(InSectionSlots) {}
 	INT NumVertices() const { return LOD.VertexBuffer.GetNumVertices(); }
 	INT NumFaces() const { return Faces; }
 	INT NumUVs() const { return LOD.VertexBuffer.GetNumTexCoords(); }
@@ -122,7 +123,14 @@ public:
 		{
 			const FStaticMeshElement& E = LOD.Elements(Section);
 			INT Slot;
-			if (MaterialOrder)
+			if (bSectionSlots)
+			{
+				// UE3 sections can share a material, remain empty, or override different component slots.
+				Slot = Section;
+				const FString Name = FString::Printf(TEXT("Section_skin%02d"), Section);
+				ufbxw_node_set_material(Scene, Node, Slot, Document.Material(NULL, TCHAR_TO_UTF8(*Name)));
+			}
+			else if (MaterialOrder)
 			{
 				Slot = MaterialOrder->FindItemIndex(E.Material);
 				if (Slot == INDEX_NONE) return false;
@@ -171,7 +179,7 @@ static bool WriteArchive(void* User, uint64_t Offset, const void* Bytes, size_t 
 }
 
 UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODIndex, INT UVChannel,
-	ufbxw_node ExistingNode, FColorVertexBuffer* OverrideColor, const TArray<UMaterialInterface*>* MaterialOrder)
+	ufbxw_node ExistingNode, FColorVertexBuffer* OverrideColor, const TArray<UMaterialInterface*>* MaterialOrder, UBOOL bSectionSlots)
 {
 #if UE3_RETAIL_TD
 	FStaticMeshRenderData* LOD = Mesh.LODModels.Num() ? &Mesh.LODModels(Clamp<INT>(LODIndex, 0, Mesh.LODModels.Num() - 1)) : NULL;
@@ -182,7 +190,7 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 	QWORD FaceCount = 0;
 	for (INT S = 0; S < LOD->Elements.Num(); ++S) FaceCount += LOD->Elements(S).NumTriangles;
 	if (FaceCount > MAXINT / 3) return FALSE;
-	FRenderMeshSource Source(Document, *LOD, (INT)FaceCount, OverrideColor, MaterialOrder);
+	FRenderMeshSource Source(Document, *LOD, (INT)FaceCount, OverrideColor, MaterialOrder, NULL, bSectionSlots);
 	if (UVChannel != INDEX_NONE && Source.NumFaces() != Source.NumSmoothingMasks())
 		appMsgf(AMT_OK, *LocalizeUnrealEd("StaticMeshEditor_LightmapExportFewerTriangles"));
 
@@ -190,6 +198,39 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 }
 
 #if UE3_RETAIL_TD
+UBOOL ExportAuthoredStaticSources(UStaticMesh& Mesh, const FString& TextFilename, FOutputDevice& Out,
+	INT Indent, FFeedbackContext& Warn)
+{
+	const FString Base = FString(TEXT("StaticMesh/")) + Mesh.GetPathName().Replace(TEXT(":"), TEXT("/")).Replace(TEXT("."), TEXT("/"));
+	for (INT I = 0; I < Mesh.LODModels.Num(); ++I)
+	{
+		const FString Relative = I ? Base + FString::Printf(TEXT(".LOD%d.fbx"), I) : Base + TEXT(".fbx");
+		const FString Target = FFilename(TextFilename).GetPath() * Relative;
+		GFileManager->MakeDirectory(*FFilename(Target).GetPath(), TRUE);
+		FAssetDocument Document;
+		if (!AddStaticGeometry(Document, Mesh, I, INDEX_NONE, ufbxw_null_node, NULL, NULL, TRUE))
+			return FALSE;
+		FArchive* File = GFileManager->CreateFileWriter(*Target);
+		if (!File) return FALSE;
+		const UBOOL Saved = SaveDocument(Document, *File, Mesh.GetName(), Warn) && File->Close();
+		delete File;
+		if (!Saved) return FALSE;
+		const FStaticMeshRenderData& LOD = Mesh.LODModels(I);
+		Out.Logf(TEXT("%sCustomProperties StaticMeshLOD File=\"%s\" UVChannels=%u\r\n"),
+			appSpc(Indent), *Relative, LOD.VertexBuffer.GetNumTexCoords());
+		for (INT Slot = 0; Slot < LOD.Elements.Num(); ++Slot)
+		{
+			const FStaticMeshElement& E = LOD.Elements(Slot);
+			const FString Material = E.Material ? FString::Printf(TEXT("%s'%s'"), *E.Material->GetClass()->GetPathName(),
+				*E.Material->GetPathName()) : FString(TEXT("None"));
+			Out.Logf(TEXT("%sCustomProperties StaticMeshSection Material=\"%s\" Override=%i Triangles=%u Collision=%i OldCollision=%i Shadow=%i\r\n"),
+				appSpc(Indent), *Material, E.MaterialIndex, E.NumTriangles,
+				(INT)!!E.EnableCollision, (INT)!!E.OldEnableCollision, (INT)!!E.bEnableShadowCasting);
+		}
+	}
+	return TRUE;
+}
+
 UBOOL AddRetailLevelStaticMesh(FAssetDocument& Document, UStaticMeshComponent& Component, ufbxw_node Node)
 {
 	UStaticMesh& Mesh = *Component.StaticMesh;

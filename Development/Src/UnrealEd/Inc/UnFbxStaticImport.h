@@ -20,6 +20,8 @@ struct FAuthoredStaticLOD
 
 UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLOD>& Sources,
 	FFeedbackContext& Warn);
+UBOOL ReadStaticLOD(const TCHAR* Text, const FString& TextFilename, TArray<FAuthoredStaticLOD>& Sources);
+UBOOL ReadStaticSection(const TCHAR* Text, TArray<FAuthoredStaticLOD>& Sources);
 #endif
 
 UObject* ImportStaticScene(const TCHAR* Filename, UObject* InParent, FName InName,
