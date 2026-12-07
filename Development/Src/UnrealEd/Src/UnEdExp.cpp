@@ -411,7 +411,6 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
 	UWorld* World = CastChecked<UWorld>(Object);
-	APhysicsVolume* DefaultPhysicsVolume = World->GetDefaultPhysicsVolume();
 	for (FObjectIterator It; It; ++It)
 	{
 		It->ClearFlags(RF_TagImp | RF_TagExp);
@@ -437,7 +436,7 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
 	{
 		AActor* Actor = Level->Actors(ActorIndex);
-		if (!Actor || Actor == DefaultPhysicsVolume || (!bAllActors && !Actor->IsSelected()))
+		if (!Actor || Actor->IsA(ADefaultPhysicsVolume::StaticClass()) || (!bAllActors && !Actor->IsSelected()))
 		{
 			continue;
 		}
@@ -465,8 +464,8 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	TextIndent -= 3;
 
 	Ar.Logf(TEXT("%sBegin Surface\r\n"), appSpc(TextIndent));
-	UModel* Model = GWorld->GetModel();
-	for (INT SurfaceIndex = 0; SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
+	const UModel* Model = Level->Model;
+	for (INT SurfaceIndex = 0; Model && SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
 	{
 		const FBspSurf& Surface = Model->Surfs(SurfaceIndex);
 		if (Surface.PolyFlags & PF_Selected)

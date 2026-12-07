@@ -19,73 +19,53 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 	const TCHAR* Parms = *Params;
 	
 	FString Pkg, Cls, Ext, Path;
-#if UE3_RETAIL_TD
-	ParseToken(Parms,Pkg,0);
-	ParseToken(Parms,Cls,0);
-	ParseToken(Parms,Ext,0);
-#else
-	if( !ParseToken(Parms,Pkg,0) )
+	if (!ParseToken(Parms, Pkg, FALSE) || !ParseToken(Parms, Cls, FALSE) || !ParseToken(Parms, Ext, FALSE))
 	{
-		appErrorf(*LocalizeUnrealEd("Error_PackageFileNotSpecified"));
+		warnf(NAME_Error, TEXT("Usage: BatchExport <package> <class> <extension> [directory]"));
+		return 1;
 	}
-	if( !ParseToken(Parms,Cls,0) )
+	if (!ParseToken(Parms, Path, FALSE))
 	{
-		appErrorf(*LocalizeUnrealEd("Error_ExporterNotSpecified"));
+		Path = TEXT(".");
 	}
-	if( !ParseToken(Parms,Ext,0) )
-	{
-		appErrorf(*LocalizeUnrealEd("Error_FileExtensionNotSpecified"));
-	}
-#endif
-	if( !ParseToken(Parms,Path,0) )
-	{
-		Path=TEXT(".");
-	}
-	if( Ext.Left(1)==TEXT(".") )
+	if (Ext.Left(1) == TEXT("."))
 	{
 		Ext = Ext.Mid(1);
 	}
 
-	UClass* Class = FindObjectChecked<UClass>( ANY_PACKAGE, *Cls );
-
-#if !UE3_RETAIL_TD
-	warnf( TEXT("Loading package %s..."), *Pkg );
-#endif
-	UObject* Package = LoadPackage(NULL,*Pkg,LOAD_None);
-#if !UE3_RETAIL_TD
-	if ( !Package )
+	UClass* ExportClass = FindObject<UClass>(ANY_PACKAGE, *Cls);
+	if (!ExportClass)
 	{
-		appErrorf( LocalizeSecure(LocalizeUnrealEd("Error_FailedToLoadPackage"), *Pkg) );
-	}
-
-#endif
-	if( !GFileManager->MakeDirectory( *Path, 1 ) )
-	{
-#if !UE3_RETAIL_TD
-		warnf( NAME_Warning, LocalizeSecure(LocalizeUnrealEd("Error_FailedToMakeDirectory"), *Path) );
-#endif
+		warnf(NAME_Error, TEXT("Unknown export class %s"), *Cls);
 		return 1;
 	}
 
-	for( TObjectIterator<UObject> It; It; ++It )
+	UPackage* Package = LoadPackage(NULL, *Pkg, LOAD_None);
+	if (!Package || !GFileManager->MakeDirectory(*Path, TRUE))
 	{
-		if( It->IsA(Class) && It->IsIn(Package) )
+		warnf(NAME_Error, TEXT("Could not open %s or create export directory %s"), *Pkg, *Path);
+		return 1;
+	}
+
+	INT Exported = 0;
+	for (TObjectIterator<UObject> It; It; ++It)
+	{
+		if (It->IsA(ExportClass) && It->IsIn(Package))
 		{
 			const FString Filename = Path * *It->GetName() + TEXT(".") + Ext;
-#if UE3_RETAIL_TD
-			UExporter::ExportToFile(*It, NULL, *Filename, 1, 0);
-#else
-			const INT Result = UExporter::ExportToFile(*It, NULL, *Filename, 1, 0);
-			if ( Result > 0 )
+			if (UExporter::ExportToFile(*It, NULL, *Filename, FALSE, FALSE, FALSE) != 1)
 			{
-				warnf( TEXT("Exported %s to %s"), *It->GetFullName(), *Filename );
+				warnf(NAME_Error, TEXT("Could not export %s to %s"), *It->GetFullName(), *Filename);
+				return 1;
 			}
-			else if ( Result == 0 )
-			{
-				appErrorf(LocalizeSecure(LocalizeUnrealEd("Error_CantExportNameToFile"), *It->GetFullName(),*Filename));
-			}
-#endif
+			warnf(TEXT("Exported %s to %s"), *It->GetFullName(), *Filename);
+			++Exported;
 		}
+	}
+	if (!Exported)
+	{
+		warnf(NAME_Error, TEXT("Package %s has no exportable %s objects"), *Pkg, *Cls);
+		return 1;
 	}
 	GIsRequestingExit=1;
 	return 0;
