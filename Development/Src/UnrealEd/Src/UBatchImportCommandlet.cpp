@@ -115,7 +115,242 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 	return TRUE;
 }
 
-UBOOL ImportMap(const FPackageImport& Job)
+UObject* FindAuthoredMapObject(UObject* Source, UPackage* SourcePackage, UPackage* DestPackage)
+{
+	if (!Source)
+		return NULL;
+	if (Source == SourcePackage)
+		return DestPackage;
+	UObject* Outer = FindAuthoredMapObject(Source->GetOuter(), SourcePackage, DestPackage);
+	return Outer ? UObject::StaticFindObjectFast(Source->GetClass(), Outer, Source->GetFName(), TRUE) : NULL;
+}
+
+struct FNativeBspImport
+{
+	UPackage* SourcePackage;
+	UPackage* DestPackage;
+	ULevel* SourceLevel;
+	ULinkerLoad* SourceLinker;
+	TMap<UObject*, UObject*> Mapped;
+	TSet<UObject*> Payload;
+
+	UBOOL IsSourcePayload(UObject* Obj) const
+	{
+		return Obj == SourceLevel->Model || Obj == SourceLevel->Model->Polys ||
+			(Obj->IsA(UModelComponent::StaticClass()) && SourceLevel->ModelComponents.ContainsItem(static_cast<UModelComponent*>(Obj))) ||
+			Obj->IsA(UShadowMap1D::StaticClass()) || Obj->IsA(UShadowMap2D::StaticClass()) ||
+			Obj->IsA(ULightMapTexture2D::StaticClass()) || Obj->IsA(UShadowMapTexture2D::StaticClass());
+	}
+
+	void GetReferences(UObject* Obj, TArray<UObject*>& Refs) const
+	{
+		FArchiveObjectReferenceCollector Collector(&Refs, NULL, FALSE, FALSE, FALSE, TRUE);
+		Collector.SetPortFlags(PPF_Duplicate);
+		Obj->Serialize(Collector);
+	}
+
+	UBOOL IsCookedRef(UObject* Obj) const
+	{
+		return Obj->GetOutermost() == SourcePackage || (Obj->GetOutermost()->PackageFlags & PKG_Cooked) ||
+			(SourceLinker && Obj->GetLinker() == SourceLinker);
+	}
+
+	UBOOL Bind(UObject* Source)
+	{
+		if (!Source || Mapped.Find(Source) || Payload.Contains(Source))
+			return TRUE;
+		if (Source->GetOutermost() != SourcePackage)
+			return !IsCookedRef(Source);
+		if (!IsSourcePayload(Source))
+		{
+			UObject* Dest = FindAuthoredMapObject(Source, SourcePackage, DestPackage);
+			if (!Dest && Source->IsA(UPackage::StaticClass()) && Bind(Source->GetOuter()))
+				Dest = UObject::CreatePackage(Mapped.FindRef(Source->GetOuter()), *Source->GetName());
+			if (!Dest)
+				return FALSE;
+			Mapped.Set(Source, Dest);
+			return TRUE;
+		}
+		if (UTexture2D* Texture = Cast<UTexture2D>(Source))
+		{
+			if (Texture->SourceArt.IsStoredInSeparateFile())
+				return FALSE;
+			for (INT I = 0; I < Texture->Mips.Num(); ++I)
+			{
+				if (Texture->Mips(I).Data.IsStoredInSeparateFile())
+				{
+					warnf(NAME_Error, TEXT("Baked BSP texture is not stored in the source map: %s"), *Texture->GetFullName());
+					return FALSE;
+				}
+			}
+		}
+		Payload.Add(Source);
+		TArray<UObject*> Refs;
+		GetReferences(Source, Refs);
+		Refs.AddUniqueItem(Source->GetOuter());
+		for (INT I = 0; I < Refs.Num(); ++I)
+		{
+			if (!Bind(Refs(I)))
+			{
+				warnf(NAME_Error, TEXT("Cannot bind %s referenced by BSP %s"), *Refs(I)->GetFullName(), *Source->GetFullName());
+				return FALSE;
+			}
+		}
+		return TRUE;
+	}
+
+	UObject* Copy(UObject* Source)
+	{
+		if (UObject* ExistingCopy = Mapped.FindRef(Source))
+			return ExistingCopy;
+		UObject* DestOuter = Mapped.FindRef(Source->GetOuter());
+		if (!DestOuter)
+		{
+			warnf(NAME_Error, TEXT("Unmapped native BSP owner for %s"), *Source->GetFullName());
+			return NULL;
+		}
+		FObjectDuplicationParameters Params(Source, DestOuter);
+		Params.DestName = Source->GetFName();
+		Params.FlagMask = RF_Load & ~(RF_LoadContextFlags | RF_HasStack | RF_Native);
+		Params.DuplicationSeed = Mapped;
+		TMap<UObject*, UObject*> Created;
+		Params.CreatedObjects = &Created;
+		UObject* Result = UObject::StaticDuplicateObjectEx(Params);
+		for (TMap<UObject*, UObject*>::TConstIterator It(Created); It; ++It)
+		{
+			if (!Payload.Contains(It.Key()) || It.Value()->GetOutermost() != DestPackage)
+			{
+				warnf(NAME_Error, TEXT("BSP duplication attempted to copy non-payload object %s"), *It.Key()->GetFullName());
+				return NULL;
+			}
+			if (UTexture2D* Texture = Cast<UTexture2D>(It.Value()))
+				Texture->TextureFileCacheName = NAME_None; // All copied bulk data is inline.
+			Mapped.Set(It.Key(), It.Value());
+		}
+		return Result;
+	}
+
+	UBOOL CheckCopies()
+	{
+		for (TSet<UObject*>::TConstIterator It(Payload); It; ++It)
+		{
+			UObject* Source = *It;
+			UObject* Copy = Mapped.FindRef(Source);
+			if (!Copy || Copy->GetClass() != Source->GetClass() || Copy->GetOutermost() != DestPackage ||
+				Copy->GetPathName(DestPackage) != Source->GetPathName(SourcePackage))
+				return FALSE;
+			TArray<UObject*> Refs;
+			GetReferences(Copy, Refs);
+			for (INT I = 0; I < Refs.Num(); ++I)
+			{
+				if (IsCookedRef(Refs(I)))
+				{
+					warnf(NAME_Error, TEXT("BSP %s retains a cooked reference to %s"), *Copy->GetFullName(), *Refs(I)->GetFullName());
+					return FALSE;
+				}
+			}
+		}
+		return TRUE;
+	}
+};
+
+UBOOL ImportNativeBsp(UWorld* World, const FString& SourceFilename)
+{
+	TGuardValue<UBOOL> LookupOnly(GIsImportingT3D, FALSE);
+	UPackage* DestPackage = World->GetOutermost();
+	const FFilename File(SourceFilename);
+	if (File.GetExtension() != TEXT("me1") || FName(*File.GetBaseFilename()) != DestPackage->GetFName() ||
+		GFileManager->FileSize(*File) < 0)
+	{
+		warnf(NAME_Error, TEXT("Native map source does not match %s: %s"), *DestPackage->GetName(), *File);
+		return FALSE;
+	}
+
+	// Load under a separate root: references from the editable world must not
+	// bind to retail objects that happen to have the same original paths.
+	UPackage* Alias = UObject::CreatePackage(NULL, TEXT("_RetailBSPSource_"));
+	UPackage* SourcePackage = UObject::LoadPackage(Alias, *File, LOAD_None);
+	UWorld* SourceWorld = SourcePackage
+		? FindObject<UWorld>(SourcePackage, *World->GetName()) : NULL;
+	if (SourcePackage != Alias || !(SourcePackage->PackageFlags & PKG_Cooked) ||
+		!SourceWorld || !SourceWorld->PersistentLevel || !SourceWorld->PersistentLevel->Model)
+	{
+		warnf(NAME_Error, TEXT("Cannot read native cooked BSP from %s"), *File);
+		return FALSE;
+	}
+	ULevel* SourceLevel = SourceWorld->PersistentLevel;
+	ULevel* DestLevel = World->PersistentLevel;
+	FNativeBspImport Transfer = { SourcePackage, DestPackage, SourceLevel, SourceWorld->GetLinker() };
+	if (!Transfer.Bind(SourceLevel->Model))
+		return FALSE;
+	for (INT I = 0; I < SourceLevel->ModelComponents.Num(); ++I)
+		if (!Transfer.Bind(SourceLevel->ModelComponents(I)))
+			return FALSE;
+
+	UModel* Model = Cast<UModel>(Transfer.Copy(SourceLevel->Model));
+	if (!Model)
+		return FALSE;
+	TArray<UModelComponent*> Components;
+	for (INT I = 0; I < SourceLevel->ModelComponents.Num(); ++I)
+	{
+		UModelComponent* Source = SourceLevel->ModelComponents(I);
+		UModelComponent* Component = Source ? Cast<UModelComponent>(Transfer.Copy(Source)) : NULL;
+		if (Source && !Component)
+			return FALSE;
+		Components.AddItem(Component);
+	}
+	if (!Transfer.CheckCopies())
+		return FALSE;
+
+	TSet<FGuid> BakedGuids;
+	for (INT I = 0; I < Components.Num(); ++I)
+	{
+		if (!Components(I))
+			continue;
+		const TIndirectArray<FModelElement>& Elements = Components(I)->GetElements();
+		for (INT J = 0; J < Elements.Num(); ++J)
+		{
+			const FModelElement& Element = Elements(J);
+			for (INT K = 0; K < Element.IrrelevantLights.Num(); ++K)
+				BakedGuids.Add(Element.IrrelevantLights(K));
+			if (IsValidRef(Element.LightMap))
+				for (INT K = 0; K < Element.LightMap->LightGuids.Num(); ++K)
+					BakedGuids.Add(Element.LightMap->LightGuids(K));
+			for (INT K = 0; K < Element.ShadowMaps.Num(); ++K)
+				if (Element.ShadowMaps(K))
+					BakedGuids.Add(Element.ShadowMaps(K)->GetLightGuid());
+		}
+	}
+
+	// The baked element associations key off the original light GUIDs. The
+	// text importer may invalidate them when it finishes editing a light.
+	for (TObjectIterator<ULightComponent> It; It; ++It)
+	{
+		ULightComponent* Source = *It;
+		if (Source->GetOutermost() == SourcePackage)
+		{
+			ULightComponent* Dest = Cast<ULightComponent>(FindAuthoredMapObject(Source, SourcePackage, DestPackage));
+			if (Dest)
+			{
+				Dest->LightGuid = Source->LightGuid;
+				Dest->LightmapGuid = Source->LightmapGuid;
+				Dest->bHasLightEverBeenBuiltIntoLightMap = Source->bHasLightEverBeenBuiltIntoLightMap;
+			}
+			else if ((Source->LightGuid.IsValid() && BakedGuids.Contains(Source->LightGuid)) ||
+				(Source->LightmapGuid.IsValid() && BakedGuids.Contains(Source->LightmapGuid)))
+			{
+				warnf(NAME_Error, TEXT("No authored light for baked BSP reference %s"), *Source->GetFullName());
+				return FALSE;
+			}
+		}
+	}
+	DestLevel->Model = Model;
+	DestLevel->ModelComponents = Components;
+	warnf(TEXT("Authored native BSP from %s: %i nodes, %i model components"), *File, Model->Nodes.Num(), Components.Num());
+	return TRUE;
+}
+
+UBOOL ImportMap(const FPackageImport& Job, const FString& NativeMapSource)
 {
 	GEngine->LoadConfig();
 	GEngine->InitializeObjectReferences();
@@ -130,6 +365,8 @@ UBOOL ImportMap(const FPackageImport& Job)
 	UFactory* Factory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassLevelFactory());
 	const INT Errors = GWarn->Errors.Num();
 	return ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) == GWorld &&
+		Errors == GWarn->Errors.Num() &&
+		(!NativeMapSource.Len() || ImportNativeBsp(GWorld, NativeMapSource)) &&
 		Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }
 }
@@ -181,7 +418,20 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	}
 	if (Jobs.Num() == 1 && Jobs(0).Input.GetExtension() == TEXT("t3d"))
 	{
-		if (!ImportMap(Jobs(0)))
+		FString NativeMapSource;
+		const FString SourcePrefix(TEXT("-NativeMapSource="));
+		FString Token;
+		while (ParseToken(Cursor, Token, FALSE))
+		{
+			if (Token.StartsWith(SourcePrefix))
+			{
+				NativeMapSource = Token.Mid(SourcePrefix.Len()).TrimQuotes();
+				if (!NativeMapSource.Len())
+					return 1;
+				break;
+			}
+		}
+		if (!ImportMap(Jobs(0), NativeMapSource))
 			return 1;
 		warnf(TEXT("Saved editable map %s"), *Jobs(0).Output);
 		return 0;
