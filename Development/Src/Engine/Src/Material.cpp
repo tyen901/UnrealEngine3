@@ -8,6 +8,7 @@
 #include "EngineDecalClasses.h"
 
 #if UE3_RETAIL_TD
+static_assert(__builtin_offsetof(UMaterialInterface, PreviewMesh) == 0x50);
 static_assert(sizeof(UMaterialInterface) == 0x5c);
 static_assert(sizeof(FExpressionInput) == 0x1c);
 static_assert(__builtin_offsetof(UMaterial, FallbackMaterial) == 0x22c);
