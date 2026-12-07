@@ -558,7 +558,8 @@ static const TCHAR* ImportProperties(
 		if (GT3DPass == T3D_Allocate)
 		{
 			const TCHAR* Header = Str;
-			if (!GetBEGIN(&Header, TEXT("Object")) && !GetEND(&Header, TEXT("Object")) && !GetEND(&Header, TEXT("TopLevelPackage")))
+			if (!GetBEGIN(&Header, TEXT("Object")) && !GetEND(&Header, TEXT("Object")) &&
+				!GetEND(&Header, TEXT("TopLevelPackage")) && !GetBEGIN(&Header, TEXT("Brush")))
 				continue;
 		}
 		if( GetBEGIN(&Str,TEXT("Brush")) && ObjectStruct->IsChildOf(ABrush::StaticClass()) )
@@ -574,23 +575,38 @@ static const TCHAR* ImportProperties(
 			TCHAR BrushName[NAME_SIZE];
 			if( Parse( Str, TEXT("Name="), BrushName, NAME_SIZE ) )
 			{
-				// If a brush with this name already exists in the
-				// level, rename the existing one.  This is necessary
-				// because we can't rename the brush we're importing without
-				// losing our ability to associate it with the actor properties
-				// that reference it.
-				UModel* ExistingBrush = FindObject<UModel>( SubobjectRoot, BrushName );
-				if( ExistingBrush )
+				UObject* BrushOuter = GT3DPass == T3D_Normal ? SubobjectRoot : SubobjectOuter;
+				UModel* ExistingBrush = FindObject<UModel>(BrushOuter, BrushName);
+				if (GT3DPass == T3D_Apply)
+				{
+					// Brush components can reference the model before its brush block.
+					UBOOL bEndBrush = FALSE;
+					while (ParseLine(&SourceText, StrLine, TRUE))
+					{
+						const TCHAR* Line = *StrLine;
+						if ((bEndBrush = GetEND(&Line, TEXT("Brush"))))
+							break;
+					}
+					if (!ExistingBrush || !bEndBrush)
+					{
+						Warn->Logf(NAME_Error, TEXT("Invalid T3D brush %s in %s"), BrushName, *BrushOuter->GetPathName());
+						return NULL;
+					}
+					ImportedBrush = TRUE;
+					continue;
+				}
+				if (ExistingBrush)
 					ExistingBrush->Rename();
 
-				// Create model.
+				// Use the native polygon factory during allocation, before resolving references.
 #if UE3_RETAIL_TD
 				UFactory* ModelFactory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassModelFactory());
 #else
 				UModelFactory* ModelFactory = new UModelFactory;
 #endif
-				ModelFactory->FactoryCreateText( UModel::StaticClass(), SubobjectRoot, FName(BrushName, FNAME_Add, TRUE), 0, NULL, TEXT("t3d"), SourceText, SourceText+appStrlen(SourceText), Warn );
-				ImportedBrush = 1;
+				ModelFactory->FactoryCreateText(UModel::StaticClass(), BrushOuter, FName(BrushName, FNAME_Add, TRUE),
+					0, NULL, TEXT("t3d"), SourceText, SourceText + appStrlen(SourceText), Warn);
+				ImportedBrush = GT3DPass == T3D_Normal;
 			}
 		}
 		else if( GetBEGIN(&Str,TEXT("StaticMesh")))
