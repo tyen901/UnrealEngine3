@@ -4,6 +4,7 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
+#include "UnFullObjectExport.h"
 #include "UnScriptPatcher.h"
 
 //@todo: fix hardcoded lengths
@@ -1556,7 +1557,7 @@ FString UFloatProperty::GetCPPMacroType( FString& ExtendedTypeText ) const
 }
 void UFloatProperty::ExportTextItem( FString& ValueStr, const BYTE* PropertyValue, const BYTE* DefaultValue, UObject* Parent, INT PortFlags, EImportTextFormat ) const
 {
-	ValueStr += FString::Printf( TEXT("%f"), *(FLOAT*)PropertyValue );
+	ValueStr += FString::Printf( (PortFlags & PPF_FullObjectHierarchy) ? TEXT("%.9g") : TEXT("%f"), *(FLOAT*)PropertyValue );
 }
 const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UObject* Parent, FOutputDevice* ErrorText, EImportTextFormat ) const
 {

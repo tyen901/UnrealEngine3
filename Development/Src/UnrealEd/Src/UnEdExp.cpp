@@ -276,7 +276,6 @@ UBOOL HasT3DSourcePayload(UObject* Object)
 	if (UStaticMesh* M = Cast<UStaticMesh>(Object)) return M->LODModels.Num() != 0;
 	if (USkeletalMesh* M = Cast<USkeletalMesh>(Object)) return M->LODModels.Num() != 0;
 	if (USoundNodeWave* S = Cast<USoundNodeWave>(Object)) return S->RawData.GetBulkDataSize() || S->CompressedPCData.GetBulkDataSize();
-	if (UAnimSequence* A = Cast<UAnimSequence>(Object)) return A->RawAnimData.Num() || A->CompressedByteStream.Num();
 	if (UTextureMovie* M = Cast<UTextureMovie>(Object)) return M->Data.GetBulkDataSize() != 0;
 	return FALSE;
 }
@@ -293,7 +292,23 @@ UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, 
 		appSpc(TextIndent), *Object->GetClass()->GetPathName(), *TemplateName, *ObjectName,
 		*Archetype->GetClass()->GetName(), *Archetype->GetPathName(), Object->GetMaskedFlags(RF_Load),
 		(PortFlags & PPF_FullObjectHierarchy) && HasT3DSourcePayload(Object) ? TEXT(" SourceData=1") : TEXT(""));
-	ExportObjectInner(Context, Object, Ar, PortFlags);
+	if (UAnimSequence* Sequence = (PortFlags & PPF_Copy) ? NULL : Cast<UAnimSequence>(Object))
+	{
+		const UBOOL NeedsDecodedTracks = !Sequence->RawAnimData.Num();
+		if (NeedsDecodedTracks && !Sequence->DecodeCompressedRawTracks(Sequence->RawAnimData))
+			appErrorf(TEXT("Cannot decode native animation tracks for %s"), *Sequence->GetPathName());
+
+		// The reflected raw tracks are editable; cooked offsets alone are not source data.
+		TArray<INT> SavedOffsets;
+		TArray<INT>& Offsets = Sequence->CompressedTrackOffsets;
+		Exchange(Offsets, SavedOffsets);
+		ExportObjectInner(Context, Object, Ar, PortFlags);
+		Exchange(Offsets, SavedOffsets);
+		if (NeedsDecodedTracks)
+			Sequence->RawAnimData.Empty();
+	}
+	else
+		ExportObjectInner(Context, Object, Ar, PortFlags);
 	Ar.Logf(TEXT("%sEnd Object\r\n"), appSpc(TextIndent));
 #else
 	EmitBeginObject(Ar, Object, PortFlags);
