@@ -228,9 +228,10 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 				for (INT D = 0; D < Linker->DependsMap(E).Num(); ++D)
 					Referenced.Add(Linker->DependsMap(E)(D));
 		}
-		if (!Linker->DependsMap.Num())
-			for (INT D = 0; D < Linker->ImportMap.Num(); ++D)
-				Referenced.Add(-D - 1);
+		// A cooked DependsMap can contain an empty list for every export even
+		// when native serial data still refers to entries in the import table.
+		for (INT D = 0; D < Linker->ImportMap.Num(); ++D)
+			Referenced.Add(-D - 1);
 		for (TSet<INT>::TConstIterator It(Referenced); It; ++It)
 			if (const INT* Dep = Owners.Find(PackedImportOwner(*Linker, *It)))
 				if (*Dep != I && Inputs(*Dep).Language == NAME_None)
