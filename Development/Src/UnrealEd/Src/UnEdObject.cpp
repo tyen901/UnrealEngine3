@@ -5,6 +5,7 @@
 
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
+#include "UnSkeletalMesh.h"
 UBOOL HasT3DSourcePayload(UObject* Object);
 namespace UE3::RetailEditor
 {
@@ -1828,6 +1829,14 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
  	FObjectInstancingGraph TempGraph; 
 	FObjectInstancingGraph& InstanceGraph = CurrentInstanceGraph ? *CurrentInstanceGraph : TempGraph;
 
+#if UE3_RETAIL_TD
+	USkeletalMesh* Mesh = GT3DPass == T3D_Apply ? Cast<USkeletalMesh>(InParams.SubobjectOuter) : NULL;
+	UMetaData* MeshSource = Mesh ? Mesh->GetOutermost()->GetMetaData() : NULL;
+	TArray<FSkeletalMeshLODInfo> BuiltLODInfo;
+	if (MeshSource && MeshSource->HasValue(Mesh, TEXT("TdAuthoredSkeletalMeshSource")))
+		BuiltLODInfo = Mesh->LODInfo;
+#endif
+
 	// Parse the object properties.
 	const TCHAR* NewSourceText =
 		ImportProperties(
@@ -1842,6 +1851,43 @@ const TCHAR* ImportObjectProperties( FImportObjectParams& InParams )
 			InParams.Depth,
 			InstanceGraph
 			);
+
+#if UE3_RETAIL_TD
+	if (NewSourceText && BuiltLODInfo.Num())
+	{
+		if (Mesh->LODInfo.Num() != BuiltLODInfo.Num())
+		{
+			InParams.Warn->Logf(NAME_Error, TEXT("Skeletal mesh T3D LOD count differs from source: %s"), *Mesh->GetPathName());
+			NewSourceText = NULL;
+		}
+		for (INT LOD = 0; NewSourceText && LOD < BuiltLODInfo.Num(); ++LOD)
+		{
+			FSkeletalMeshLODInfo& Info = Mesh->LODInfo(LOD);
+			// The typed importer owns indices; native text still owns the settings at those indices.
+			Info.LODMaterialMap = BuiltLODInfo(LOD).LODMaterialMap;
+			const FString Key = FString::Printf(TEXT("TdAuthoredSkeletalMeshSectionOrdinals%d"), LOD);
+			const FString& Ordinals = MeshSource->GetValue(Mesh, *Key);
+			if (!Info.bEnableShadowCasting.Num())
+				continue;
+			TArray<FString> Sections;
+			Ordinals.ParseIntoArray(&Sections, TEXT(","), TRUE);
+			const TArray<UBOOL> SourceShadows = Info.bEnableShadowCasting;
+			Info.bEnableShadowCasting.Empty(Sections.Num());
+			if (Sections.Num() != Mesh->LODModels(LOD).Sections.Num())
+				NewSourceText = NULL;
+			for (INT I = 0; NewSourceText && I < Sections.Num(); ++I)
+			{
+				const INT SourceSection = appAtoi(*Sections(I));
+				if (!SourceShadows.IsValidIndex(SourceSection))
+					NewSourceText = NULL;
+				else
+					Info.bEnableShadowCasting.AddItem(SourceShadows(SourceSection));
+			}
+			if (!NewSourceText)
+				InParams.Warn->Logf(NAME_Error, TEXT("Unresolved skeletal shadow sections at LOD %d: %s"), LOD, *Mesh->GetPathName());
+		}
+	}
+#endif
 
 	if ( InParams.SubobjectOuter != NULL && GT3DPass != T3D_Allocate )
 	{
