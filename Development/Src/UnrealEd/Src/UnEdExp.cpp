@@ -263,6 +263,10 @@ void UObjectExporterT3D::InitializeIntrinsicPropertyValues()
 	new(FormatDescription)FString(TEXT("Unreal object text"));
 	new(FormatExtension)FString(TEXT("COPY"));
 	new(FormatDescription)FString(TEXT("Unreal object text"));
+#if UE3_RETAIL_TD
+	new(FormatExtension)FString(TEXT("T3DPKG"));
+	new(FormatDescription)FString(TEXT("Unreal package object text"));
+#endif
 }
 UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
 {
@@ -379,6 +383,16 @@ UBOOL UModelExporterT3D::ExportText( const FExportObjectInnerContext* Context, U
 {
 	UModel* Model = CastChecked<UModel>( Object );
 
+#if UE3_RETAIL_TD
+	// The cooked model can carry BSP nodes but no editor polygons.
+	TGuardValue<UPolys*> RestorePolys(Model->Polys, Model->Polys);
+	if (!Model->Polys || (Model->Polys->Element.Num() == 0 && Model->Nodes.Num() != 0))
+	{
+		Model->Polys = new(GetTransientPackage()) UPolys;
+		if (Model->Nodes.Num())
+			GEditor->bspBuildFPolys(Model, FALSE, 0);
+	}
+#endif
 	Ar.Logf( TEXT("%sBegin Brush Name=%s\r\n"), appSpc(TextIndent), *Model->GetName() );
 		UExporter::ExportToOutputDevice( Context, Model->Polys, NULL, Ar, Type, TextIndent+3, PortFlags );
 //		ExportObjectInner( Context, Model, Ar, PortFlags | PPF_ExportsNotFullyQualified );
@@ -411,7 +425,6 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
 	UWorld* World = CastChecked<UWorld>(Object);
-	APhysicsVolume* DefaultPhysicsVolume = World->GetDefaultPhysicsVolume();
 	for (FObjectIterator It; It; ++It)
 	{
 		It->ClearFlags(RF_TagImp | RF_TagExp);
@@ -437,7 +450,7 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
 	{
 		AActor* Actor = Level->Actors(ActorIndex);
-		if (!Actor || Actor == DefaultPhysicsVolume || (!bAllActors && !Actor->IsSelected()))
+		if (!Actor || Actor->IsA(ADefaultPhysicsVolume::StaticClass()) || (!bAllActors && !Actor->IsSelected()))
 		{
 			continue;
 		}
@@ -465,8 +478,8 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 	TextIndent -= 3;
 
 	Ar.Logf(TEXT("%sBegin Surface\r\n"), appSpc(TextIndent));
-	UModel* Model = GWorld->GetModel();
-	for (INT SurfaceIndex = 0; SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
+	UModel* Model = Level->Model;
+	for (INT SurfaceIndex = 0; Model && SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
 	{
 		const FBspSurf& Surface = Model->Surfs(SurfaceIndex);
 		if (Surface.PolyFlags & PF_Selected)

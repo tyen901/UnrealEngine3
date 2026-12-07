@@ -6,6 +6,16 @@
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
 #include "../Inc/BatchExportCommandlet.h"
+
+namespace UE3::RetailEditor
+{
+void CreateAssetOnlyEngine();
+}
+
+void UBatchExportCommandlet::CreateCustomEngine()
+{
+	UE3::RetailEditor::CreateAssetOnlyEngine();
+}
 #else
 #include "UnrealEd.h"
 #endif
@@ -20,9 +30,11 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 	
 	FString Pkg, Cls, Ext, Path;
 #if UE3_RETAIL_TD
-	ParseToken(Parms,Pkg,0);
-	ParseToken(Parms,Cls,0);
-	ParseToken(Parms,Ext,0);
+	if (!ParseToken(Parms, Pkg, 0) || !ParseToken(Parms, Cls, 0) || !ParseToken(Parms, Ext, 0))
+	{
+		warnf(NAME_Error, TEXT("Usage: BatchExport <package file> <class> <extension> [output directory]"));
+		return 1;
+	}
 #else
 	if( !ParseToken(Parms,Pkg,0) )
 	{
@@ -46,19 +58,26 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		Ext = Ext.Mid(1);
 	}
 
-	UClass* Class = FindObjectChecked<UClass>( ANY_PACKAGE, *Cls );
+	UClass* Class = FindObject<UClass>(ANY_PACKAGE, *Cls);
+	if (!Class)
+	{
+		warnf(NAME_Error, TEXT("Unknown export class %s"), *Cls);
+		return 1;
+	}
 
 #if !UE3_RETAIL_TD
 	warnf( TEXT("Loading package %s..."), *Pkg );
 #endif
 	UObject* Package = LoadPackage(NULL,*Pkg,LOAD_None);
-#if !UE3_RETAIL_TD
-	if ( !Package )
+	if (!Package)
 	{
+#if UE3_RETAIL_TD
+		warnf(NAME_Error, TEXT("Could not load package %s"), *Pkg);
+		return 1;
+#else
 		appErrorf( LocalizeSecure(LocalizeUnrealEd("Error_FailedToLoadPackage"), *Pkg) );
-	}
-
 #endif
+	}
 	if( !GFileManager->MakeDirectory( *Path, 1 ) )
 	{
 #if !UE3_RETAIL_TD
@@ -67,14 +86,60 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		return 1;
 	}
 
+#if UE3_RETAIL_TD
+	// Snapshot matches before exporters allocate transient helper objects.
+	TArray<UObject*> Objects;
+	if (Package->IsA(Class) && !appStricmp(*Ext, TEXT("T3DPKG")))
+	{
+		Objects.AddItem(Package);
+	}
+	else
+	{
+		for (TObjectIterator<UObject> It; It; ++It)
+		{
+			if (It->IsA(Class) && It->IsIn(Package))
+				Objects.AddItem(*It);
+		}
+	}
+	if (!Objects.Num())
+	{
+		warnf(NAME_Error, TEXT("No %s objects in %s"), *Cls, *Pkg);
+		return 1;
+	}
+
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+	{
+		UObject* Object = Objects(Index);
+		FString Directory = Path;
+		TArray<UObject*> Outers;
+		for (UObject* Outer = Object->GetOuter(); Outer && Outer != Package; Outer = Outer->GetOuter())
+			Outers.AddItem(Outer);
+		for (INT OuterIndex = Outers.Num() - 1; OuterIndex >= 0; --OuterIndex)
+			Directory = Directory * *Outers(OuterIndex)->GetName();
+		if (!GFileManager->MakeDirectory(*Directory, TRUE))
+		{
+			warnf(NAME_Error, TEXT("Could not create export directory %s"), *Directory);
+			return 1;
+		}
+		const FString Filename = Directory * *Object->GetName() + TEXT(".") + Ext;
+		for (FObjectIterator It; It; ++It)
+			It->ClearFlags(RF_TagImp | RF_TagExp);
+		UExporter::FExportToFileParams ExportParams = {};
+		ExportParams.Object = Object;
+		ExportParams.Filename = *Filename;
+		if (UExporter::ExportToFileEx(ExportParams) != 1)
+		{
+			warnf(NAME_Error, TEXT("Could not export %s to %s"), *Object->GetFullName(), *Filename);
+			return 1;
+		}
+		warnf(TEXT("Exported %s to %s"), *Object->GetFullName(), *Filename);
+	}
+#else
 	for( TObjectIterator<UObject> It; It; ++It )
 	{
 		if( It->IsA(Class) && It->IsIn(Package) )
 		{
 			const FString Filename = Path * *It->GetName() + TEXT(".") + Ext;
-#if UE3_RETAIL_TD
-			UExporter::ExportToFile(*It, NULL, *Filename, 1, 0);
-#else
 			const INT Result = UExporter::ExportToFile(*It, NULL, *Filename, 1, 0);
 			if ( Result > 0 )
 			{
@@ -84,10 +149,10 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 			{
 				appErrorf(LocalizeSecure(LocalizeUnrealEd("Error_CantExportNameToFile"), *It->GetFullName(),*Filename));
 			}
-#endif
 		}
 	}
 	GIsRequestingExit=1;
+#endif
 	return 0;
 }
 IMPLEMENT_CLASS(UBatchExportCommandlet)
