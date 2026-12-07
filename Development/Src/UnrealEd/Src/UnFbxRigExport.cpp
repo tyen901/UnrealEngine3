@@ -32,12 +32,14 @@ struct FSkinMeshSource
 	const USkeletalMesh& Asset;
 	const FStaticLODModel& LOD;
 	TArray<FSoftSkinVertex> Vertices;
-	TArray<DWORD> Indices;
+	const FRawStaticIndexBuffer16or32Interface* Indices;
 	INT Faces;
 	bool bGPU;
 
 	FSkinMeshSource(FAssetDocument& Doc, const USkeletalMesh& In, INT LodIndex)
-		: Document(Doc), Asset(In), LOD(In.LODModels(LodIndex)), Faces(0), bGPU(false)
+		: Document(Doc), Asset(In), LOD(In.LODModels(LodIndex)),
+		  Indices(LOD.MultiSizeIndexContainer.IsIndexBufferValid() ? LOD.MultiSizeIndexContainer.GetIndexBuffer() : NULL),
+		  Faces(0), bGPU(false)
 	{
 		for (INT I = 0; I < LOD.Chunks.Num(); ++I)
 		{
@@ -65,7 +67,6 @@ struct FSkinMeshSource
 			}
 		}
 		else LOD.GetVertices(Vertices);
-		LOD.MultiSizeIndexContainer.GetIndexBuffer(Indices);
 		QWORD Count = 0;
 		for (INT I = 0; I < LOD.Sections.Num(); ++I) Count += LOD.Sections(I).NumTriangles;
 		if (Count <= MAXINT / 3) Faces = (INT)Count;
@@ -92,6 +93,8 @@ struct FSkinMeshSource
 	}
 	bool FillTriangles(ufbxw_scene* Scene, ufbxw_node Node, int32_t* Out, int32_t* MaterialSlots)
 	{
+		if (!Indices) return false;
+		const UINT NumIndices = Indices->Num();
 		TArray<UMaterial*> Seen;
 		for (INT I = 0; I < Asset.Materials.Num(); ++I)
 		{
@@ -105,15 +108,15 @@ struct FSkinMeshSource
 		for (INT I = 0; I < LOD.Sections.Num(); ++I)
 		{
 			const FSkelMeshSection& Section = LOD.Sections(I);
-			if (Section.BaseIndex > (UINT)Indices.Num() ||
-				Section.NumTriangles > ((UINT)Indices.Num() - Section.BaseIndex) / 3 ||
+			if (Section.BaseIndex > NumIndices ||
+				Section.NumTriangles > (NumIndices - Section.BaseIndex) / 3 ||
 				Section.MaterialIndex >= Asset.Materials.Num()) return false;
 			for (UINT Tri = 0; Tri < Section.NumTriangles; ++Tri)
 			{
 				*MaterialSlots++ = Section.MaterialIndex;
 				for (UINT K = 0; K < 3; ++K)
 				{
-					const DWORD V = Indices(Section.BaseIndex + Tri*3 + K);
+					const DWORD V = Indices->Get(Section.BaseIndex + Tri*3 + K);
 					if (V >= (DWORD)Vertices.Num()) return false;
 					*Out++ = V;
 				}
