@@ -7283,11 +7283,7 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 #endif
 
 			// Find where the texture is stored in the Uniform2DTextureExpressions array.
-#if UE3_RETAIL_TD
-			if (TextureSampleParameter)
-#else
 			if (TextureSampleParameter && TextureSampleParameter->Texture)
-#endif
 			{
 #if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSampleParameter->Texture);
