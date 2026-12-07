@@ -810,6 +810,8 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 		PublicationLifetime->AddToRoot();
 		for (INT I = 0; I < Cohorts.Num() && Complete; ++I)
 		{
+			warnf(TEXT("Authoring packed cohort %i/%i (%i packages), starting with %s"),
+				I + 1, Cohorts.Num(), Cohorts(I).Num(), *Inputs(Cohorts(I)(0)).Relative);
 			Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, PublishedRoots, *PublicationLifetime);
 			if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
 				UObject::CollectGarbage(RF_Native);
