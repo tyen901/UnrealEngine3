@@ -148,6 +148,11 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		const FString Extension = Source.GetExtension().ToLower();
 		if (Extension != TEXT("me1") && Extension != TEXT("upk"))
 			continue;
+		const FString Relative = Source.Mid(SourceRoot.Len() + 1);
+		// The cooker generates these stores from the authored packages; they are not editable content.
+		const FString Product = Relative.ToLower();
+		if (Product == TEXT("globalpersistentcookerdata.upk") || Product == TEXT("guidcache.upk"))
+			continue;
 		const FName Name(*Source.GetBaseFilename());
 		if (Owners.Find(Name))
 		{
@@ -157,7 +162,7 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		Owners.Set(Name, Inputs.Num());
 		FPackedInput& Input = *new(Inputs) FPackedInput;
 		Input.Source = Source;
-		Input.Relative = *Source.Mid(SourceRoot.Len() + 1);
+		Input.Relative = *Relative;
 		Input.Name = Name;
 		Input.Language = NAME_None;
 	}
