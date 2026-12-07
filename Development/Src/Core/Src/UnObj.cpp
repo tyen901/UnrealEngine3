@@ -1598,7 +1598,11 @@ void UObject::SerializeNetIndex(FArchive& Ar)
 			// set net index from linker
 			else if (_Linker != NULL && _LinkerIndex != INDEX_NONE)
 			{
+#if UE3_RETAIL_TD
+				SetNetIndex(_Linker->GetRetailSourceNetIndex(_LinkerIndex));
+#else
 				SetNetIndex(_LinkerIndex);
+#endif
 			}
 		}
 	}
@@ -7565,6 +7569,10 @@ void UObject::ResetLoaders( UObject* InPkg )
 
 	// Top level package to reset loaders for.
 	UObject*		TopLevelPackage = InPkg ? InPkg->GetOutermost() : NULL;
+#if UE3_RETAIL_TD
+	if (TopLevelPackage)
+		ULinkerLoad::ResetRetailLocaleSources(Cast<UPackage>(TopLevelPackage));
+#endif
 	// Linker to reset/ detach.
 	ULinkerLoad*	LinkerToReset	= NULL;
 

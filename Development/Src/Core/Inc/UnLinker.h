@@ -1140,6 +1140,8 @@ public:
 	typedef UBOOL (*FPackedExportOverlay)(ULinkerLoad& Physical, INT ExportIndex, UObject*& Outer);
 	static FPackedExportOverlay PackedExportOverlay;
 
+	static void ResetRetailLocaleSources(UPackage* Root);
+	INT GetRetailSourceNetIndex(INT Index);
 	UObject* CreatePackedExport(INT ExportIndex) { return CreateExport(ExportIndex); }
 	UClass* ResolvePackedExportClass(INT ExportIndex);
 #endif

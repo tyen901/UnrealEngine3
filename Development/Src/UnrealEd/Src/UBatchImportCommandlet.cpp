@@ -7,6 +7,7 @@
 #include "UnStaticMesh.h"
 #include "UnSkeletalMesh.h"
 #include "PackedDonorExport.inl"
+#include "ScriptAssetPackage.h"
 
 namespace UE3::RetailEditor
 {
@@ -561,6 +562,36 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 
 #include "PackedScriptExports.inl"
 
+TBitArray<> PackedExportContext(const ULinkerLoad& Physical)
+{
+	// CreateExport can clear a failed row's context while resolving a dependency.
+	TBitArray<> InContext(FALSE, Physical.ExportMap.Num());
+	for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+		InContext(I) = (Physical.ExportMap(I).ObjectFlags & Physical._ContextFlags) != 0;
+	return InContext;
+}
+
+UBOOL LoadPackedArchiveExports(ULinkerLoad& Physical, const TBitArray<>& InContext)
+{
+	for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+	{
+		const FObjectExport& Export = Physical.ExportMap(I);
+		if (!Export._Object && !InContext(I))
+			continue;
+		UObject* Object = Physical.CreatePackedExport(I);
+		if (!Object)
+		{
+			warnf(NAME_Error, TEXT("Cannot load packed export %d (%s) from %s"), I + 1,
+				*Export.ObjectName.ToString(), *Physical.Filename);
+			return FALSE;
+		}
+		// Canonical aliases return a live object without claiming a physical export slot.
+		Physical.Preload(Object);
+	}
+	Physical.LinkerRoot->MarkAsFullyLoaded();
+	return TRUE;
+}
+
 UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort,
 	TArray<UPackage*>& Donors, TArray<UE3::RetailEditor::FPackedDonorExport>& Items, FPackedBaseUnion& Union)
 {
@@ -569,16 +600,18 @@ UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Co
 	TGuardValue<UBOOL> DonorEditor(GIsEditor, FALSE);
 	TGuardValue<UBOOL> DonorCommandlet(GIsUCC, FALSE);
 	TArray<ULinkerLoad*> Linkers;
+	TArray<TBitArray<> > ExportContexts;
 	FPackedScriptExportScope ScriptExports;
 	UBOOL Complete = TRUE;
 	UObject::BeginLoad();
 	for (INT I = 0; I < Cohort.Num() && Complete; ++I)
 	{
 		const FPackedInput& Input = Inputs(Cohort(I));
-		if (!Input.Destination.Len() && !Input.ForcedOwners.Num())
+		if (!Input.bScriptArchive && !Input.Destination.Len() && !Input.ForcedOwners.Num())
 		{
 			Linkers.AddItem(NULL);
 			Donors.AddItem(NULL);
+			new(ExportContexts) TBitArray<>;
 			continue;
 		}
 		ULinkerLoad* Linker = OpenPackedArchive(Input, LOAD_Quiet | LOAD_NoVerify | LOAD_NoSeekFreeLinkerDetatch);
@@ -590,6 +623,10 @@ UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Co
 		}
 		Linkers.AddItem(Linker);
 		Donors.AddItem(Linker->LinkerRoot);
+		if (Input.bScriptArchive)
+			new(ExportContexts) TBitArray<>;
+		else
+			ExportContexts.AddItem(PackedExportContext(*Linker));
 		Union.Loading.Set(Linker, &Input);
 		Union.Donors.Set(Cohort(I), Linker);
 		for (TSet<FName>::TConstIterator It(Input.ForcedOwners); It; ++It)
@@ -619,19 +656,27 @@ UBOOL LoadPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Co
 					break;
 				}
 			}
+	// A cooked import in this component can look up Script.Asset by live name.
+	for (INT I = 0; I < Linkers.Num() && Complete; ++I)
+		if (ULinkerLoad* Linker = Linkers(I))
+		{
+			const FPackedInput& Input = Inputs(Cohort(I));
+			if (Input.bScriptArchive)
+			{
+				UPackage* Authored = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, Input.Name, TRUE));
+				Complete = LoadPackedScriptAssets(*Linker, Authored, Input.ForcedOwners, Items);
+			}
+		}
 	for (INT I = 0; I < Linkers.Num() && Complete; ++I)
 	{
 		ULinkerLoad* Linker = Linkers(I);
-		if (!Linker)
+		if (!Linker || Inputs(Cohort(I)).bScriptArchive)
 			continue;
-		const FPackedInput& Input = Inputs(Cohort(I));
-		if (Input.bScriptArchive)
+		if (!LoadPackedArchiveExports(*Linker, ExportContexts(I)))
 		{
-			UPackage* Authored = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, Input.Name, TRUE));
-			Complete = LoadPackedScriptAssets(*Linker, Authored, Input.ForcedOwners, Items);
-			continue;
+			Complete = FALSE;
+			break;
 		}
-		Linker->LoadAllObjects(TRUE);
 		for (INT E = 0; E < Linker->ExportMap.Num(); ++E)
 		{
 			if (!Linker->ExportMap(E)._Object)
@@ -702,7 +747,8 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 }
 
 UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& Cohort, const FString& PackedRoot,
-	const TMap<FName, FString>& AuthoredFiles, const TMap<FName, FString>& PhysicalFiles, UBOOL& WorldReferencesReady, FPackedBaseUnion& Union)
+	const FString& ContentRoot, const TMap<FName, FString>& PhysicalFiles,
+	UBOOL& WorldReferencesReady, FPackedBaseUnion& Union, FPackedScriptAssets& ScriptAssets)
 {
 	using namespace UE3::RetailEditor;
 	TArray<UPackage*> Donors;
@@ -738,6 +784,9 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 				return FALSE;
 		}
 	}
+
+	if (!ScriptAssets.Publish(Items, ContentRoot))
+		return FALSE;
 
 	// Native save tags the same UObject identities. Drop cooked loader state for
 	// the entire dependency cohort before any member is saved.
@@ -849,7 +898,7 @@ struct FPackedLocaleState
 		const FString Base = Local.LeftChop(Language.ToString().Len() + 1);
 		const FString* BaseFile = BaseFiles.Find(FName(*Base));
 		UPackage* Package = UObject::CreatePackage(NULL, *Local);
-		if (!Package || (BaseFile && UObject::LoadPackage(Package, **BaseFile, LOAD_Quiet) != Package))
+		if (!Package)
 			return FALSE;
 		FPackedLocaleOwner& Owner = Open.FindOrAdd(Name);
 		Owner.Package = Package;
@@ -858,13 +907,6 @@ struct FPackedLocaleState
 			UObject::GetTransientPackage(), NAME_None, RF_Transient);
 		Owner.Pins->AddToRoot();
 		Owner.Pins->ReferencedObjects.AddItem(Package);
-		if (ULinkerLoad* BaseLinker = ULinkerLoad::FindExistingLinkerForPackage(Package))
-		{
-			for (INT I = 0; I < BaseLinker->ExportMap.Num(); ++I)
-				if (UObject* Object = BaseLinker->ExportMap(I)._Object)
-					Owner.Pins->ReferencedObjects.AddItem(Object);
-			UObject::ResetLoaders(Package);
-		}
 		Package->MarkAsFullyLoaded();
 		// Physical packages use independent net-index spaces. Native source save
 		// rebuilds a single index space after the final contribution.
@@ -879,7 +921,7 @@ struct FPackedLocaleState
 		if (--*Remaining.Find(Name))
 			return TRUE;
 		FPackedLocaleOwner& Owner = *Open.Find(Name);
-		Owner.Package->PackageFlags = Owner.Flags;
+		Owner.Package->PackageFlags = Owner.Flags | PKG_SparseLocalizedSource;
 		if (!GFileManager->MakeDirectory(*Owner.File.GetPath(), TRUE) ||
 			!UObject::SavePackage(Owner.Package, NULL, RF_Public | RF_Standalone, *Owner.File, GWarn))
 			return FALSE;
@@ -1002,19 +1044,14 @@ UBOOL AuthorPackedScope(const TArray<FPackedInput>& Inputs, INT Index, const FSt
 		else
 		{
 			ULinkerLoad& Physical = *Load.Physical;
-			Physical.LoadAllObjects(TRUE);
-			for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+			Complete = LoadPackedArchiveExports(Physical, PackedExportContext(Physical));
+			for (INT I = 0; Complete && I < Physical.ExportMap.Num(); ++I)
 			{
 				if (Physical.GetExportClassName(I) == NAME_Package)
 					continue;
 				UObject* Object = Physical.ExportMap(I)._Object;
 				if (!Object)
-				{
-					warnf(NAME_Error, TEXT("Missing localized export %i (%s) in %s"), I + 1,
-						*Physical.ExportMap(I).ObjectName.ToString(), *Input.Source);
-					Complete = FALSE;
-					break;
-				}
+					continue; // Excluded by this archive's native load context or borrowed.
 				FPackedDonorExport& Item = *new(Items) FPackedDonorExport;
 				Item.Source = Object;
 				Item.Linker = &Physical;
@@ -1067,6 +1104,7 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 	}
 	TMap<FName, FString> AuthoredFiles, PhysicalFiles;
 	FPackedBaseUnion Union;
+	FPackedScriptAssets ScriptAssets;
 	if (!PlanPackedInputs(Source, Destination, Inputs, Cohorts, AuthoredFiles, PhysicalFiles, Union))
 		return FALSE;
 	for (INT I = 0; I < Inputs.Num(); ++I)
@@ -1082,7 +1120,8 @@ UBOOL AuthorPackedInventory(const FString& SourceRoot, const FString& ContentRoo
 	{
 		warnf(TEXT("Authoring packed cohort %i/%i (%i packages), starting with %s"),
 			I + 1, Cohorts.Num(), Cohorts(I).Num(), *Inputs(Cohorts(I)(0)).Relative);
-		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, AuthoredFiles, PhysicalFiles, WorldReferencesReady, Union);
+		Complete = AuthorPackedCohort(Inputs, Cohorts(I), Source, Destination, PhysicalFiles,
+			WorldReferencesReady, Union, ScriptAssets);
 		if (Complete && (Cohorts(I).Num() > 1 || (I & 7) == 7))
 			UObject::CollectGarbage(RF_Native);
 	}

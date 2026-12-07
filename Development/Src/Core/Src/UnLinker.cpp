@@ -803,6 +803,10 @@ UClass* ULinkerLoad::ResolvePackedExportClass(INT ExportIndex)
 
 #endif
 
+#if UE3_RETAIL_TD
+#include "RetailLocalizedSource.inl"
+#endif
+
 namespace ULinkerDefs
 {
 	/** Number of progress steps for reporting status to a GUI while loading packages */
@@ -3260,6 +3264,22 @@ UBOOL ULinkerLoad::VerifyImportInner(INT ImportIndex, FString& WarningSuffix)
 			//@script patcher (LOAD_RemappedPackage)
 			Pkg = CreatePackage(NULL, *Top->ObjectName.ToString(), (LoadFlags&LOAD_RemappedPackage) != 0 );
 
+#if UE3_RETAIL_TD
+			if (FLocaleSourceView* View = LocaleSourceView(Import.SourceLinker))
+			{
+				const FString Path = GetImportPathName(ImportIndex).Mid(Top->ObjectName.ToString().Len() + 1);
+				const FLocaleSourceRow* Row = View->Rows.Find(Path);
+				if (Row && Row->Linker->GetExportClassName(Row->Index) == Import.ClassName &&
+					Row->Linker->GetExportClassPackage(Row->Index) == Import.ClassPackage &&
+					(Row->Linker->ExportMap(Row->Index).ObjectFlags & RF_Public))
+				{
+					Import.SourceLinker = Row->Linker;
+					Import.SourceIndex = Row->Index;
+					return FALSE;
+				}
+				return TRUE;
+			}
+#endif
 			// Find this import within its existing linker.
 			INT iHash = HashNames( Import.ObjectName, Import.ClassName, Import.ClassPackage) & (ARRAY_COUNT(ExportHash)-1);
 
@@ -3458,6 +3478,17 @@ void ULinkerLoad::LoadAllObjects( UBOOL bForcePreload )
 		}
 	}
 
+#if UE3_RETAIL_TD
+	if (FLocaleSourceView* View = LocaleSourceView(this))
+		if (View->Primary == this)
+			for (INT I = 0; I < View->Fallbacks.Num(); ++I)
+			{
+				const FLocaleSourceRow& R = View->Fallbacks(I);
+				UObject* Object = R.Linker->CreateExport(R.Index);
+				if (Object && (bForcePreload || Object->IsA(UClass::StaticClass()) || Object->IsTemplate()))
+					R.Linker->Preload(Object);
+			}
+#endif
 	// Mark package as having been fully loaded.
 	if( LinkerRoot )
 	{
@@ -3544,6 +3575,22 @@ UObject* ULinkerLoad::Create( UClass* ObjectClass, FName ObjectName, UObject* Ou
 	// then I believe you'd want to set OuterIndex to 0 when Outer is NULL, but then that could get confused with
 	// loading A.A (they both have OuterIndex of 0, according to Ron)
 	check(Outer);
+#if UE3_RETAIL_TD
+	if (FLocaleSourceView* View = LocaleSourceView(this))
+	{
+		const FString OuterPath = Outer == View->Primary->LinkerRoot ? FString() : Outer->GetPathName(View->Primary->LinkerRoot);
+		const FString Path = OuterPath.Len() ? OuterPath + (Outer->IsA(UPackage::StaticClass()) ? TEXT(".") : SUBOBJECT_DELIMITER) + ObjectName.ToString() : ObjectName.ToString();
+		if (const FLocaleSourceRow* Row = View->Rows.Find(Path))
+		{
+			UClass* Type = Row->Linker->ResolvePackedExportClass(Row->Index);
+			if (Type && Type->IsChildOf(ObjectClass))
+				return (LoadFlags & LOAD_Verify) ? INVALID_OBJECT : Row->Linker->CreateExport(Row->Index);
+		}
+		if (Checked)
+			appThrowf(TEXT("Cannot load %s %s from %s"), *ObjectClass->GetName(), *Path, *Filename);
+		return NULL;
+	}
+#endif
 
 	INT OuterIndex = INDEX_NONE;
 
@@ -3941,6 +3988,18 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		check(GObjBeginLoadCount>0);
 
 #if UE3_RETAIL_TD
+		if (FLocaleSourceView* View = LocaleSourceView(this))
+			if (View->Primary != this)
+			{
+				const FLocaleSourceRow* Winner = View->Rows.Find(GetExportPathName(Index, TEXT("")).Mid(1));
+				if (Winner && Winner->Linker != this)
+				{
+					if (Winner->Linker->GetExportClassName(Winner->Index) != GetExportClassName(Index) ||
+						Winner->Linker->GetExportClassPackage(Winner->Index) != GetExportClassPackage(Index))
+						appThrowf(TEXT("Localized export class differs: %s"), *GetExportPathName(Index));
+					return Winner->Linker->CreateExport(Winner->Index);
+				}
+			}
 		if (PackedScriptExportResolver)
 		{
 			UObject* Resolved = NULL;
@@ -4101,6 +4160,10 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		else
 		{
 			ThisParent = LinkerRoot;
+#if UE3_RETAIL_TD
+			if (FLocaleSourceView* View = GLanguageViews.FindRef(this))
+				ThisParent = View->Primary->LinkerRoot;
+#endif
 		}
 
 		// If loading the object's Outer caused the object to be loaded or if it was a forced export package created
@@ -4739,6 +4802,9 @@ void ULinkerLoad::DetachExport( INT i )
  */
 void ULinkerLoad::Detach( UBOOL bEnsureAllBulkDataIsLoaded )
 {
+#if UE3_RETAIL_TD
+	DetachLocaleSource(this);
+#endif
 	// Detach all lazy loaders.
 	DetachAllBulkData( bEnsureAllBulkDataIsLoaded );
 
