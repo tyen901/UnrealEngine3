@@ -1085,9 +1085,11 @@ UBOOL SharesSmoothingEdge(const FStaticMeshTriangle& A, const FStaticMeshTriangl
 
 FStaticMeshFaceTangents SmoothVertex(
 	const FStaticMeshTriangle* Triangles, const TArray<FStaticMeshFaceTangents>& FaceTangents,
-	INT TriangleIndex, INT VertexIndex)
+	INT TriangleIndex, INT VertexIndex, const TArray<FVector>* CornerNormals)
 {
 	const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+	const FVector ExplicitNormal = CornerNormals ? (*CornerNormals)(TriangleIndex * 3 + VertexIndex) : FVector(0, 0, 0);
+	const UBOOL bExplicitNormal = !ExplicitNormal.IsNearlyZero();
 	TArray<FanFace> Fan;
 	for (INT FaceIndex = 0; FaceIndex < FaceTangents.Num(); ++FaceIndex)
 	{
@@ -1128,8 +1130,10 @@ FStaticMeshFaceTangents SmoothVertex(
 			{
 				FanFace& Candidate = Fan(CandidateIndex);
 				const FStaticMeshTriangle& CandidateTriangle = Triangles[Candidate.FaceIndex];
-				if (!Candidate.Filled && (CandidateTriangle.SmoothingMask & Connected.SmoothingMask) &&
-					SharesSmoothingEdge(Connected, CandidateTriangle))
+				const UBOOL bSmooth = bExplicitNormal
+					? ExplicitNormal.Equals((*CornerNormals)(Candidate.FaceIndex * 3 + Candidate.LinkedVertexIndex), THRESH_NORMALS_ARE_SAME)
+					: (CandidateTriangle.SmoothingMask & Connected.SmoothingMask) != 0;
+				if (!Candidate.Filled && bSmooth && SharesSmoothingEdge(Connected, CandidateTriangle))
 				{
 					Candidate.Filled = TRUE;
 					bChanged = TRUE;
@@ -1156,6 +1160,22 @@ FStaticMeshFaceTangents SmoothVertex(
 			}
 			Basis.Z += Other.Z;
 		}
+	}
+
+	if (bExplicitNormal)
+	{
+		Basis.Z = ExplicitNormal;
+		Basis.X -= Basis.Z * (Basis.Z | Basis.X);
+		if (!Basis.X.Normalize())
+		{
+			Basis.X = (SourceBasis.X - Basis.Z * (Basis.Z | SourceBasis.X)).SafeNormal();
+			if (Basis.X.IsNearlyZero())
+			{
+				Basis.Z.FindBestAxisVectors(Basis.X, Basis.Y);
+			}
+		}
+		Basis.Y = (Basis.Z ^ Basis.X) * (Determinant < 0.0f ? -1.0f : 1.0f);
+		return Basis;
 	}
 
 	Basis.X.Normalize();
@@ -1215,10 +1235,12 @@ INT FindOrAddVertex(
 }
 
 void FStaticMeshRenderData::Build(
-	TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, UStaticMesh* Parent)
+	TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, UStaticMesh* Parent,
+	const TArray<FVector>* CornerNormals)
 {
 	const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)RawTriangles.Lock(LOCK_READ_ONLY);
 	const INT TriangleCount = RawTriangles.GetElementCount();
+	check(!CornerNormals || (CornerNormals->Num() % 3 == 0 && CornerNormals->Num() / 3 == TriangleCount));
 	IndexBuffer.Indices.Empty();
 	WireframeIndexBuffer.Indices.Empty();
 	Edges.Empty();
@@ -1262,7 +1284,7 @@ void FStaticMeshRenderData::Build(
 		INT Indices[3];
 		for (INT Corner = 0; Corner < 3; ++Corner)
 		{
-			Indices[Corner] = FindOrAddVertex(Triangle, Corner, SmoothVertex(Triangles, FaceTangents, TriangleIndex, Corner), Vertices);
+			Indices[Corner] = FindOrAddVertex(Triangle, Corner, SmoothVertex(Triangles, FaceTangents, TriangleIndex, Corner, CornerNormals), Vertices);
 		}
 		if (Indices[0] == Indices[1] || Indices[0] == Indices[2] || Indices[1] == Indices[2])
 		{
@@ -1358,7 +1380,7 @@ void FStaticMeshRenderData::Build(
 	RawTriangles.Unlock();
 }
 
-void UStaticMesh::Build()
+void UStaticMesh::Build(const TArray<TArray<FVector> >* LODCornerNormals)
 {
 	if (GetOutermost()->PackageFlags & PKG_Cooked)
 	{
@@ -1373,7 +1395,8 @@ void UStaticMesh::Build()
 	TArray<FkDOPBuildCollisionTriangle<WORD> > CollisionTriangles;
 	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
 	{
-		LODModels(LODIndex).Build(CollisionTriangles, LODIndex == 0, this);
+		LODModels(LODIndex).Build(CollisionTriangles, LODIndex == 0, this,
+			LODCornerNormals ? &(*LODCornerNormals)(LODIndex) : NULL);
 	}
 	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
 	{

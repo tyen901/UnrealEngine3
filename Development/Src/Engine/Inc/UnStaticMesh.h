@@ -1101,7 +1101,8 @@ public:
 	* @param bRemoveDegenerates	Whether to remove degenerate triangles or keep them
 	*/
 #if UE3_RETAIL_TD
-	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent);
+	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent,
+		const TArray<FVector>* CornerNormals = NULL);
 #else
 	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& kDOPBuildTriangles, UBOOL BuildKDop, class UStaticMesh* Parent, UBOOL bSingleTangentSetOverride, UBOOL bRemoveDegenerates, UBOOL bSilent);
 #endif
@@ -1580,7 +1581,7 @@ public:
 	// UStaticMesh interface.
 
 #if UE3_RETAIL_TD
-	void Build();
+	void Build(const TArray<TArray<FVector> >* LODCornerNormals = NULL);
 	void StripShadowVolumeData();
 	void EndDeferredProcessing();
 #else

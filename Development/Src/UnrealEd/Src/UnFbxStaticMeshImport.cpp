@@ -758,6 +758,8 @@ UStaticMesh* FStaticLodSource::BuildTransientLOD(INT SourceIndex, const UFbxImpo
 UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLOD>& Sources,
 	FFeedbackContext& Warn)
 {
+	TArray<TArray<FVector> > LODCornerNormals;
+	LODCornerNormals.AddZeroed(Sources.Num());
 	for (INT Index = 0; Index < Sources.Num(); ++Index)
 	{
 		const FAuthoredStaticLOD& Input = Sources(Index);
@@ -830,8 +832,7 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 			}
 		}
 		TArray<FStaticMeshTriangle> Triangles;
-		// Retail raw triangles store smoothing masks, not explicit corner tangent bases.
-		if (!AppendStaticTriangles(Node, FALSE, TRUE, NULL, Slots, Triangles) || !Triangles.Num())
+		if (!AppendStaticTriangles(Node, FALSE, TRUE, NULL, Slots, Triangles, &LODCornerNormals(Index)) || !Triangles.Num())
 		{
 			return FALSE;
 		}
@@ -887,7 +888,7 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 			}
 		}
 	}
-	Mesh.Build();
+	Mesh.Build(&LODCornerNormals);
 	for (INT Index = 0; Index < Sources.Num(); ++Index)
 	{
 		const FStaticMeshRenderData& Lod = Mesh.LODModels(Index);
