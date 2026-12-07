@@ -2958,12 +2958,12 @@ class UMaterialInterface : public USurface
 {
 public:
     //## BEGIN PROPS MaterialInterface
-    FStringNoInit PreviewMesh;
-    class UTexture* BakerAlphaTexture;
-    FLOAT BakerAlpha;
-    FLOAT BakerBleedEmissiveAmount;
-    FLOAT BakerBleedBounceAmount;
     FColor BakerColor;
+    FLOAT BakerBleedBounceAmount;
+    FLOAT BakerBleedEmissiveAmount;
+    FLOAT BakerAlpha;
+    class UTexture* BakerAlphaTexture;
+    FStringNoInit PreviewMesh;
     //## END PROPS MaterialInterface
 
     virtual UBOOL GetParameterDesc(FName ParameterName,FString& OutDesc);
