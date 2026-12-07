@@ -17,7 +17,7 @@ inline FString ScriptAssetFilename(const FString& GameDir, const UPackage& Scrip
 inline UBOOL MoveScriptAsset(UObject& Object, UPackage& To)
 {
 	const FString Name = Object.GetName();
-	if (UObject::StaticFindObjectFast(UObject::StaticClass(), &To, Object.GetFName()))
+	if (UObject::StaticFindObjectFast(Object.GetClass(), &To, Object.GetFName(), TRUE))
 	{
 		warnf(NAME_Error, TEXT("Script asset name already occupied: %s.%s"), *To.GetName(), *Name);
 		return FALSE;
@@ -60,9 +60,10 @@ inline UBOOL LoadScriptAssetsForMake(UPackage& Script)
 				continue;
 			else
 			{
-				E.XObject = UObject::StaticFindObject(UObject::StaticClass(), NULL, *Path);
-				if (!E.XObject || E.XObject->GetClass()->GetFName() != E.ClassName ||
-					E.XObject->GetClass()->GetOutermost()->GetFName() != E.ClassPackage)
+				const FString ClassPath = E.ClassPackage.ToString() + TEXT(".") + E.ClassName.ToString();
+				UClass* Class = Cast<UClass>(UObject::StaticFindObject(UClass::StaticClass(), NULL, *ClassPath, TRUE));
+				E.XObject = Class ? UObject::StaticFindObject(Class, NULL, *Path, TRUE) : NULL;
+				if (!E.XObject)
 				{
 					warnf(NAME_Error, TEXT("Missing compiled %s %s required by %s"), *E.ClassName.ToString(), *Path, *File);
 					OK = FALSE;

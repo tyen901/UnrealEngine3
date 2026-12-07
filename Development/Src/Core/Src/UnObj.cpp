@@ -1585,6 +1585,16 @@ void UObject::SerializeNetIndex(FArchive& Ar)
 		Ar << InNetIndex;
 		if (Ar.IsLoading())
 		{
+#if UE3_RETAIL_TD
+			// A packed carrier's indices cannot be installed in a different
+			// editable owner; the native save will assign that owner's indices.
+			if (_Linker && ULinkerLoad::PackedForcedExportResolver &&
+				(_Linker->Summary.PackageFlags & PKG_Cooked) && _Linker->LinkerRoot != GetOutermost())
+			{
+				SetNetIndex(INDEX_NONE);
+				return;
+			}
+#endif
 #if SUPPORTS_SCRIPTPATCH_CREATION
 			//@script patcher
 			if (GIsScriptPatcherActive || _Linker == NULL || _Linker->LinkerRoot == NULL || (_Linker->LinkerRoot->PackageFlags & PKG_Cooked))

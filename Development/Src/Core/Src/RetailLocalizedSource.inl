@@ -9,29 +9,102 @@ struct FLocaleSourceRow
 	INT Index;
 };
 
+struct FLocaleChild
+{
+	INT Parent;
+	FName Name;
+	friend DWORD GetTypeHash(const FLocaleChild& K) { return GetTypeHash(K.Name) ^ (DWORD(K.Parent) * 16777619u); }
+	friend UBOOL operator==(const FLocaleChild& A, const FLocaleChild& B) { return A.Parent == B.Parent && A.Name == B.Name; }
+};
+
 struct FLocaleSourceView
 {
+	struct FNode
+	{
+		FName ClassName, ClassPackage;
+		FLocaleSourceRow Row;
+	};
+	typedef TArray<INT,TInlineAllocator<1> > FChildren;
 	ULinkerLoad* Primary;
-	TMap<FString, FLocaleSourceRow> Rows;
+	TMap<FLocaleChild, FChildren> Children;
+	TArray<FNode> Nodes;
+	TMap<ULinkerLoad*, TArray<INT> > RowIds;
 	TArray<ULinkerLoad*> Layers;
 	TMap<ULinkerLoad*, INT> NetBases;
 	TArray<FLocaleSourceRow> Fallbacks;
+
+	INT Find(INT Parent, FName Name, FName ClassName, FName ClassPackage, UClass* BaseClass = NULL) const
+	{
+		const FChildren* Siblings = Children.Find(FLocaleChild{ Parent, Name });
+		if (Siblings)
+		{
+			for (INT I = 0; I < Siblings->Num(); ++I)
+			{
+				const INT Id = (*Siblings)(I);
+				const FNode& N = Nodes(Id);
+				if (N.Row.Linker && N.ClassName == ClassName && N.ClassPackage == ClassPackage)
+					return Id;
+			}
+			if (BaseClass)
+				for (INT I = 0; I < Siblings->Num(); ++I)
+				{
+					const INT Id = (*Siblings)(I);
+					const FLocaleSourceRow& R = Nodes(Id).Row;
+					UClass* Type = R.Linker ? R.Linker->ResolvePackedExportClass(R.Index) : NULL;
+					if (Type && Type->IsChildOf(BaseClass))
+						return Id;
+				}
+		}
+		return INDEX_NONE;
+	}
+
+	INT ObjectId(UObject* Object) const
+	{
+		if (Object == Primary->LinkerRoot)
+			return INDEX_NONE;
+		if (Object && Object->GetOuter())
+		{
+			const TArray<INT>* Ids = RowIds.Find(Object->GetLinker());
+			if (Ids && Ids->IsValidIndex(Object->GetLinkerIndex()))
+				return (*Ids)(Object->GetLinkerIndex());
+			const INT Parent = ObjectId(Object->GetOuter());
+			const INT Id = Find(Parent, Object->GetFName(), Object->GetClass()->GetFName(),
+				Object->GetClass()->GetOutermost()->GetFName());
+			if (Id != INDEX_NONE)
+				return Id;
+		}
+		return -2; // Not a member of this logical package.
+	}
 
 	void Add(ULinkerLoad* Layer, INT NetBase)
 	{
 		Layers.AddItem(Layer);
 		NetBases.Set(Layer, NetBase);
-		for (INT I = 0; I < Layer->ExportMap.Num(); ++I)
+		TArray<INT>& Ids = RowIds.FindOrAdd(Layer);
+		Ids.Init(-2, Layer->ExportMap.Num());
+		auto Index = [&](auto&& Self, INT I) -> INT
 		{
-			const FString Path = Layer->GetExportPathName(I, TEXT("")).Mid(1);
-			if (!Rows.Find(Path))
+			if (!Ids.IsValidIndex(I) || Ids(I) == -3)
+				appThrowf(TEXT("Invalid export outer in localized source %s"), *Layer->Filename);
+			if (Ids(I) != -2)
+				return Ids(I);
+			Ids(I) = -3;
+			const FObjectExport& E = Layer->ExportMap(I);
+			const INT Parent = E.OuterIndex ? Self(Self, E.OuterIndex - 1) : INDEX_NONE;
+			const FName Type = Layer->GetExportClassName(I), TypePackage = Layer->GetExportClassPackage(I);
+			INT Id = Find(Parent, E.ObjectName, Type, TypePackage);
+			if (Id == INDEX_NONE)
 			{
 				const FLocaleSourceRow Row{ Layer, I };
-				Rows.Set(Path, Row);
+				Id = Nodes.AddItem(FNode{ Type, TypePackage, Row });
+				Children.FindOrAdd(FLocaleChild{ Parent, E.ObjectName }).AddItem(Id);
 				if (Layer != Primary)
 					Fallbacks.AddItem(Row);
 			}
-		}
+			return Ids(I) = Id;
+		};
+		for (INT I = 0; I < Layer->ExportMap.Num(); ++I)
+			Index(Index, I);
 	}
 };
 
@@ -102,9 +175,11 @@ void DetachLocaleSource(ULinkerLoad* Source)
 	}
 	else
 	{
-		for (TMap<FString, FLocaleSourceRow>::TIterator It(View->Rows); It; ++It)
-			if (It.Value().Linker == Source)
-				It.RemoveCurrent();
+		View->RowIds.Remove(Source);
+		View->NetBases.Remove(Source);
+		for (INT I = 0; I < View->Nodes.Num(); ++I)
+			if (View->Nodes(I).Row.Linker == Source)
+				View->Nodes(I).Row.Linker = NULL;
 		for (INT I = View->Fallbacks.Num()-1; I >= 0; --I)
 			if (View->Fallbacks(I).Linker == Source)
 				View->Fallbacks.Remove(I);

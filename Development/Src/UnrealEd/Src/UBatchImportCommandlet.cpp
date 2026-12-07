@@ -45,18 +45,21 @@ struct FPackedInput
 };
 
 // One path node per logical UObject, not one package-sized donor per carrier.
-// Import/export table indices are physical; parent + FName is shared across files.
+// Native UE3 permits distinct classes with the same Outer and FName.
 struct FPackedPathKey
 {
 	INT Parent;
-	FName Name;
+	FName Name, ClassName, ClassPackage;
 	friend UBOOL operator==(const FPackedPathKey& A, const FPackedPathKey& B)
 	{
-		return A.Parent == B.Parent && A.Name == B.Name;
+		return A.Parent == B.Parent && A.Name == B.Name &&
+			A.ClassName == B.ClassName && A.ClassPackage == B.ClassPackage;
 	}
 	friend DWORD GetTypeHash(const FPackedPathKey& Key)
 	{
-		return GetTypeHash(Key.Name) ^ (DWORD(Key.Parent) * 16777619u);
+		DWORD Hash = DWORD(Key.Parent) * 16777619u ^ GetTypeHash(Key.Name);
+		Hash = Hash * 16777619u ^ GetTypeHash(Key.ClassName);
+		return Hash * 16777619u ^ GetTypeHash(Key.ClassPackage);
 	}
 };
 
@@ -65,12 +68,14 @@ struct FPackedBaseUnion
 	struct FNode
 	{
 		FPackedPathKey Key;
-		FName Owner, Type, TypePackage;
+		FName Owner;
 		INT Source = INDEX_NONE, Row = INDEX_NONE;
+		UBOOL Required = FALSE;
 		UObject* Live = NULL;
 	};
 	struct FOwner
 	{
+		INT Standalone = INDEX_NONE;
 		INT Remaining = 0;
 		UPackage* Package = NULL;
 		UObjectReferencer* Pins = NULL;
@@ -90,9 +95,9 @@ struct FPackedBaseUnion
 				It.Value().Pins->RemoveFromRoot();
 	}
 
-	INT Node(INT Parent, FName Name)
+	INT Node(INT Parent, FName Name, FName ClassName, FName ClassPackage)
 	{
-		const FPackedPathKey Key{ Parent, Name };
+		const FPackedPathKey Key{ Parent, Name, ClassName, ClassPackage };
 		if (const INT* Found = Paths.Find(Key))
 			return *Found;
 		FNode New;
@@ -103,7 +108,7 @@ struct FPackedBaseUnion
 		return Id;
 	}
 
-	UBOOL Index(ULinkerLoad& Physical, INT Source, TArray<FPackedInput>& Inputs, const TMap<FName, INT>& Files, const TSet<FName>& Forced)
+	UBOOL Index(ULinkerLoad& Physical, INT Source, TArray<FPackedInput>& Inputs, const TMap<FName, INT>& Files)
 	{
 		FPackedInput& Input = Inputs(Source);
 		// Memoize mixed import/export outer chains, including rejected roots.
@@ -121,38 +126,48 @@ struct FPackedBaseUnion
 			const FObjectResource& Row = Slot > 0
 				? static_cast<const FObjectResource&>(Physical.ExportMap(Slot - 1))
 				: static_cast<const FObjectResource&>(Physical.ImportMap(-Slot - 1));
+			INT Parent = INDEX_NONE;
 			if (Row.OuterIndex)
 			{
-				const INT Parent = Self(Self, Row.OuterIndex);
-				if (Parent != INDEX_NONE)
-					Id = Node(Parent, Row.ObjectName);
+				Parent = Self(Self, Row.OuterIndex);
+				if (Parent == INDEX_NONE)
+					return Id;
 			}
-			else if ((!Files.Find(Row.ObjectName) || !Inputs(*Files.Find(Row.ObjectName)).bScriptArchive) && (Slot < 0 ? Physical.ImportMap(-Slot - 1).ClassName == NAME_Package :
-				Physical.ExportMap(Slot - 1).HasAnyFlags(EF_ForcedExport) && Physical.GetExportClassName(Slot - 1) == NAME_Package))
-				Id = Node(INDEX_NONE, Row.ObjectName);
+			else
+			{
+				const INT* File = Files.Find(Row.ObjectName);
+				if ((File && Inputs(*File).bScriptArchive) ||
+					(Slot > 0 && !Physical.ExportMap(Slot - 1).HasAnyFlags(EF_ForcedExport)))
+					return Id;
+			}
+			const FName ClassName = Slot > 0 ? Physical.GetExportClassName(Slot - 1) : Physical.ImportMap(-Slot - 1).ClassName;
+			FName ClassPackage = Slot > 0 ? Physical.GetExportClassPackage(Slot - 1) : Physical.ImportMap(-Slot - 1).ClassPackage;
+			if (Input.bScriptArchive && ClassPackage == Physical.LinkerRoot->GetFName())
+				ClassPackage = Input.Name;
+			if (Parent != INDEX_NONE || (ClassName == NAME_Package && ClassPackage == NAME_Core))
+				Id = Node(Parent, Row.ObjectName, ClassName, ClassPackage);
 			return Id;
 		};
 		for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
 		{
 			const INT Id = Path(Path, I + 1);
-			if (Id == INDEX_NONE || !Forced.Contains(Nodes(Id).Owner))
+			if (Id == INDEX_NONE)
 				continue;
 			Input.UnionExports.Set(I, Id);
 			FNode& N = Nodes(Id);
-			const FName Type = Physical.GetExportClassName(I);
-			FName TypePackage = Physical.GetExportClassPackage(I);
-			if (Input.bScriptArchive && TypePackage == Physical.LinkerRoot->GetFName())
-				TypePackage = Input.Name;
-			if (N.Source != INDEX_NONE && (N.Type != Type || N.TypePackage != TypePackage))
+			if (N.Row == INDEX_NONE || (Input.bScriptArchive && !Inputs(N.Source).bScriptArchive))
 			{
-				warnf(NAME_Error, TEXT("Conflicting classes for forced asset %s: %s.%s in %s, %s.%s in %s"),
-					*Physical.GetExportPathName(I, NULL, TRUE), *N.TypePackage.ToString(), *N.Type.ToString(),
-					*Inputs(N.Source).Source, *TypePackage.ToString(), *Type.ToString(), *Input.Source);
-				return FALSE;
+				N.Source = Source; N.Row = I;
 			}
-			if (N.Source == INDEX_NONE || (Input.bScriptArchive && !Inputs(N.Source).bScriptArchive))
+			// A physical export may name an imported outer without duplicating its
+			// package row. Only namespace groups can exist without an export payload.
+			for (INT At = Id; At != INDEX_NONE && !Nodes(At).Required; At = Nodes(At).Key.Parent)
 			{
-				N.Source = Source; N.Row = I; N.Type = Type; N.TypePackage = TypePackage;
+				FNode& Ancestor = Nodes(At);
+				Ancestor.Required = TRUE;
+				if (Ancestor.Source == INDEX_NONE && Ancestor.Key.ClassName == NAME_Package &&
+					Ancestor.Key.ClassPackage == NAME_Core)
+					Ancestor.Source = Source;
 			}
 		}
 		for (INT I = 0; I < Imports; ++I)
@@ -164,19 +179,87 @@ struct FPackedBaseUnion
 		return TRUE;
 	}
 
-	void Plan(TArray<FPackedInput>& Inputs, const FString& Destination,
+	void PreferStandaloneRows(ULinkerLoad& Physical, INT Source, INT RootId)
+	{
+		TArray<INT> Cache;
+		Cache.Init(-2, Physical.ExportMap.Num());
+		auto Match = [&](auto&& Self, INT Row) -> INT
+		{
+			INT& Id = Cache(Row);
+			if (Id != -2)
+				return Id;
+			Id = INDEX_NONE;
+			const FObjectExport& Export = Physical.ExportMap(Row);
+			if (Export.OuterIndex < 0 || (!Export.OuterIndex && Export.HasAnyFlags(EF_ForcedExport)))
+				return Id;
+			const INT Parent = Export.OuterIndex ? Self(Self, Export.OuterIndex - 1) : RootId;
+			if (Parent != INDEX_NONE)
+			{
+				const FPackedPathKey Key{Parent, Export.ObjectName, Physical.GetExportClassName(Row),
+					Physical.GetExportClassPackage(Row)};
+				if (const INT* Found = Paths.Find(Key))
+				{
+					Id = *Found;
+					FNode& N = Nodes(Id);
+					if (N.Required)
+					{
+						N.Source = Source;
+						N.Row = Row;
+					}
+				}
+			}
+			return Id;
+		};
+		for (INT I = 0; I < Physical.ExportMap.Num(); ++I)
+			Match(Match, I);
+	}
+
+	UBOOL Plan(TArray<FPackedInput>& Inputs, const FString& Destination,
 		TMap<FName, FString>& AuthoredFiles, TMap<FName, FString>& PhysicalFiles)
 	{
-		TSet<FName> Standalone;
-		for (TMap<FName, FString>::TConstIterator It(AuthoredFiles); It; ++It)
-			Standalone.Add(It.Key());
+		// Only reopen the tables of real owners that also have embedded copies.
+		// A file's existence says nothing about which exact typed exports it owns.
+		for (INT I = 0; I < Inputs.Num(); ++I)
+		{
+			FPackedInput& Input = Inputs(I);
+			if (!Input.Destination.Len())
+				continue;
+			const FPackedPathKey Key{INDEX_NONE, Input.Name, NAME_Package, NAME_Core};
+			const INT* RootId = Paths.Find(Key);
+			if (!RootId || Nodes(*RootId).Source == INDEX_NONE)
+				continue;
+			UObject::BeginLoad();
+			ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Input.Source, LOAD_NoVerify | LOAD_Quiet, NULL, NULL);
+			UObject::EndLoad();
+			if (!Linker)
+				return FALSE;
+			PreferStandaloneRows(*Linker, I, *RootId);
+			UObject::ResetLoaders(Linker->LinkerRoot);
+			FOwner& Owner = Owners.FindOrAdd(Input.Name);
+			Owner.Standalone = I;
+			Owner.File = Input.Destination;
+			Nodes(*RootId).Source = I;
+			Nodes(*RootId).Row = INDEX_NONE; // the real LinkerRoot, not an export slot
+			Input.ForcedOwners.Add(Input.Name);
+		}
 		for (INT I = 0; I < Nodes.Num(); ++I)
 		{
 			FNode& N = Nodes(I);
-			if (Standalone.Contains(N.Owner))
-				N.Source = INDEX_NONE;
 			if (N.Source == INDEX_NONE)
 				continue;
+			if (FOwner* Owner = Owners.Find(N.Owner))
+				if (Owner->Standalone != INDEX_NONE)
+				{
+					if (N.Source != Owner->Standalone && !Inputs(N.Source).ForcedOwners.Contains(N.Owner))
+					{
+						// Hydrate supplemental rows in the same native load component;
+						// the real owner's normal SavePackage/SaveWorld writes once.
+						Inputs(N.Source).ForcedOwners.Add(N.Owner);
+						Inputs(N.Source).Dependencies.AddUniqueItem(Owner->Standalone);
+						Inputs(Owner->Standalone).Dependencies.AddUniqueItem(N.Source);
+					}
+					continue;
+				}
 			Inputs(N.Source).ForcedOwners.Add(N.Owner);
 			if (N.Key.Parent == INDEX_NONE)
 			{
@@ -211,6 +294,7 @@ struct FPackedBaseUnion
 				++Owners.Find(*It)->Remaining;
 		}
 		Paths.Empty(); // The runtime works directly in the physical row tables.
+		return TRUE;
 	}
 
 	UPackage* Root(FName Name)
@@ -221,6 +305,8 @@ struct FPackedBaseUnion
 			UPackage* Live = FindObject<UPackage>(NULL, *Name.ToString());
 			return Live && Live->IsFullyLoaded() ? Live : UObject::LoadPackage(NULL, *Owner.File, LOAD_Quiet);
 		}
+		if (Owner.Standalone != INDEX_NONE)
+			return UObject::CreatePackage(NULL, *Name.ToString());
 		if (!Owner.Pins)
 		{
 			Owner.Package = UObject::CreatePackage(NULL, *Name.ToString());
@@ -240,10 +326,18 @@ struct FPackedBaseUnion
 			return N.Live;
 		if (N.Key.Parent == INDEX_NONE)
 			return Root(N.Owner);
-		if (ULinkerLoad* Physical = Donors.FindRef(N.Source))
-			return Physical->CreatePackedExport(N.Row);
+		if (N.Row != INDEX_NONE)
+			if (ULinkerLoad* Physical = Donors.FindRef(N.Source))
+				return Physical->CreatePackedExport(N.Row);
 		UObject* Outer = Object(N.Key.Parent);
-		return Outer ? UObject::StaticFindObjectFast(UObject::StaticClass(), Outer, N.Key.Name) : NULL;
+		if (!Outer)
+			return NULL;
+		if (N.Required && N.Row == INDEX_NONE && N.Key.ClassName == NAME_Package && N.Key.ClassPackage == NAME_Core)
+			return UObject::CreatePackage(Outer, *N.Key.Name.ToString());
+		UObject* ClassPackage = UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, N.Key.ClassPackage, TRUE);
+		UClass* Class = ClassPackage ? Cast<UClass>(UObject::StaticFindObjectFast(UClass::StaticClass(),
+			ClassPackage, N.Key.ClassName, TRUE)) : NULL;
+		return Class ? UObject::StaticFindObjectFast(Class, Outer, N.Key.Name, TRUE) : NULL;
 	}
 
 	void Retain(ULinkerLoad& Linker, INT Index, UObject* Object)
@@ -254,6 +348,8 @@ struct FPackedBaseUnion
 		{
 			FNode& N = Nodes(*Id);
 			FOwner& Owner = *Owners.Find(N.Owner);
+			if (Owner.Standalone != INDEX_NONE)
+				return;
 			Owner.Bound.AddItem(*Id);
 			Owner.Pins->ReferencedObjects.AddItem(Object);
 			N.Live = Object;
@@ -263,7 +359,7 @@ struct FPackedBaseUnion
 	UBOOL Finish(FName Name)
 	{
 		FOwner& Owner = *Owners.Find(Name);
-		if (--Owner.Remaining)
+		if (--Owner.Remaining || Owner.Standalone != INDEX_NONE)
 			return TRUE;
 		Owner.Package->PackageFlags &= ~PKG_ServerSideOnly;
 		Owner.Package->MarkAsFullyLoaded();
@@ -296,7 +392,8 @@ UBOOL ResolvePackedUnionExport(ULinkerLoad& Physical, INT Index, UObject*& Resol
 		return FALSE;
 	Resolved = Union->Object(*Id);
 	if (!Resolved)
-		warnf(NAME_Error, TEXT("Cannot resolve forced owner export %s in %s"), *Physical.GetExportPathName(Index, NULL, TRUE), *Physical.Filename);
+		warnf(NAME_Error, TEXT("Cannot resolve forced export %d (%s %s.%s) in %s"), Index + 1,
+			*Node.Key.ClassName.ToString(), *Node.Owner.ToString(), *Node.Key.Name.ToString(), *Physical.Filename);
 	return TRUE;
 }
 
@@ -312,7 +409,7 @@ ULinkerLoad* OpenPackedArchive(const FPackedInput& Input, DWORD Flags)
 		*Input.Source, Flags | LOAD_NoVerify);
 }
 
-UBOOL CollectPackedOwners(ULinkerLoad& Linker, TSet<FName>* References, TSet<FName>& Forced)
+UBOOL CollectPackedOwners(ULinkerLoad& Linker, TSet<FName>* References, TSet<FName>* Forced)
 {
 	if (References)
 		for (INT I = 0; I < Linker.ImportMap.Num(); ++I)
@@ -332,7 +429,8 @@ UBOOL CollectPackedOwners(ULinkerLoad& Linker, TSet<FName>* References, TSet<FNa
 			bHasPhysicalExports = TRUE;
 		else if (Linker.GetExportClassName(I) == NAME_Package)
 		{
-			Forced.Add(Export.ObjectName);
+			if (Forced)
+				Forced->Add(Export.ObjectName);
 			if (References)
 				References->Add(Export.ObjectName);
 		}
@@ -465,12 +563,9 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	}
 
 	UBOOL ValidInventory = TRUE;
-	TArray<TSet<FName> > References, Forced;
+	TArray<TSet<FName> > References;
 	for (INT I = 0; I < Inputs.Num(); ++I)
-	{
 		new(References) TSet<FName>;
-		new(Forced) TSet<FName>;
-	}
 	for (INT I = 0; I < Inputs.Num(); ++I)
 	{
 		FPackedInput& Input = Inputs(I);
@@ -492,8 +587,8 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		}
 		else if (Input.Language == NAME_None)
 		{
-			const UBOOL bHasPhysicalExports = CollectPackedOwners(*Linker, &References(I), Forced(I));
-			ValidInventory &= Union.Index(*Linker, I, Inputs, Owners, Forced(I));
+			const UBOOL bHasPhysicalExports = CollectPackedOwners(*Linker, &References(I), NULL);
+			ValidInventory &= Union.Index(*Linker, I, Inputs, Owners);
 			if (!Input.bScriptArchive && (bHasPhysicalExports || (Input.Flags & PKG_ContainsMap)))
 			{
 				Input.Destination = DestinationRoot * (Input.Relative.GetBaseFilename(FALSE) +
@@ -505,7 +600,7 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 		else
 		{
 			TSet<FName> OwnersInLocale;
-			CollectPackedOwners(*Linker, NULL, OwnersInLocale);
+			CollectPackedOwners(*Linker, NULL, &OwnersInLocale);
 			for (TSet<FName>::TConstIterator Owner(OwnersInLocale); Owner; ++Owner)
 				Input.LocalizedOwners.AddItem(*Owner);
 		}
@@ -514,7 +609,8 @@ UBOOL PlanPackedInputs(FString SourceRoot, const FString& DestinationRoot,
 	if (!ValidInventory)
 		return FALSE;
 
-	Union.Plan(Inputs, DestinationRoot, AuthoredFiles, PhysicalFiles);
+	if (!Union.Plan(Inputs, DestinationRoot, AuthoredFiles, PhysicalFiles))
+		return FALSE;
 	TArray<INT> Seen;
 	Seen.AddZeroed(Inputs.Num());
 	for (INT I = 0; I < Inputs.Num(); ++I)
@@ -703,7 +799,7 @@ UBOOL ResolvePackedCanonicalExport(ULinkerLoad& Physical, INT Index, UObject*& R
 		if (const FPackedInput* Input = GPackedBaseUnion->Loading.FindRef(&Physical))
 			if (Input->UnionExports.Find(Index))
 				return ResolvePackedUnionExport(Physical, Index, Resolved);
-	if (!GPackedCanonicalFiles)
+	if (!GPackedCanonicalFiles || !Physical.ExportMap(Index).HasAnyFlags(EF_ForcedExport))
 		return FALSE;
 	INT Root = Index;
 	for (INT Depth = 0; Depth < Physical.ExportMap.Num(); ++Depth)
@@ -859,13 +955,31 @@ void LocaleOwners(const FPackedInput& Input, TSet<FName>& Names)
 		Names.Add(LocaleOwnerName(Input.LocalizedOwners(I), Input.Language));
 }
 
+struct FPackedLocaleAssetKey
+{
+	UObject* Outer;
+	FName Name, ClassPackage, Class;
+
+	friend UBOOL operator==(const FPackedLocaleAssetKey& A, const FPackedLocaleAssetKey& B)
+	{
+		return A.Outer == B.Outer && A.Name == B.Name &&
+			A.ClassPackage == B.ClassPackage && A.Class == B.Class;
+	}
+
+	friend DWORD GetTypeHash(const FPackedLocaleAssetKey& Key)
+	{
+		return PointerHash(Key.Outer) ^ GetTypeHash(Key.Name) ^
+			(GetTypeHash(Key.ClassPackage) * 16777619u) ^ (GetTypeHash(Key.Class) * 31u);
+	}
+};
+
 struct FPackedLocaleOwner
 {
 	UPackage* Package = NULL;
 	UObjectReferencer* Pins = NULL;
 	FFilename File;
 	DWORD Flags = 0;
-	TMap<FString, FName> Sources;
+	TMap<FPackedLocaleAssetKey, FName> Sources;
 };
 
 struct FPackedLocaleState
@@ -989,9 +1103,9 @@ UBOOL PlaceLocaleExport(ULinkerLoad& Physical, INT Index, UObject*& Parent)
 			return TRUE;
 		}
 		const FString Group = Parent == Root ? FString() : Parent->GetPathName(Root);
-		const FName Name = Physical.ExportMap(Index).ObjectName;
-		const FString Path = Group + TEXT(".") + Name.ToString();
-		const FName* Prior = Owner->Sources.Find(Path);
+		const FPackedLocaleAssetKey Key{ Parent, Physical.ExportMap(Index).ObjectName,
+			Physical.GetExportClassPackage(Index), Physical.GetExportClassName(Index) };
+		const FName* Prior = Owner->Sources.Find(Key);
 		if (Prior && *Prior != Load.Input.Name)
 		{
 			// A second physical source is not evidence that its payload is identical.
@@ -1008,7 +1122,7 @@ UBOOL PlaceLocaleExport(ULinkerLoad& Physical, INT Index, UObject*& Parent)
 			++Load.ContextualAssets;
 		}
 		else if (!Prior)
-			Owner->Sources.Set(Path, Load.Input.Name);
+			Owner->Sources.Set(Key, Load.Input.Name);
 	}
 	return TRUE;
 }

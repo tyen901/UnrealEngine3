@@ -3267,11 +3267,14 @@ UBOOL ULinkerLoad::VerifyImportInner(INT ImportIndex, FString& WarningSuffix)
 #if UE3_RETAIL_TD
 			if (FLocaleSourceView* View = LocaleSourceView(Import.SourceLinker))
 			{
-				const FString Path = GetImportPathName(ImportIndex).Mid(Top->ObjectName.ToString().Len() + 1);
-				const FLocaleSourceRow* Row = View->Rows.Find(Path);
-				if (Row && Row->Linker->GetExportClassName(Row->Index) == Import.ClassName &&
-					Row->Linker->GetExportClassPackage(Row->Index) == Import.ClassPackage &&
-					(Row->Linker->ExportMap(Row->Index).ObjectFlags & RF_Public))
+				const FObjectImport& ParentImport = ImportMap(-Import.OuterIndex - 1);
+				if (ParentImport.SourceIndex == INDEX_NONE && ParentImport.OuterIndex != ROOTPACKAGE_INDEX)
+					return TRUE; // An unresolved nested outer is not the top-level package.
+				const INT Parent = ParentImport.SourceIndex == INDEX_NONE ? INDEX_NONE :
+					(*View->RowIds.Find(Import.SourceLinker))(ParentImport.SourceIndex);
+				const INT Id = View->Find(Parent, Import.ObjectName, Import.ClassName, Import.ClassPackage);
+				const FLocaleSourceRow* Row = Id == INDEX_NONE ? NULL : &View->Nodes(Id).Row;
+				if (Row && (Row->Linker->ExportMap(Row->Index).ObjectFlags & RF_Public))
 				{
 					Import.SourceLinker = Row->Linker;
 					Import.SourceIndex = Row->Index;
@@ -3578,16 +3581,15 @@ UObject* ULinkerLoad::Create( UClass* ObjectClass, FName ObjectName, UObject* Ou
 #if UE3_RETAIL_TD
 	if (FLocaleSourceView* View = LocaleSourceView(this))
 	{
-		const FString OuterPath = Outer == View->Primary->LinkerRoot ? FString() : Outer->GetPathName(View->Primary->LinkerRoot);
-		const FString Path = OuterPath.Len() ? OuterPath + (Outer->IsA(UPackage::StaticClass()) ? TEXT(".") : SUBOBJECT_DELIMITER) + ObjectName.ToString() : ObjectName.ToString();
-		if (const FLocaleSourceRow* Row = View->Rows.Find(Path))
+		const INT Parent = View->ObjectId(Outer);
+		const INT Id = View->Find(Parent, ObjectName, ObjectClass->GetFName(), ObjectClass->GetOutermost()->GetFName(), ObjectClass);
+		if (Id != INDEX_NONE)
 		{
-			UClass* Type = Row->Linker->ResolvePackedExportClass(Row->Index);
-			if (Type && Type->IsChildOf(ObjectClass))
-				return (LoadFlags & LOAD_Verify) ? INVALID_OBJECT : Row->Linker->CreateExport(Row->Index);
+			const FLocaleSourceRow& Row = View->Nodes(Id).Row;
+			return (LoadFlags & LOAD_Verify) ? INVALID_OBJECT : Row.Linker->CreateExport(Row.Index);
 		}
 		if (Checked)
-			appThrowf(TEXT("Cannot load %s %s from %s"), *ObjectClass->GetName(), *Path, *Filename);
+			appThrowf(TEXT("Cannot load %s %s.%s from %s"), *ObjectClass->GetName(), *Outer->GetPathName(), *ObjectName.ToString(), *Filename);
 		return NULL;
 	}
 #endif
@@ -3991,14 +3993,10 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		if (FLocaleSourceView* View = LocaleSourceView(this))
 			if (View->Primary != this)
 			{
-				const FLocaleSourceRow* Winner = View->Rows.Find(GetExportPathName(Index, TEXT("")).Mid(1));
-				if (Winner && Winner->Linker != this)
-				{
-					if (Winner->Linker->GetExportClassName(Winner->Index) != GetExportClassName(Index) ||
-						Winner->Linker->GetExportClassPackage(Winner->Index) != GetExportClassPackage(Index))
-						appThrowf(TEXT("Localized export class differs: %s"), *GetExportPathName(Index));
-					return Winner->Linker->CreateExport(Winner->Index);
-				}
+				const INT Id = (*View->RowIds.Find(this))(Index);
+				const FLocaleSourceRow& Winner = View->Nodes(Id).Row;
+				if (Winner.Linker && Winner.Linker != this)
+					return Winner.Linker->CreateExport(Winner.Index);
 			}
 		if (PackedScriptExportResolver)
 		{
@@ -4006,7 +4004,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			if (PackedScriptExportResolver(*this, Index, Resolved))
 				return Resolved;
 		}
-		if (PackedForcedExportResolver && !GIsEditor && (Summary.PackageFlags & PKG_Cooked) && Export.HasAnyFlags(EF_ForcedExport))
+		if (PackedForcedExportResolver && !GIsEditor && (Summary.PackageFlags & PKG_Cooked))
 		{
 			UObject* Resolved = NULL;
 			if (PackedForcedExportResolver(*this, Index, Resolved))
