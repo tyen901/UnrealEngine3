@@ -2208,15 +2208,13 @@ UBOOL UMaterialInstance::IsReadyForFinishDestroy()
 
 void UMaterialInstance::FinishDestroy()
 {
-	if(!GIsUCCMake&&!HasAnyFlags(RF_ClassDefaultObject))
+	// An instance can cross editor/game load contexts before it is collected.
+	for (INT Index = 0; Index < ARRAY_COUNT(Resources); ++Index)
 	{
-		BeginCleanup(Resources[0]);
-		if(GIsEditor)
+		if (FMaterialInstanceResource* Resource = Resources[Index])
 		{
-			BeginCleanup(Resources[1]);
-#if !UE3_RETAIL_TD
-			BeginCleanup(Resources[2]);
-#endif
+			Resources[Index] = NULL;
+			BeginCleanup(Resource);
 		}
 	}
 
