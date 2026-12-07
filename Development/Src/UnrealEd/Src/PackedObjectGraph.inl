@@ -236,6 +236,11 @@ public:
 		}
 		if (!BindCrossLevelTables(Warn))
 			return FALSE;
+		// The package cache still maps these names to their cooked donors.
+		// The reconstructed roots are new, complete graphs, not partial disk loads.
+		for (INT I = 0; I < Packages.Num(); ++I)
+			if (!OverlayRoots.Contains(Packages(I).Editable))
+				Packages(I).Editable->MarkAsFullyLoaded();
 		Entries.Empty(); // Input records are owned by the caller and need not outlive Build.
 		return TRUE;
 	}

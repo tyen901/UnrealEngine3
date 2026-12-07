@@ -692,8 +692,16 @@ UBOOL AuthorPackedCohort(const TArray<FPackedInput>& Inputs, const TArray<INT>& 
 		}
 		else
 			Saved = UObject::SavePackage(Pair.Editable, NULL, RF_Public | RF_Standalone, *Input.Destination, GWarn);
-		if (!Saved || !GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
+		if (!Saved)
+		{
+			warnf(NAME_Error, TEXT("Cannot save editable package %s from %s"), *Input.Destination, *Input.Source);
 			return FALSE;
+		}
+		if (!GPackageFileCache->CachePackage(*Input.Destination, TRUE, FALSE))
+		{
+			warnf(NAME_Error, TEXT("Cannot register editable package %s"), *Input.Destination);
+			return FALSE;
+		}
 		warnf(TEXT("Saved editable %s"), *Input.Destination);
 	}
 	for (INT I = 0; I < Donors.Num(); ++I)
