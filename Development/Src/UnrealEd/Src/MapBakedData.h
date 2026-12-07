@@ -206,7 +206,8 @@ struct FLightingDomains
 			FStaticMeshComponentLODInfo& L = Mesh->LODData(I);
 			FLightMap1D* Light = L.LightMap ? L.LightMap->GetLightMap1D() : NULL;
 			if (!Light && !L.ShadowVertexBuffers.Num()) continue;
-			if (!Mesh->StaticMesh || !Mesh->StaticMesh->LODModels.IsValidIndex(I)) return FALSE;
+			// Native LODData retains these bytes, but a detached component has no vertices to remap.
+			if (!Mesh->StaticMesh || !Mesh->StaticMesh->LODModels.IsValidIndex(I)) continue;
 			const FStaticMeshRenderData& LOD = Mesh->StaticMesh->LODModels(I);
 			FVertexOrder* Order = Orders.Find(&LOD);
 			if (!Order)
