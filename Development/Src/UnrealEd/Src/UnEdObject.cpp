@@ -872,6 +872,27 @@ static const TCHAR* ImportProperties(
 						// if we had the class, find the archetype
 						// @fixme ronp subobjects: this _may_ need StaticLoadObject, but there is currently a bug in StaticLoadObject that it can't take a non-package pathname properly
 						Archetype = UObject::StaticFindObject(ArchetypeClass, ANY_PACKAGE, *Refs(1));
+						if (!Archetype && ComponentOwnerClass && ArchetypeClass->IsChildOf(UComponent::StaticClass()))
+						{
+							for (UClass* Owner = ComponentOwnerClass; Owner && !Archetype; Owner = Owner->GetSuperClass())
+							{
+								UObject* Defaults = Owner->GetDefaultObject();
+								if (!Defaults || Refs(1) != Defaults->GetPathName() + TEXT(".") + TemplateName.ToString())
+								{
+									continue;
+								}
+								for (UClass* DeclaringClass = Owner; DeclaringClass && !Archetype;
+									DeclaringClass = DeclaringClass->GetSuperClass())
+								{
+									Archetype = UObject::StaticFindObjectFast(ArchetypeClass, DeclaringClass->GetDefaultObject(), TemplateName, TRUE);
+									if (Archetype && Archetype->GetClass() != ArchetypeClass)
+									{
+										Archetype = NULL;
+										break;
+									}
+								}
+							}
+						}
 					}
 				}
 				else
@@ -1526,16 +1547,18 @@ static const TCHAR* ImportProperties(
 	{
 		check(GIsEditor);
 		ABrush* Actor = (ABrush*)DestData;
-		check(Actor->BrushComponent);
-		if( Actor->IsStatic() )
+		if (!Actor->BrushComponent || !Actor->Brush)
 		{
-			// Prepare static brush.
+			Warn->Logf(NAME_Error, TEXT("Could not resolve the imported brush and component for %s"), *Actor->GetPathName());
+			return NULL;
+		}
+		if (Actor->IsStatic() && !Actor->IsAVolume())
+		{
 			Actor->SetFlags       ( RF_NotForClient | RF_NotForServer );
 			Actor->Brush->SetFlags( RF_NotForClient | RF_NotForServer );
 		}
-		else
+		else if (!Actor->IsStatic())
 		{
-			// Prepare moving brush.
 			FBSPOps::csgPrepMovingBrush( Actor );
 		}
 	}
