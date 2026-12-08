@@ -275,9 +275,16 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	Text.Empty();
 	if (!FinalizeObjects(Imported) || Errors != GWarn->Errors.Num())
 		return 1;
+	// The exchange declarations, not the flags of objects from an older
+	// version of this destination, are the authoritative asset roots. Save
+	// also follows native references from those roots (including typed bulk).
+	TMap<UPackage*, TArray<UObject*> > Roots;
+	for (INT I = 0; I < Imported.Num(); ++I)
+		Roots.FindOrAdd(Imported(I)->GetOutermost()).AddItem(Imported(I));
 	for (TMap<FString,UPackage*>::TIterator It(Outputs); It; ++It)
 	{
-		if (!SavePackage(It.Value(), NULL, RF_Standalone | RF_Public, *It.Key(), GWarn)) return 1;
+		TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), Roots.Find(It.Value()));
+		if (!SavePackage(It.Value(), NULL, 0, *It.Key(), GWarn)) return 1;
 		GPackageFileCache->CachePackage(*It.Key(), TRUE, FALSE);
 		warnf(TEXT("Saved editable package %s"), *It.Key());
 	}
