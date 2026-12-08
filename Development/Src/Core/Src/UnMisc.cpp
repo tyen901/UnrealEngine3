@@ -4754,12 +4754,16 @@ void appCheckIniForOutdatedness( const TCHAR* GeneratedIniFile, const TCHAR* Def
 			bForceRegenerate = TRUE;
 		}
 
-		// Regenerate the file.
+		// Workers started with -noini share a stage, not writable generated
+		// files. Keep the normal inherited/default/user merge in this process.
+		const UBOOL bReadOnly = ParseParam(appCmdLine(), TEXT("NOINI"));
+		FConfigFile* Effective = &GeneratedConfigFile;
 		if( bForceRegenerate )
 		{
 			// overwrite the GeneratedFile with the Default data PLUS the default data's timestamps which it has
+			Effective = &DefaultConfigFile;
 			DefaultConfigFile.Dirty = TRUE;
-			DefaultConfigFile.Write( GeneratedIniFile );
+			if (!bReadOnly) DefaultConfigFile.Write(GeneratedIniFile);
 		}
 		else if( bShouldUpdate )
 		{
@@ -4790,12 +4794,20 @@ void appCheckIniForOutdatedness( const TCHAR* GeneratedIniFile, const TCHAR* Def
 			}
 
 			GeneratedConfigFile.Dirty = TRUE;
-			GeneratedConfigFile.Write( GeneratedIniFile );
+			if (!bReadOnly) GeneratedConfigFile.Write(GeneratedIniFile);
 		}
 
-		// after this has run we are guaranteed to have the correct generated .ini files 
-		// so we need to load them up into the GlobalConfigManager
-		GConfig->LoadFile( GeneratedIniFile, &DefaultConfigFile );
+		if (bReadOnly)
+		{
+			if (Effective == &GeneratedConfigFile && !Effective->Num()) Effective = &DefaultConfigFile;
+			Effective->OverrideFromCommandline(GeneratedIniFile);
+			Effective->NoSave = TRUE;
+			GConfig->SetFile(GeneratedIniFile, Effective);
+		}
+		else
+		{
+			GConfig->LoadFile(GeneratedIniFile, &DefaultConfigFile);
+		}
 	}
 }
 
@@ -5813,32 +5825,67 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 }
 
 
-/**
- * Performs periodic cleaning of the cache
- * @param bForceDeleteDownloadCache If TRUE, the entire autodownload cache will be cleared
- */
+namespace
+{
+// UnDownload stores packages as <32 hex GUID><CacheExt>; appCreateTempFilename
+// uses a four-or-more-digit hex counter + ".tmp". Other files are not ours.
+UBOOL IsCacheHexName(const FString& Name, INT MinLength, INT MaxLength)
+{
+	if (Name.Len() < MinLength || Name.Len() > MaxLength) return FALSE;
+	for (INT I = 0; I < Name.Len(); ++I)
+	{
+		const TCHAR C = appToUpper(Name[I]);
+		if (!appIsDigit(C) && !(C >= TEXT('A') && C <= TEXT('F'))) return FALSE;
+	}
+	return TRUE;
+}
+
+UBOOL HasDownloadCache(const USystem& System)
+{
+	FString Dir = System.CachePath;
+	Dir.Trim();
+	Dir.TrimTrailing();
+	if (Dir.IsEmpty() || Dir.InStr(TEXT("*")) != INDEX_NONE || Dir.InStr(TEXT("?")) != INDEX_NONE ||
+		System.CacheExt.Len() < 2 || System.CacheExt[0] != TEXT('.')) return FALSE;
+	for (INT I = 1; I < System.CacheExt.Len(); ++I)
+		if (!appIsAlnum(System.CacheExt[I])) return FALSE;
+	// Empty, dot, parent and volume roots must never select the process directory.
+	FString Normal = Dir;
+	FPackageFileCache::NormalizePathSeparators(Normal);
+	while (Normal.Len() && Normal.EndsWith(PATH_SEPARATOR)) Normal = Normal.LeftChop(1);
+	const FString Leaf = FFilename(Normal).GetCleanFilename();
+	if (!Leaf.Len() || Leaf == TEXT(".") || Leaf == TEXT("..") || Leaf.EndsWith(TEXT(":"))) return FALSE;
+	FString Base(appBaseDir());
+	FPackageFileCache::NormalizePathSeparators(Base);
+	while (Base.Len() && Base.EndsWith(PATH_SEPARATOR)) Base = Base.LeftChop(1);
+	return appStricmp(*appConvertRelativePathToFull(Normal), *Base) != 0;
+}
+}
+
 void USystem::PerformPeriodicCacheCleanup(UBOOL bForceDeleteDownloadCache)
 {
-	TArray<FString> TempFiles; 
-	// if we desired, delete ALL files in the cache
+	if (!HasDownloadCache(*this)) return;
+
+	TArray<FString> Files;
+	GFileManager->FindFiles(Files, *(CachePath * TEXT("*.tmp")), TRUE, FALSE);
+	for (INT I = 0; I < Files.Num(); ++I)
+	{
+		if (IsCacheHexName(FFilename(Files(I)).GetBaseFilename(), 4, 8))
+			GFileManager->Delete(*(CachePath * Files(I)));
+	}
 	if (bForceDeleteDownloadCache)
 	{
-		GFileManager->FindFiles(TempFiles, *(CachePath * TEXT("*.*")), TRUE, FALSE);
+		Files.Empty();
+		GFileManager->FindFiles(Files, *(CachePath * TEXT("*") + CacheExt), TRUE, FALSE);
+		for (INT I = 0; I < Files.Num(); ++I)
+			if (IsCacheHexName(FFilename(Files(I)).GetBaseFilename(), 32, 32))
+				GFileManager->Delete(*(CachePath * Files(I)));
+		GFileManager->Delete(*(CachePath * TEXT("Cache.ini")));
 	}
-	// otherwise, just find any .tmp files in the cache directory
 	else
 	{
-	GFileManager->FindFiles(TempFiles, *(CachePath * TEXT("*.tmp")), TRUE, FALSE);
+		CleanCache(MaxStaleCacheSize * 1024 * 1024, StaleCacheDays * 60 * 60 * 24);
 	}
-
-	// and delete them
-	for (INT FileIndex = 0; FileIndex < TempFiles.Num(); FileIndex++)
-	{
-		GFileManager->Delete(*(CachePath * TempFiles(FileIndex)));
-	}
-
-	// now clean old cache files until we get down to MaxStaleCacheSize (converting days to seconds)
-	CleanCache(MaxStaleCacheSize * 1024 * 1024, StaleCacheDays * 60 * 60 * 24);
 }
 
 /**
@@ -5935,17 +5982,19 @@ struct FCacheInfo
  */
 void USystem::CleanCache(INT MaxSize, DOUBLE ExpirationSeconds)
 {
-	// first, find all of the cache files
+	if (!HasDownloadCache(*this)) return;
+	// Only the GUID filenames produced by the downloader are eligible.
 	TArray<FString> CacheFiles;
-	GFileManager->FindFiles(CacheFiles, *(GSys->CachePath * TEXT("*") + GSys->CacheExt), TRUE, FALSE);
+	GFileManager->FindFiles(CacheFiles, *(CachePath * TEXT("*") + CacheExt), TRUE, FALSE);
 
 	// build a full view of the cache
 	TArray<FCacheInfo> Cache;
 	INT TotalCacheSize = 0;
 	for (INT FileIndex = 0; FileIndex < CacheFiles.Num(); FileIndex++)
 	{
+		if (!IsCacheHexName(FFilename(CacheFiles(FileIndex)).GetBaseFilename(), 32, 32)) continue;
 		// get how old the file is
-		FString Filename = GSys->CachePath * CacheFiles(FileIndex);
+		FString Filename = CachePath * CacheFiles(FileIndex);
 		DOUBLE Age = GFileManager->GetFileAgeSeconds(*Filename);
 
 		// we only care about files older than ExpirationSeconds
@@ -5967,11 +6016,11 @@ void USystem::CleanCache(INT MaxSize, DOUBLE ExpirationSeconds)
 
 	// now delete files until we get <= MaxSize
 	INT DeleteIndex = 0;
-	while (TotalCacheSize > MaxSize)
+	while (DeleteIndex < Cache.Num() && TotalCacheSize > MaxSize)
 	{
 		// delete the next file to be deleted
 		FCacheInfo& CacheInfo = Cache(DeleteIndex++);
-		GFileManager->Delete(*CacheInfo.Name);
+		if (!GFileManager->Delete(*CacheInfo.Name)) continue;
 
 		// update the total cache size
 		TotalCacheSize -= CacheInfo.Size;
