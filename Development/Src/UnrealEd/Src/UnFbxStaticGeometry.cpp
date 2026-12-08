@@ -37,12 +37,9 @@ void GetMeshUVSets(const ufbx_mesh& Mesh, TArray<const ufbx_vertex_vec2*>& UVs, 
 	for (size_t Index = 0; Index < Mesh.uv_sets.count; ++Index)
 	{
 		const ufbx_uv_set& Set = Mesh.uv_sets.data[Index];
-		const FString Name(UTF8_TO_TCHAR(Set.name.data));
-		if (!Names.ContainsItem(Name))
-		{
-			Names.AddItem(Name);
-			UVs.AddItem(&Set.vertex_uv);
-		}
+		// UV layers have independent indices even when their display names repeat.
+		Names.AddItem(UTF8_TO_TCHAR(Set.name.data));
+		UVs.AddItem(&Set.vertex_uv);
 	}
 	const INT NamedChannels = 4;
 	for (INT Channel = 0; Channel < NamedChannels; ++Channel)
