@@ -74,13 +74,25 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 	TMap<FString,UPackage*> Packages;
 	UBOOL OK = TRUE;
 	{
-		// Only the physical source-reader process uses cooked forced-export resolution.
-		// The editor's regular lookup would search an uncooked install by canonical name.
-		TGuardValue<UBOOL> ReadCooked(GIsEditor, FALSE);
+		// Capture the editor load context in the linker before switching the
+		// selected carrier to cooked forced-export resolution.
 		UObject::BeginLoad();
 		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Physical, LOAD_NoVerify, NULL, NULL);
+		TGuardValue<UBOOL> ReadCooked(GIsEditor, FALSE);
 		if (Linker)
 		{
+			// Name localized roots before constructing any object, so native
+			// reconciliation cannot substitute the already loaded neutral asset.
+			for (TMap<FString,TArray<INT> >::TIterator It(Rows); It && OK; ++It)
+			{
+				INT RootIndex = It.Value()(0);
+				while (Linker->ExportMap.IsValidIndex(RootIndex) && Linker->ExportMap(RootIndex).OuterIndex > 0)
+					RootIndex = Linker->ExportMap(RootIndex).OuterIndex - 1;
+				if (!Linker->ExportMap.IsValidIndex(RootIndex)) { OK = FALSE; break; }
+				FObjectExport& Root = Linker->ExportMap(RootIndex);
+				if (Root.HasAnyFlags(EF_ForcedExport) && Linker->GetExportClassName(RootIndex) == NAME_Package)
+					Root.ObjectName = FName(*It.Key());
+			}
 			UBOOL WritesSkeletalMesh = FALSE;
 			for (TMap<FString,TArray<INT> >::TIterator It(Rows); It && OK; ++It)
 			{
@@ -97,7 +109,7 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 						OK = FALSE; break;
 					}
 					UPackage*& Root = Packages.FindOrAdd(It.Key());
-					if (Root && Root != Obj->GetOutermost()) { OK = FALSE; break; }
+					if ((Root && Root != Obj->GetOutermost()) || Obj->GetOutermost()->GetName() != It.Key()) { OK = FALSE; break; }
 					Root = Obj->GetOutermost();
 					Set.Add(Obj);
 					WritesSkeletalMesh = WritesSkeletalMesh || Obj->IsA(USkeletalMesh::StaticClass());
@@ -122,15 +134,6 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 		UObject::EndLoad();
 	}
 	if (!OK) return FALSE;
-	// All native property text must see the authored language package names,
-	// including references from one selected localized owner to another.
-	for (TMap<FString,UPackage*>::TIterator It(Packages); It; ++It)
-	{
-		UPackage* Pkg = It.Value();
-		if (Pkg->GetName() != It.Key() &&
-			(!Pkg->Rename(*It.Key(), NULL, REN_Test) || !Pkg->Rename(*It.Key(), NULL, REN_ForceNoResetLoaders | REN_DoNotDirty)))
-			return FALSE;
-	}
 	for (TMap<FString,TSet<UObject*> >::TIterator It(Objects); It; ++It)
 	{
 		UPackage* Pkg = Packages.FindRef(It.Key());
