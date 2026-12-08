@@ -8,7 +8,13 @@
 
 #if UE3_RETAIL_TD
 
+namespace UE3::RetailEditor { void CreateAssetOnlyEngine(); }
+
 BEGIN_COMMANDLET(LoadPackage,Editor)
+    void CreateCustomEngine() override
+    {
+        UE3::RetailEditor::CreateAssetOnlyEngine();
+    }
 END_COMMANDLET
 
 BEGIN_COMMANDLET(ListPackagesReferencing,Editor)
@@ -222,12 +228,11 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 	const UBOOL bServer = !Switches.ContainsItem(TEXT("NOSERVER"));
 	const UBOOL bEditor = !Switches.ContainsItem(TEXT("NOEDITOR"));
 	const UBOOL bMapsOnly = Switches.ContainsItem(TEXT("MAPSONLY"));
+	const UBOOL bVerifySource = ParseParam(*Params,TEXT("VERIFYSOURCE"));
 	for (INT FilenamesIndex = 0; FilenamesIndex < Filenames.Num(); ++FilenamesIndex)
 	{
 		const FString& Filename = Filenames(FilenamesIndex);
-		if (Filename.InStr(TEXT("LocalShaderCache")) != INDEX_NONE ||
-			Filename.InStr(TEXT("RefShaderCache")) != INDEX_NONE ||
-			(bMapsOnly && FFilename(Filename).GetExtension() != FURL::DefaultMapExt))
+		if (bMapsOnly && FFilename(Filename).GetExtension() != FURL::DefaultMapExt)
 		{
 			continue;
 		}
@@ -245,7 +250,7 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 		}
 		if (UPackage* Loaded = LoadPackage(NULL, *Filename, LOAD_None))
 		{
-			if (ParseParam(*Params, TEXT("VERIFYSOURCE")))
+			if (bVerifySource)
 			{
 				ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Loaded);
 				const FString Expected = appCollapseRelativeDirectories(appConvertRelativePathToFull(Filename));
@@ -264,7 +269,8 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 			warnf(NAME_Error, TEXT("Error loading %s!"), *Filename);
 		}
 		GIsClient = GIsServer = GIsEditor = TRUE;
-		SaveLocalShaderCaches();
+		if (!bVerifySource)
+			SaveLocalShaderCaches();
 		CollectGarbage(RF_Native);
 	}
 	return 0;
