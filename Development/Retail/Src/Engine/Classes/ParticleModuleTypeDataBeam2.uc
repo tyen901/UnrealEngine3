@@ -49,6 +49,9 @@ var(Taper) DistributionFloat.RawDistributionFloat TaperScale;
 
 defaultproperties
 {
+	begin object class=Engine.DistributionVectorConstant name=DistributionNoiseSpeed
+		Constant=(X=50.0,Y=50.0,Z=50.0)
+	end object
 	begin object name="DistributionDistance" class=Engine.DistributionFloatConstant
 		Constant=25.0000000
 	end object

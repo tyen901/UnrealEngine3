@@ -72,6 +72,8 @@ var(Particle) int InitialAllocationCount;
 
 defaultproperties
 {
+	begin object class=Engine.DistributionFloatConstant name=DistributionSpawnRate
+	end object
 	EmitterName="Particle Emitter"
 	ConvertedModules=true
 }

@@ -11,3 +11,9 @@ enum EParticleScreenAlignment
 	PSA_Velocity,
 	PSA_TypeSpecific
 };
+
+defaultproperties
+{
+	begin object name=DistributionSpawnRate
+	end object
+}
