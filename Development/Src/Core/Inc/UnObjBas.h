@@ -32,6 +32,7 @@ enum ELoadFlags
 	LOAD_NoRedirects				= 0x00020000,	// Never follow redirects when loading objects; redirected loads will fail
 
 	LOAD_NoSeekFreeLinkerDetatch	= 0x00040000,	// Do not detatch linkers for this package when seek-free loading
+	LOAD_PhysicalExports			= 0x00080000,	// Read forced exports from this source linker, not from their editable owners.
 };
 
 //

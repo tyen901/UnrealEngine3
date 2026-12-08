@@ -3928,7 +3928,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		check(GObjBeginLoadCount>0);
 
 		// editor loads force exported object from original package, not cooked package (unless we are script patching)
-		if (GIsEditor && !GIsScriptPatcherActive && Export.HasAnyFlags(EF_ForcedExport))
+		if (GIsEditor && !GIsScriptPatcherActive && !(LoadFlags & LOAD_PhysicalExports) && Export.HasAnyFlags(EF_ForcedExport))
 		{
 			const FName& ClassName = GetExportClassName(Index);
 			FName OuterClassName;

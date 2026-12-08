@@ -74,11 +74,8 @@ UBOOL ExportSelected(const FString& Physical, const FString& Plan, const FString
 	TMap<FString,UPackage*> Packages;
 	UBOOL OK = TRUE;
 	{
-		// Capture the editor load context in the linker before switching the
-		// selected carrier to cooked forced-export resolution.
 		UObject::BeginLoad();
-		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Physical, LOAD_NoVerify, NULL, NULL);
-		TGuardValue<UBOOL> ReadCooked(GIsEditor, FALSE);
+		ULinkerLoad* Linker = UObject::GetPackageLinker(NULL, *Physical, LOAD_NoVerify | LOAD_PhysicalExports, NULL, NULL);
 		if (Linker)
 		{
 			// Name localized roots before constructing any object, so native
