@@ -4282,6 +4282,13 @@ void UParticleSystemComponent::UpdateInstances()
 {
 	SCOPE_CYCLE_COUNTER(STAT_ParticleUpdateInstancesTime);
 
+	// Editing an emitter notifies every referencing component, including those
+	// stored in an asset. Attach initializes those instances when a scene owns them.
+	if (!IsAttached())
+	{
+		return;
+	}
+
 	ResetParticles();
 
 	InitializeSystem();
