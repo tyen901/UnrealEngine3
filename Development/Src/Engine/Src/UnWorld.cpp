@@ -531,13 +531,13 @@ void UWorld::FinishDestroy()
 	{
 		check(Hash==NULL);
 	}
+#endif
 
 	// Clear GWorld pointer if it's pointing to this object.
 	if( GWorld == this )
 	{
 		GWorld = NULL;
 	}
-#endif
 
 	Super::FinishDestroy();
 }
