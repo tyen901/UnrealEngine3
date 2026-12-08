@@ -17,7 +17,14 @@
 void UObjectRedirector::StaticConstructor()
 {
 	UClass* TheClass = GetClass();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// Native serialization still owns the binary pointer. The intrinsic property
+	// exposes that existing offset to normal typed text import/export and GC.
+	new(TheClass,TEXT("DestinationObject"),RF_Public) UObjectProperty(
+		CPP_PROPERTY(DestinationObject),TEXT(""),CPF_Native | CPF_SerializeText,UObject::StaticClass());
+#else
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UObjectRedirector, DestinationObject ) );
+#endif
 }
 
 // If this object redirector is pointing to an object that won't be serialized anyway, set the RF_Transient flag

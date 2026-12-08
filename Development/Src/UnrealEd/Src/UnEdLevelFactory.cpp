@@ -399,8 +399,8 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				UClass* Class = Parse(Record, TEXT("Class="), ClassPath) ?
 					LoadObject<UClass>(NULL, *ClassPath, NULL, LOAD_NoWarn, NULL) : NULL;
 				Object = Class && Parse(Record, TEXT("Path="), Path) ?
-					StaticLoadObject(Class, NULL, *Path, NULL, LOAD_NoWarn, NULL) : NULL;
-				if (!Object)
+					StaticLoadObject(Class, NULL, *Path, NULL, LOAD_NoWarn | LOAD_NoRedirects, NULL) : NULL;
+				if (!Object || Object->GetClass() != Class || Object->GetPathName() != Path)
 				{
 					Warn->Logf(NAME_Error, TEXT("Unresolved world reference %s"), Record);
 					return NULL;
