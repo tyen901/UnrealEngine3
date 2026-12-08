@@ -273,14 +273,17 @@ void ARB_ConstraintActor::SetDisableCollision(UBOOL NewDisableCollision)
 
 void URB_ConstraintSetup::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	// This is pretty vile, but can't find another way to get and ConstraintActor that may contain this ConstraintSetup
-	for( FActorIterator It; It; ++ It )
+	// Asset commandlets edit constraint templates without opening a level.
+	if (GWorld && GWorld->Levels.Num())
 	{
-		ARB_ConstraintActor* ConActor = Cast<ARB_ConstraintActor>(*It);
-		if(ConActor && ConActor->ConstraintSetup == this)
+		for (FActorIterator It; It; ++It)
 		{
-			ConActor->PostEditChange();
-			return;
+			ARB_ConstraintActor* Actor = Cast<ARB_ConstraintActor>(*It);
+			if (Actor && Actor->ConstraintSetup == this)
+			{
+				Actor->PostEditChange();
+				return;
+			}
 		}
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
