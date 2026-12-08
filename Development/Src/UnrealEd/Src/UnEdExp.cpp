@@ -370,7 +370,7 @@ public:
 					(!Archetype || Archetype == Defaults || P->Matches(Owner, Archetype, I, FALSE, Flags)))
 					continue;
 				FString Value;
-				P->ExportText(I, Value, (BYTE*)Owner, (BYTE*)Owner, Owner, Flags | PPF_Delimited);
+				P->ExportText(I, Value, (BYTE*)Owner, (BYTE*)Owner, Owner, Flags | PPF_Delimited | PPF_AuthoredObjectPaths);
 				// Whole-array import replaces rather than appends to an archetype's array.
 				if (!Value.Len() && P->IsA(UArrayProperty::StaticClass()))
 					Value = TEXT("()");

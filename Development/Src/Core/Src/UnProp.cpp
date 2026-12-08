@@ -1212,6 +1212,18 @@ void UDelegateProperty::ExportTextItem( FString& ValueStr, const BYTE* PropertyV
 {
 	FScriptDelegate* ScriptDelegate = (FScriptDelegate*)PropertyValue;
 	check(ScriptDelegate != NULL);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (PortFlags & PPF_AuthoredObjectPaths)
+	{
+		// A null target is a late-bound receiver, not the property owner. Serialize
+		// both delegate fields just as the package archive does.
+		const UObject* Target = ScriptDelegate->Object;
+		ValueStr += TEXT("(Object=");
+		ValueStr += Target ? FString::Printf(TEXT("%s'%s'"), *Target->GetClass()->GetName(), *Target->GetPathName()) : FString(TEXT("None"));
+		ValueStr += FString::Printf(TEXT(",FunctionName=\"%s\")"), *ScriptDelegate->FunctionName.ToString());
+		return;
+	}
+#endif
 	UBOOL bDelegateHasValue = ScriptDelegate->FunctionName != NAME_None;
 	ValueStr += FString::Printf( TEXT("%s.%s"),
 		ScriptDelegate->Object != NULL
@@ -1226,6 +1238,24 @@ const TCHAR* UDelegateProperty::ImportText( const TCHAR* Buffer, BYTE* PropertyV
 	if ( !ValidateImportFlags(PortFlags,ErrorText) )
 		return NULL;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if ((PortFlags & PPF_AuthoredObjectPaths) && !appStrnicmp(Buffer, TEXT("(Object="), 8))
+	{
+		Buffer += 8;
+		UObject* Target = NULL;
+		if (!UObjectProperty::ParseObjectPropertyValue(this, Parent, UObject::StaticClass(), PortFlags, Buffer, Target)
+			|| appStrnicmp(Buffer, TEXT(",FunctionName="), 14))
+			return NULL;
+		FString Name;
+		Buffer = ReadToken(Buffer + 14, Name);
+		if (!Buffer || *Buffer != TCHAR(')') || !Name.Len() || Name.Len() >= NAME_SIZE)
+			return NULL;
+		FScriptDelegate* Value = (FScriptDelegate*)PropertyValue;
+		Value->Object = Target;
+		Value->FunctionName = FName(*Name);
+		return Buffer + 1;
+	}
+#endif
 	TCHAR ObjName[NAME_SIZE];
 	TCHAR FuncName[NAME_SIZE];
 	// Get object name
@@ -1303,7 +1333,7 @@ const TCHAR* UDelegateProperty::ImportText( const TCHAR* Buffer, BYTE* PropertyV
 	}
 	else 
 	{
-		debugf(NAME_Warning,TEXT("Unable to find delegate function %s in object %s (found class: %s)"),FuncName,ObjName,*Cls->GetName());
+		debugf(NAME_Warning,TEXT("Unable to find delegate function %s in object %s (found class: %s)"),FuncName,ObjName,Cls ? *Cls->GetName() : TEXT("None"));
 	}
 
 	debugfSlow(TEXT("... importing delegate FunctionName:'%s'(%s)   Object:'%s'(%s)"),Func != NULL ? *Func->GetName() : TEXT("NULL"), FuncName, Object != NULL ? *Object->GetFullName() : TEXT("NULL"), ObjName);
