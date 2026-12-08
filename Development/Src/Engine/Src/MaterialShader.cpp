@@ -1785,14 +1785,20 @@ void FMaterialShaderMap::ProcessCompilationResults(
 	// Reinitialize the ordered mesh shader maps
 	InitOrderedMeshShaderMaps();
 
-	// Add the persistent shaders to the local shader cache.
+	// Compile jobs no longer own the shader tables. Merge concurrently loaded
+	// cache fragments before publishing this finalized map to the local cache.
+	bCompilationFinalized = TRUE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	for (INT Index = 0; Index < PendingCacheMaps.Num(); ++Index)
+	{
+		Merge(PendingCacheMaps(Index));
+	}
+	PendingCacheMaps.Empty();
+#endif
 	if (bIsPersistent)
 	{
 		GetLocalShaderCache(Platform)->AddMaterialShaderMap(this);
 	}
-
-	// The shader map can now be used on the rendering thread
-	bCompilationFinalized = TRUE;
 #endif
 }
 

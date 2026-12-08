@@ -925,10 +925,18 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 			if(ExistingMaterialShaderIndex)
 			{
 				// merge the new material shader map into the existing one
-				ExistingMaterialShaderIndex->Merge(MaterialShaderIndex);
 #if UE3_RETAIL_NATIVE_LOOKUP
-				delete MaterialShaderIndex;
+				if (ExistingMaterialShaderIndex->IsCompilationFinalized())
+				{
+					ExistingMaterialShaderIndex->Merge(MaterialShaderIndex);
+					delete MaterialShaderIndex;
+				}
+				else
+				{
+					ExistingMaterialShaderIndex->PendingCacheMaps.AddItem(MaterialShaderIndex);
+				}
 #else
+				ExistingMaterialShaderIndex->Merge(MaterialShaderIndex);
 				// One cannot delete these right away, as they are used in a many-to-one relationship on load
 				DeferredDeleteMaterialShaderMaps.AddItem(MaterialShaderIndex);
 #endif

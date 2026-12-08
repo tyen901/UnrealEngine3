@@ -590,6 +590,10 @@ private:
 	 * The shader map must not be used on the rendering thread unless bCompilationFinalized is TRUE.
 	 */
 	BITFIELD bCompilationFinalized : 1;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// A streamed cache may arrive while compile jobs still own the mesh maps.
+	TArray<TRefCountPtr<FMaterialShaderMap> > PendingCacheMaps;
+#endif
 
 	BITFIELD bCompiledSuccessfully : 1;
 
