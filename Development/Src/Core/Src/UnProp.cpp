@@ -2140,7 +2140,12 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 				continue;
 			const TCHAR* Start = Text + Length;
 			if (!*Start && (appStrchr(Text, '.') || appStrchr(Text, SUBOBJECT_DELIMITER_CHAR)))
-				return Owner->IsA(ObjectClass) ? Owner : NULL;
+			{
+				if (Owner->GetClass() == ObjectClass)
+					return Owner;
+				UObject* Outer = Owner->GetOuter();
+				return Outer ? StaticFindObjectFast(ObjectClass, Outer, Owner->GetFName(), TRUE) : NULL;
+			}
 			if (*Start != '.' && *Start != SUBOBJECT_DELIMITER_CHAR)
 				continue;
 
