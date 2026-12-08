@@ -4230,6 +4230,15 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 				// Found object, associate and return.
 				else
 				{
+					ULinkerLoad* Owner = Export._Object->GetLinker();
+					if (Owner && Owner != this && (Owner->LoadFlags & LOAD_PhysicalExports))
+					{
+						// A dependency can refer back to an in-flight physical export. Its donor
+						// still owns serialization and detachment, so don't claim a second slot.
+						UObject* Object = Export._Object;
+						Export._Object = NULL;
+						return Object;
+					}
 					// Mark that we need to dissociate forced exports later on if we are a forced export.
 					if( Export.HasAnyFlags( EF_ForcedExport ) )
 					{
