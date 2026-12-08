@@ -3441,6 +3441,50 @@ UObject* UObject::StaticFindObjectFastExplicit( UClass* ObjectClass, FName Objec
 	return NULL;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UObject* UObject::FindAuthoredPath(UClass* ObjectClass, UObject* Owner, const TCHAR* Suffix, UBOOL& Ambiguous)
+{
+	Ambiguous = FALSE;
+	check(ObjectClass && Owner && Suffix && !GIsSavingPackage && !GIsGarbageCollecting);
+	TArray<UObject*, TInlineAllocator<2> > Scopes, Children;
+	Scopes.AddItem(Owner);
+	const EObjectFlags Exclude = GIsAsyncLoading ? RF_Unreachable : (RF_Unreachable | RF_AsyncLoading);
+	while (*Suffix)
+	{
+		const TCHAR Delimiter = *Suffix++;
+		const TCHAR* End = Suffix;
+		while (*End && *End != '.' && *End != SUBOBJECT_DELIMITER_CHAR) ++End;
+		if (End == Suffix) return NULL;
+		const FName Name(*FString(INT(End-Suffix), Suffix), FNAME_Find, TRUE);
+		if (Name == NAME_None) return NULL;
+		Children.Empty();
+		for (INT I = 0; I < Scopes.Num(); ++I)
+		{
+			UObject* Scope = Scopes(I);
+			// Match the punctuation produced by GetPathName, not just the FName.
+			const UBOOL SubObject = Scope->GetClass() != UPackage::StaticClass() && Scope->Outer &&
+				Scope->Outer->GetClass() == UPackage::StaticClass();
+			if (Delimiter != (SubObject ? SUBOBJECT_DELIMITER_CHAR : TEXT('.'))) continue;
+			for (UObject* Child=GObjHashOuter[GetObjectOuterHash(Name,(PTRINT)Scope)]; Child; Child=Child->HashOuterNext)
+			{
+				if (Child->Outer != Scope || Child->GetFName() != Name || Child->HasAnyFlags(Exclude)) continue;
+				if (!*End && Child->GetClass() != ObjectClass) continue;
+				Children.AddItem(Child);
+			}
+		}
+		if (!Children.Num()) return NULL;
+		if (!*End)
+		{
+			Ambiguous = Children.Num() != 1;
+			return Ambiguous ? NULL : Children(0);
+		}
+		Scopes = Children;
+		Suffix = End;
+	}
+	return NULL;
+}
+#endif
+
 /**
  * Private internal version of StaticFindObjectFast that allows using 0 exclusion flags.
  *
