@@ -1664,6 +1664,10 @@ public:
 	 * @return	Returns a pointer to the found object or NULL if none could be found
 	 */
 	static UObject* StaticFindObjectFastExplicit( UClass* ObjectClass, FName ObjectName, const FString& ObjectPathName, UBOOL bExactClass, EObjectFlags ExcludeFlags=0 );
+#if UE3_RETAIL_NATIVE_LOOKUP
+	/** Resolve a canonical authored suffix below a known object, never by package basename. */
+	static UObject* FindAuthoredPath(UClass* ObjectClass, UObject* Owner, const TCHAR* Suffix, UBOOL& Ambiguous);
+#endif
 
 	/**
 	 * Fast version of StaticFindObject that relies on the passed in FName being the object name

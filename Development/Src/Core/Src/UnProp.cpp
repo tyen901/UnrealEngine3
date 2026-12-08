@@ -2162,43 +2162,31 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 #if UE3_RETAIL_NATIVE_LOOKUP
 	if (PortFlags & PPF_AuthoredObjectPaths)
 	{
+		UBOOL Owned = FALSE;
 		for (UObject* Owner = OwnerObject; Owner; Owner = Owner->GetOuter())
 		{
 			const FString Path = Owner->GetPathName();
 			const INT Length = Path.Len();
-			if (!Length || appStrnicmp(Text, *Path, Length))
-				continue;
-			const TCHAR* Start = Text + Length;
-			if (!*Start && (appStrchr(Text, '.') || appStrchr(Text, SUBOBJECT_DELIMITER_CHAR)))
+			if (!Length || appStrnicmp(Text, *Path, Length)) continue;
+			const TCHAR* Suffix = Text + Length;
+			if (!*Suffix && (appStrchr(Text, '.') || appStrchr(Text, SUBOBJECT_DELIMITER_CHAR)))
 			{
-				if (Owner->GetClass() == ObjectClass)
-					return Owner;
-				UObject* Outer = Owner->GetOuter();
-				return Outer ? StaticFindObjectFast(ObjectClass, Outer, Owner->GetFName(), TRUE) : NULL;
-			}
-			if (*Start != '.' && *Start != SUBOBJECT_DELIMITER_CHAR)
+				if (Owner->GetClass() == ObjectClass) return Owner;
+				Owned = TRUE;
 				continue;
-
-			// The authored object already belongs to this allocated graph.
-			// Walk exact outers, without reopening the package by basename.
-			UObject* Scope = Owner;
-			while (*Start++)
-			{
-				const TCHAR* End = Start;
-				while (*End && *End != '.' && *End != SUBOBJECT_DELIMITER_CHAR)
-					++End;
-				if (End == Start)
-					return NULL;
-				const FName Name(*FString(INT(End - Start), Start), FNAME_Find, TRUE);
-				if (Name == NAME_None)
-					return NULL;
-				Scope = StaticFindObjectFast(*End ? UObject::StaticClass() : ObjectClass, Scope, Name, !*End);
-				if (!Scope || !*End)
-					return Scope;
-				Start = End;
 			}
-			return NULL;
+			if (*Suffix != '.' && *Suffix != SUBOBJECT_DELIMITER_CHAR) continue;
+			Owned = TRUE;
+			UBOOL Ambiguous = FALSE;
+			UObject* Object = FindAuthoredPath(ObjectClass, Owner, Suffix, Ambiguous);
+			if (Ambiguous)
+			{
+				warnf(NAME_Error,TEXT("Ambiguous authored %s path %s under %s"), *ObjectClass->GetName(), Text, *Path);
+				return NULL;
+			}
+			if (Object) return Object;
 		}
+		if (Owned) return NULL;
 	}
 #endif
 
