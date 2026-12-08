@@ -2187,6 +2187,39 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 			if (Object) return Object;
 		}
 		if (Owned) return NULL;
+		// Fully qualified references into another authored package use the
+		// same typed outer traversal. Never let a global suffix search bind
+		// a different package when the named dependency is unavailable.
+		const TCHAR* Sep = appStrchr(Text, '.');
+		if (Sep && Sep != Text)
+		{
+			const FString Name(INT(Sep - Text), Text);
+			UPackage* Package = FindObject<UPackage>(NULL, *Name, TRUE);
+			const UBOOL CrossLevel = (Property->PropertyFlags & CPF_CrossLevel) != 0;
+			UBOOL Ambiguous = FALSE;
+			UObject* Exact = Package ? FindAuthoredPath(ObjectClass, Package, Sep, Ambiguous) : NULL;
+			if (!Exact && !Ambiguous && !CrossLevel)
+			{
+				// Let the native linker materialize exports and redirects. Its
+				// return is not identity proof; resolve the named path again.
+				StaticLoadObject(ObjectClass, NULL, Text, NULL, LOAD_NoWarn, NULL);
+				Package = FindObject<UPackage>(NULL, *Name, TRUE);
+				if (Package) Exact = FindAuthoredPath(ObjectClass, Package, Sep, Ambiguous);
+				if (Package && !Exact && !Ambiguous)
+				{
+					UObjectRedirector* Redirect = (UObjectRedirector*)FindAuthoredPath(
+						UObjectRedirector::StaticClass(), Package, Sep, Ambiguous);
+					// A redirect is an authored object with an actual destination;
+					// do not substitute an object with the same leaf name.
+					if (Redirect && Redirect->DestinationObject && Redirect->DestinationObject->GetClass() == ObjectClass)
+						Exact = Redirect->DestinationObject;
+				}
+			}
+			if (Ambiguous)
+				warnf(NAME_Error, TEXT("Ambiguous authored %s path %s"), *ObjectClass->GetName(), Text);
+			return Exact && (CrossLevel || !OwnerObject || Exact->GetOutermost() == OwnerObject->GetOutermost() ||
+				Exact->HasAnyFlags(RF_Public)) ? Exact : NULL;
+		}
 	}
 #endif
 
