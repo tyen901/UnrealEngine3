@@ -3461,6 +3461,7 @@ void FParticleMeshEmitterInstance::Init()
 			MeshComponent->StaticMesh		= MeshTypeData->Mesh;
 			MeshComponent->CastShadow		= MeshTypeData->CastShadows;
 			MeshComponent->bAcceptsLights	= Component->bAcceptsLights;
+			MeshComponent->SetFlags(RF_Transient);
 
 			for (INT SlotIndex = 0; SlotIndex < Component->SMComponents.Num(); SlotIndex++)
 			{
