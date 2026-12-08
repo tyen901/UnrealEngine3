@@ -19,7 +19,48 @@ FColor ToUnrealColor(const ufbx_vec4& V)
 	return FColor(BYTE(255.0 * V.x), BYTE(255.0 * V.y), BYTE(255.0 * V.z), BYTE(255.0 * V.w));
 }
 
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+struct FAuthoredVertexKey
+{
+	FStaticMeshBuildVertex Vertex;
+	UINT Point;
+	UBOOL operator==(const FAuthoredVertexKey& Other) const
+	{
+		return Point == Other.Point && !appMemcmp(&Vertex, &Other.Vertex, sizeof(Vertex));
+	}
+	friend DWORD GetTypeHash(const FAuthoredVertexKey& Key)
+	{
+		return appMemCrc(&Key.Vertex, sizeof(Key.Vertex), Key.Point);
+	}
+};
+
+FPackedNormal PackAuthoredBasis(const FVector& V)
+{
+	return FPackedNormal(BYTE(Clamp(appRound(V.X * 127.5f + 127.5f), 0, 255)),
+		BYTE(Clamp(appRound(V.Y * 127.5f + 127.5f), 0, 255)),
+		BYTE(Clamp(appRound(V.Z * 127.5f + 127.5f), 0, 255)), 128);
+}
+
+FColor AuthoredColor(const ufbx_vec4& V)
+{
+	return FColor(BYTE(Clamp(appRound(FLOAT(V.x * 255.0)), 0, 255)),
+		BYTE(Clamp(appRound(FLOAT(V.y * 255.0)), 0, 255)),
+		BYTE(Clamp(appRound(FLOAT(V.z * 255.0)), 0, 255)),
+		BYTE(Clamp(appRound(FLOAT(V.w * 255.0)), 0, 255)));
+}
+
+template<class Attribute>
+UBOOL UsesControlPointDomain(const ufbx_mesh& Mesh, const Attribute& Data)
+{
+	if (!Data.exists) return TRUE;
+	if (Data.values.count != Mesh.num_vertices || Data.indices.count != Mesh.num_indices)
+		return FALSE;
+	for (size_t I = 0; I < Mesh.num_indices; ++I)
+		if (Data.indices.data[I] != Mesh.vertex_indices.data[I]) return FALSE;
+	return TRUE;
+}
+#endif
+
 ufbx_vec3 TransformNormal(const ufbx_matrix& Inverse, const ufbx_vec3& Normal)
 {
 	ufbx_vec3 Result;
@@ -28,7 +69,6 @@ ufbx_vec3 TransformNormal(const ufbx_matrix& Inverse, const ufbx_vec3& Normal)
 	Result.z = Inverse.m02 * Normal.x + Inverse.m12 * Normal.y + Inverse.m22 * Normal.z;
 	return Result;
 }
-#endif
 
 }
 
@@ -183,7 +223,11 @@ void GetSourceUVNames(const ufbx_node& Node, TArray<FString>& Names)
 
 UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOOL bExplicitNormals,
 	const TMap<FVector, FColor>* ExistingColors, const TArray<INT>& MaterialSlots,
-	TArray<FStaticMeshTriangle>& Triangles)
+	TArray<FStaticMeshTriangle>& Triangles
+#if UE3_RETAIL_TD
+	, FAuthoredStaticRenderLOD* Authored
+#endif
+	)
 {
 	if (Node.mesh == NULL || Node.mesh->num_triangles == 0)
 	{
@@ -197,6 +241,21 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 		return FALSE;
 	}
 	TArray<DWORD> Smoothing;
+#if UE3_RETAIL_TD
+	TMap<FAuthoredVertexKey, INT> Wedges;
+	if (Authored)
+	{
+		if (!Mesh.vertex_tangent.exists || !Mesh.vertex_bitangent.exists || !Mesh.vertex_normal.exists)
+		{
+			warnf(NAME_Error, TEXT("Missing authored corner basis in '%s'."), UTF8_TO_TCHAR(Node.name.data));
+			return FALSE;
+		}
+		Smoothing.AddZeroed(INT(Mesh.num_faces));
+		for (INT I = 0; I < Smoothing.Num() && I < INT(Mesh.face_smoothing_masks.count); ++I)
+			Smoothing(I) = Mesh.face_smoothing_masks.data[I];
+	}
+	else
+#endif
 	if (!GetMeshSmoothingMasks(Mesh, Smoothing,
 #if UE3_RETAIL_TD
 		bExplicitNormals
@@ -211,8 +270,8 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 
 	const ufbx_matrix& Transform = Node.geometry_to_world;
 	const UBOOL bReverse = ufbx_matrix_determinant(&Transform) < 0;
-#if !UE3_RETAIL_TD
 	const ufbx_matrix Inverse = ufbx_matrix_invert(&Transform);
+#if !UE3_RETAIL_TD
 	const UBOOL bUseBasis = bOverrideTangents && Mesh.vertex_normal.exists &&
 		Mesh.vertex_tangent.exists && Mesh.vertex_bitangent.exists;
 	const UBOOL bUseNormals = bExplicitNormals && Mesh.vertex_normal.exists;
@@ -220,6 +279,46 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 	TArray<const ufbx_vertex_vec2*> UVs;
 	TArray<FString> Names;
 	GetMeshUVSets(Mesh, UVs, Names);
+#if UE3_RETAIL_TD
+	const UBOOL bTransformBasis = Transform.m00 != 1 || Transform.m11 != 1 || Transform.m22 != 1 ||
+		Transform.m01 || Transform.m02 || Transform.m10 || Transform.m12 || Transform.m20 || Transform.m21;
+	auto StoreBasis = [&](FStaticMeshBuildVertex& V, const ufbx_vec3& T, const ufbx_vec3& B, const ufbx_vec3& N)
+	{
+		FVector X = ToUnrealVector(ufbx_transform_direction(&Transform, T));
+		FVector Y = -ToUnrealVector(ufbx_transform_direction(&Transform, B));
+		FVector Z = ToUnrealVector(TransformNormal(Inverse, N));
+		if (bTransformBasis) CreateOrthonormalBasis(X, Y, Z);
+		V.TangentX = PackAuthoredBasis(X);
+		V.TangentY = PackAuthoredBasis(Y);
+		V.TangentZ = PackAuthoredBasis(Z);
+	};
+	UBOOL bDirect = Authored && UsesControlPointDomain(Mesh, Mesh.vertex_normal) &&
+		UsesControlPointDomain(Mesh, Mesh.vertex_tangent) && UsesControlPointDomain(Mesh, Mesh.vertex_bitangent) &&
+		UsesControlPointDomain(Mesh, Mesh.vertex_color);
+	for (INT UV = 0; bDirect && UV < UVs.Num(); ++UV)
+		if (UVs(UV)) bDirect = UsesControlPointDomain(Mesh, *UVs(UV));
+	if (bDirect)
+	{
+		// Unreferenced vertices still belong to the baked-lighting domain.
+		Authored->Vertices.Add(INT(Mesh.num_vertices));
+		for (INT I = 0; I < Authored->Vertices.Num(); ++I)
+		{
+			FStaticMeshBuildVertex& V = Authored->Vertices(I);
+			V.Position = ToUnrealVector(ufbx_transform_position(&Transform, Mesh.vertices.data[I]));
+			V.Color = Mesh.vertex_color.exists ? AuthoredColor(Mesh.vertex_color.values.data[I]) : FColor(255,255,255,255);
+			StoreBasis(V, Mesh.vertex_tangent.values.data[I], Mesh.vertex_bitangent.values.data[I], Mesh.vertex_normal.values.data[I]);
+			for (INT UV = 0; UV < MAX_TEXCOORDS; ++UV)
+			{
+				V.UVs[UV] = FVector2D(0,0);
+				if (UVs.IsValidIndex(UV) && UVs(UV) && UVs(UV)->exists)
+				{
+					const ufbx_vec2 Value = UVs(UV)->values.data[I];
+					V.UVs[UV] = FVector2D(FLOAT(Value.x), FLOAT(1.0 - Value.y));
+				}
+			}
+		}
+	}
+#endif
 	TArray<uint32_t> Corners;
 	Corners.Add(INT(Mesh.max_face_triangles * 3));
 
@@ -242,6 +341,9 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 			Triangle.bExplicitNormals = bUseNormals;
 #endif
 			Triangle.NumUVs = Clamp(UVs.Num(), 1, INT(ARRAY_COUNT(Triangle.UVs[0])));
+#if UE3_RETAIL_TD
+			INT Indices[3];
+#endif
 			for (INT Vert = 0; Vert < 3; ++Vert)
 			{
 				const uint32_t Corner = Corners(Index * 3 + Vert);
@@ -274,7 +376,12 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 				}
 				else if (Mesh.vertex_color.exists)
 				{
-					Triangle.Colors[OutVert] = ToUnrealColor(ufbx_get_vertex_vec4(&Mesh.vertex_color, Corner));
+					const ufbx_vec4 Color = ufbx_get_vertex_vec4(&Mesh.vertex_color, Corner);
+#if UE3_RETAIL_TD
+					if (Authored) Triangle.Colors[OutVert] = AuthoredColor(Color);
+					else
+#endif
+						Triangle.Colors[OutVert] = ToUnrealColor(Color);
 				}
 				for (INT Channel = 0; Channel < INT(ARRAY_COUNT(Triangle.UVs[0])); ++Channel)
 				{
@@ -283,10 +390,41 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 					if (Channel < Triangle.NumUVs && Channel < UVs.Num() && UVs(Channel) != NULL && UVs(Channel)->exists)
 					{
 						const ufbx_vec2 UV = ufbx_get_vertex_vec2(UVs(Channel), Corner);
-						Out = FVector2D(FLOAT(UV.x), 1.0f - FLOAT(UV.y));
+						Out = FVector2D(FLOAT(UV.x), FLOAT(1.0 - UV.y));
 					}
 				}
+#if UE3_RETAIL_TD
+				if (Authored)
+				{
+					const UINT Point = Mesh.vertex_indices.data[Corner];
+					if (bDirect)
+					{
+						Indices[OutVert] = Point;
+						continue;
+					}
+					FAuthoredVertexKey Key;
+					appMemzero(&Key, sizeof(Key));
+					Key.Point = Point;
+					FStaticMeshBuildVertex& V = Key.Vertex;
+					V.Position = Triangle.Vertices[OutVert];
+					V.Color = Triangle.Colors[OutVert];
+					StoreBasis(V, ufbx_get_vertex_vec3(&Mesh.vertex_tangent, Corner),
+						ufbx_get_vertex_vec3(&Mesh.vertex_bitangent, Corner), ufbx_get_vertex_vec3(&Mesh.vertex_normal, Corner));
+					for (INT UV = 0; UV < MAX_TEXCOORDS; ++UV) V.UVs[UV] = Triangle.UVs[OutVert][UV];
+					if (const INT* Existing = Wedges.Find(Key))
+						Indices[OutVert] = *Existing;
+					else
+					{
+						Indices[OutVert] = Authored->Vertices.AddItem(V);
+						Wedges.Set(Key, Indices[OutVert]);
+					}
+				}
+#endif
 			}
+#if UE3_RETAIL_TD
+			if (Authored)
+				for (INT I = 0; I < 3; ++I) Authored->Indices.AddItem(Indices[I]);
+#endif
 			Triangles.AddItem(Triangle);
 		}
 	}

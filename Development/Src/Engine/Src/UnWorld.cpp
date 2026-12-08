@@ -1031,6 +1031,11 @@ void UWorld::Init()
  */
 void UWorld::CreateNew()
 {
+	CreateNewInPackage(NULL);
+}
+
+void UWorld::CreateNewInPackage(UPackage* Package)
+{
 	// Clean up existing world and remove it from root set so it can be garbage collected.
 	if( GWorld )
 	{
@@ -1042,7 +1047,7 @@ void UWorld::CreateNew()
 	}
 
 	// Create a new package unless we're a commandlet in which case we keep the dummy world in the transient package.
-	UPackage*	WorldPackage		= GIsUCC ? UObject::GetTransientPackage() : CreatePackage( NULL, NULL );
+	UPackage*	WorldPackage		= Package ? Package : (GIsUCC ? UObject::GetTransientPackage() : CreatePackage(NULL, NULL));
 
 	// Mark the package as containing a world.  This has to happen here rather than at serialization time,
 	// so that e.g. the referenced assets browser will work correctly.

@@ -1212,13 +1212,230 @@ INT FindOrAddVertex(
 	}
 	return Vertices.AddItem(Vertex);
 }
+
+struct FAuthoredCornerKey
+{
+	FVector Position;
+	FColor Color;
+	FVector2D UVs[MAX_TEXCOORDS];
+
+	void NormalizeZero()
+	{
+		for (INT I = 0; I < 3; ++I)
+			if (!Position[I]) Position[I] = 0;
+		for (INT I = 0; I < MAX_TEXCOORDS; ++I)
+		{
+			if (!UVs[I].X) UVs[I].X = 0;
+			if (!UVs[I].Y) UVs[I].Y = 0;
+		}
+	}
+};
+
+struct FAuthoredFaceKey
+{
+	INT Section;
+	INT Fragment;
+	FAuthoredCornerKey Corners[3];
+
+	UBOOL operator==(const FAuthoredFaceKey& Other) const { return !appMemcmp(this, &Other, sizeof(*this)); }
+	friend DWORD GetTypeHash(const FAuthoredFaceKey& Key) { return appMemCrc(&Key, sizeof(Key)); }
+	INT Canonicalize()
+	{
+		INT Start = 0;
+		for (INT I = 1; I < 3; ++I)
+			for (INT J = 0; J < 3; ++J)
+			{
+				const INT Cmp = appMemcmp(&Corners[(I + J) % 3], &Corners[(Start + J) % 3], sizeof(Corners[0]));
+				if (!Cmp) continue;
+				if (Cmp < 0) Start = I;
+				break;
+			}
+		if (Start)
+		{
+			const FAuthoredCornerKey A = Corners[Start], B = Corners[(Start + 1) % 3];
+			Corners[2] = Corners[(Start + 2) % 3];
+			Corners[0] = A;
+			Corners[1] = B;
+		}
+		return Start;
+	}
+};
+
+struct FAuthoredFaceMatch
+{
+	INT Indices[3];
+	INT Next;
+};
+
+UBOOL MatchRenderedFaces(FStaticMeshRenderData& LOD, FAuthoredStaticRenderLOD* Source, TArray<DWORD>* Masks)
+{
+	const INT Count = LOD.RawTriangles.GetElementCount();
+	const INT UVCount = LOD.VertexBuffer.GetNumTexCoords();
+	if (!LOD.NumVertices || UVCount < 1 || UVCount > MAX_TEXCOORDS ||
+		LOD.VertexBuffer.GetNumVertices() != LOD.NumVertices ||
+		LOD.PositionVertexBuffer.GetNumVertices() != LOD.NumVertices ||
+		LOD.IndexBuffer.Indices.Num() != QWORD(Count) * 3)
+		return FALSE;
+	TArray<FAuthoredFaceMatch> Faces;
+	Faces.Reserve(Count);
+	TMap<FAuthoredFaceKey, INT> Heads;
+	for (INT Section = 0; Section < LOD.Elements.Num(); ++Section)
+	{
+		const FStaticMeshElement& Element = LOD.Elements(Section);
+		if (QWORD(Element.FirstIndex) + QWORD(Element.NumTriangles) * 3 > UINT(LOD.IndexBuffer.Indices.Num()))
+			return FALSE;
+		INT Fragment = 0, Used = 0;
+		for (UINT Face = 0; Face < Element.NumTriangles; ++Face)
+		{
+			FAuthoredFaceKey Key;
+			appMemzero(&Key, sizeof(Key));
+			Key.Section = Section;
+			if (Element.Fragments.Num())
+			{
+				while (Fragment < Element.Fragments.Num() && Used >= Element.Fragments(Fragment).NumPrimitives)
+				{
+					++Fragment;
+					Used = 0;
+				}
+				if (Fragment >= Element.Fragments.Num()) return FALSE;
+				Key.Fragment = Fragment;
+				++Used;
+			}
+			INT Indices[3];
+			for (INT C = 0; C < 3; ++C)
+			{
+				const UINT V = LOD.IndexBuffer.Indices(Element.FirstIndex + Face * 3 + C);
+				if (V >= LOD.NumVertices) return FALSE;
+				Indices[C] = V;
+				FAuthoredCornerKey& Corner = Key.Corners[C];
+				Corner.Position = LOD.PositionVertexBuffer.VertexPosition(V);
+				Corner.Color = LOD.VertexBuffer.VertexColor(V);
+				for (INT UV = 0; UV < UVCount; ++UV) Corner.UVs[UV] = LOD.VertexBuffer.GetVertexUV(V, UV);
+				Corner.NormalizeZero();
+			}
+			const INT Start = Key.Canonicalize();
+			const INT* Head = Heads.Find(Key);
+			const FAuthoredFaceMatch Match = { { Indices[Start], Indices[(Start + 1) % 3],
+				Indices[(Start + 2) % 3] }, Head ? *Head : INDEX_NONE };
+			Heads.Set(Key, Faces.AddItem(Match));
+		}
+	}
+	if (Faces.Num() != Count) return FALSE;
+	const UBOOL bFullUV = LOD.VertexBuffer.GetUseFullPrecisionUVs();
+	const FStaticMeshTriangle* Raw = (const FStaticMeshTriangle*)LOD.RawTriangles.Lock(LOCK_READ_ONLY);
+	if (Source) Source->Indices.Reserve(Count * 3);
+	if (Masks) Masks->AddZeroed(Count);
+	for (INT Face = 0; Face < Count; ++Face)
+	{
+		const FStaticMeshTriangle& Triangle = Raw[Face];
+		FAuthoredFaceKey Key;
+		appMemzero(&Key, sizeof(Key));
+		Key.Section = Triangle.MaterialIndex;
+		Key.Fragment = Triangle.FragmentIndex;
+		for (INT C = 0; C < 3; ++C)
+		{
+			FAuthoredCornerKey& Corner = Key.Corners[C];
+			Corner.Position = Triangle.Vertices[C];
+			Corner.Color = Triangle.Colors[C];
+			for (INT UV = 0; UV < Min(UVCount, Triangle.NumUVs); ++UV)
+			{
+				const FVector2D& V = Triangle.UVs[C][UV];
+				Corner.UVs[UV] = bFullUV ? V : FVector2D(FFloat16(V.X), FFloat16(V.Y));
+			}
+			Corner.NormalizeZero();
+		}
+		const INT Start = Key.Canonicalize();
+		INT* Head = Heads.Find(Key);
+		if (!Head || *Head == INDEX_NONE)
+		{
+			LOD.RawTriangles.Unlock();
+			return FALSE;
+		}
+		const FAuthoredFaceMatch& Match = Faces(*Head);
+		if (Masks) (*Masks)(*Head) = Triangle.SmoothingMask;
+		*Head = Match.Next;
+		if (Source)
+			for (INT C = 0; C < 3; ++C)
+				Source->Indices.AddItem(Match.Indices[(C + 3 - Start) % 3]);
+	}
+	LOD.RawTriangles.Unlock();
+	return TRUE;
 }
 
-void FStaticMeshRenderData::Build(
-	TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, UStaticMesh* Parent)
+UBOOL RestoreCurrentCornerBasis(FStaticMeshRenderData& LOD, FAuthoredStaticRenderLOD& Source)
+{
+	if (!MatchRenderedFaces(LOD, &Source, NULL)) return FALSE;
+	const INT UVCount = LOD.VertexBuffer.GetNumTexCoords();
+	Source.Vertices.Add(LOD.NumVertices);
+	for (UINT I = 0; I < LOD.NumVertices; ++I)
+	{
+		FStaticMeshBuildVertex& V = Source.Vertices(I);
+		V.Position = LOD.PositionVertexBuffer.VertexPosition(I);
+		V.Color = LOD.VertexBuffer.VertexColor(I);
+		V.TangentX = LOD.VertexBuffer.VertexTangentX(I);
+		V.TangentY = LOD.VertexBuffer.VertexTangentY(I);
+		V.TangentZ = LOD.VertexBuffer.VertexTangentZ(I);
+		for (INT UV = 0; UV < MAX_TEXCOORDS; ++UV)
+			V.UVs[UV] = UV < UVCount ? LOD.VertexBuffer.GetVertexUV(I, UV) : FVector2D(0,0);
+	}
+	if (!LOD.VertexBuffer.GetUseFullPrecisionUVs())
+	{
+		const FStaticMeshTriangle* Raw = (const FStaticMeshTriangle*)LOD.RawTriangles.Lock(LOCK_READ_ONLY);
+		TArray<BYTE> Assigned;
+		Assigned.AddZeroed(LOD.NumVertices);
+		TArray<INT> Variants;
+		Variants.Init(INDEX_NONE, LOD.NumVertices);
+		for (INT I = 0; I < Source.Indices.Num(); ++I)
+		{
+			INT& Index = Source.Indices(I);
+			const FStaticMeshTriangle& Tri = Raw[I / 3];
+			FVector2D UVs[MAX_TEXCOORDS];
+			for (INT UV = 0; UV < UVCount; ++UV)
+				UVs[UV] = UV < Tri.NumUVs ? Tri.UVs[I % 3][UV] : FVector2D(0,0);
+			const INT Bytes = UVCount * sizeof(FVector2D);
+			if (!Assigned(Index))
+			{
+				appMemcpy(Source.Vertices(Index).UVs, UVs, Bytes);
+				Assigned(Index) = TRUE;
+				continue;
+			}
+			INT Variant = Index;
+			while (Variant != INDEX_NONE && appMemcmp(Source.Vertices(Variant).UVs, UVs, Bytes))
+				Variant = Variants(Variant);
+			if (Variant == INDEX_NONE)
+			{
+				FStaticMeshBuildVertex Split = Source.Vertices(Index);
+				appMemcpy(Split.UVs, UVs, Bytes);
+				Variant = Source.Vertices.AddItem(Split);
+				const INT Next = Variants(Index);
+				Variants.AddItem(Next);
+				Variants(Index) = Variant;
+			}
+			Index = Variant;
+		}
+		LOD.RawTriangles.Unlock();
+	}
+	return TRUE;
+}
+}
+
+UBOOL FStaticMeshRenderData::GetAuthoredSmoothingMasks(TArray<DWORD>& Masks)
+{
+	return !RawTriangles.GetElementCount() || MatchRenderedFaces(*this, NULL, &Masks);
+}
+
+UBOOL FStaticMeshRenderData::Build(
+	TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, UStaticMesh* Parent,
+	const FAuthoredStaticRenderLOD* Authored)
 {
 	const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)RawTriangles.Lock(LOCK_READ_ONLY);
 	const INT TriangleCount = RawTriangles.GetElementCount();
+	if (Authored && Authored->Indices.Num() != QWORD(TriangleCount) * 3)
+	{
+		RawTriangles.Unlock();
+		warnf(NAME_Error, TEXT("%s has incomplete authored render indices."), *Parent->GetPathName());
+		return FALSE;
+	}
 	IndexBuffer.Indices.Empty();
 	WireframeIndexBuffer.Indices.Empty();
 	Edges.Empty();
@@ -1241,20 +1458,21 @@ void FStaticMeshRenderData::Build(
 
 	INT NumTexCoords = 1;
 	TArray<FStaticMeshFaceTangents> FaceTangents;
-	FaceTangents.Reserve(TriangleCount);
+	if (!Authored) FaceTangents.Reserve(TriangleCount);
 	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
 	{
 		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
-		FaceTangents.AddItem(CalculateFaceTangents(Triangle));
+		if (!Authored) FaceTangents.AddItem(CalculateFaceTangents(Triangle));
 		NumTexCoords = Clamp<INT>(Triangle.NumUVs, NumTexCoords, MAX_TEXCOORDS);
 	}
 
-	TArray<FStaticMeshBuildVertex> Vertices;
+	TArray<FStaticMeshBuildVertex> Generated;
+	const TArray<FStaticMeshBuildVertex>& Vertices = Authored ? Authored->Vertices : Generated;
 	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
 	{
 		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
-		if (Triangle.Vertices[0] == Triangle.Vertices[1] || Triangle.Vertices[0] == Triangle.Vertices[2] ||
-			Triangle.Vertices[1] == Triangle.Vertices[2])
+		if (!Authored && (Triangle.Vertices[0] == Triangle.Vertices[1] || Triangle.Vertices[0] == Triangle.Vertices[2] ||
+			Triangle.Vertices[1] == Triangle.Vertices[2]))
 		{
 			continue;
 		}
@@ -1262,9 +1480,17 @@ void FStaticMeshRenderData::Build(
 		INT Indices[3];
 		for (INT Corner = 0; Corner < 3; ++Corner)
 		{
-			Indices[Corner] = FindOrAddVertex(Triangle, Corner, SmoothVertex(Triangles, FaceTangents, TriangleIndex, Corner), Vertices);
+			Indices[Corner] = Authored ? Authored->Indices(TriangleIndex * 3 + Corner) :
+				FindOrAddVertex(Triangle, Corner, SmoothVertex(Triangles, FaceTangents, TriangleIndex, Corner), Generated);
+			if (!Vertices.IsValidIndex(Indices[Corner]) || Indices[Corner] > MAXWORD)
+			{
+				RawTriangles.Unlock();
+				warnf(NAME_Error, TEXT("%s exceeds the 16-bit render index range."), *Parent->GetPathName());
+				return FALSE;
+			}
 		}
-		if (Indices[0] == Indices[1] || Indices[0] == Indices[2] || Indices[1] == Indices[2])
+		const UBOOL bDegenerate = Indices[0] == Indices[1] || Indices[0] == Indices[2] || Indices[1] == Indices[2];
+		if (!Authored && bDegenerate)
 		{
 			continue;
 		}
@@ -1275,7 +1501,7 @@ void FStaticMeshRenderData::Build(
 		{
 			Fragment.Indices.AddItem(Indices[Corner]);
 		}
-		if (bBuildKDOP && Elements(Triangle.MaterialIndex).EnableCollision)
+		if (!bDegenerate && bBuildKDOP && Elements(Triangle.MaterialIndex).EnableCollision)
 		{
 			new(CollisionTriangles) FkDOPBuildCollisionTriangle<WORD>(
 				Indices[0], Indices[1], Indices[2], FragmentIndex,
@@ -1303,7 +1529,8 @@ void FStaticMeshRenderData::Build(
 			FRawStaticIndexBuffer& Fragment = FragmentIndices(ElementIndex * FragmentCount + FragmentIndex);
 			if (Fragment.Indices.Num())
 			{
-				Fragment.CacheOptimize();
+				if (!Authored)
+					Fragment.CacheOptimize();
 				FFragmentRange& Range = Element.Fragments(FragmentIndex);
 				Range.BaseIndex = IndexBuffer.Indices.Num();
 				Range.NumPrimitives = Fragment.Indices.Num() / 3;
@@ -1356,14 +1583,22 @@ void FStaticMeshRenderData::Build(
 		}
 	}
 	RawTriangles.Unlock();
+	return TRUE;
 }
 
 void UStaticMesh::Build()
 {
+	BuildEditableRenderData();
+}
+
+UBOOL UStaticMesh::BuildEditableRenderData(const TArray<FAuthoredStaticRenderLOD>* Authored, UBOOL bRetainCurrentBasis)
+{
 	if (GetOutermost()->PackageFlags & PKG_Cooked)
 	{
-		return;
+		return FALSE;
 	}
+	if (Authored && Authored->Num() != LODModels.Num())
+		return FALSE;
 	GWarn->BeginSlowTask(*FString::Printf(TEXT("(%s) Building"), *GetPathName()), TRUE);
 	FStaticMeshComponentReattachContext Reattach(this);
 	ReleaseResources();
@@ -1373,7 +1608,15 @@ void UStaticMesh::Build()
 	TArray<FkDOPBuildCollisionTriangle<WORD> > CollisionTriangles;
 	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
 	{
-		LODModels(LODIndex).Build(CollisionTriangles, LODIndex == 0, this);
+		FAuthoredStaticRenderLOD Existing;
+		const FAuthoredStaticRenderLOD* Source = Authored ? &(*Authored)(LODIndex) : NULL;
+		if (!Source && bRetainCurrentBasis && RestoreCurrentCornerBasis(LODModels(LODIndex), Existing))
+			Source = &Existing;
+		if (!LODModels(LODIndex).Build(CollisionTriangles, LODIndex == 0, this, Source))
+		{
+			GWarn->EndSlowTask();
+			return FALSE;
+		}
 	}
 	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
 	{
@@ -1406,6 +1649,7 @@ void UStaticMesh::Build()
 	kDOPTree.Build(CollisionTriangles);
 	InitResources();
 	GWarn->EndSlowTask();
+	return TRUE;
 }
 #endif
 

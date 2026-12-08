@@ -254,6 +254,14 @@ struct FStaticMeshBuildVertex
 #endif
 };
 
+#if UE3_RETAIL_TD
+struct FAuthoredStaticRenderLOD
+{
+	TArray<FStaticMeshBuildVertex> Vertices;
+	TArray<INT> Indices;
+};
+#endif
+
 /**
 * Identifies a single chunk of an index buffer
 */
@@ -1101,7 +1109,9 @@ public:
 	* @param bRemoveDegenerates	Whether to remove degenerate triangles or keep them
 	*/
 #if UE3_RETAIL_TD
-	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent);
+	UBOOL Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent,
+		const FAuthoredStaticRenderLOD* Authored);
+	UBOOL GetAuthoredSmoothingMasks(TArray<DWORD>& Masks);
 #else
 	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& kDOPBuildTriangles, UBOOL BuildKDop, class UStaticMesh* Parent, UBOOL bSingleTangentSetOverride, UBOOL bRemoveDegenerates, UBOOL bSilent);
 #endif
@@ -1581,6 +1591,7 @@ public:
 
 #if UE3_RETAIL_TD
 	void Build();
+	UBOOL BuildEditableRenderData(const TArray<FAuthoredStaticRenderLOD>* Authored = NULL, UBOOL bRetainCurrentBasis = FALSE);
 	void StripShadowVolumeData();
 	void EndDeferredProcessing();
 #else

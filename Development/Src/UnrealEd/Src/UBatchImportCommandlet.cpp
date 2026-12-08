@@ -137,10 +137,8 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 	const FPackageImport& Job = Jobs(0);
 	GEngine->LoadConfig();
 	GEngine->InitializeObjectReferences();
-	{
-		TGuardValue<UBOOL> EditorWorld(GIsUCC, FALSE);
-		UWorld::CreateNew();
-	}
+	// Build a real saveable package without starting a renderer in the commandlet.
+	UWorld::CreateNewInPackage(UObject::CreatePackage(NULL, NULL));
 	UPackage* Pkg = GWorld->GetOutermost();
 	const FString Name = Job.Output.GetBaseFilename();
 	// Rename without REN_Test treats an existing package as a fatal engine error.

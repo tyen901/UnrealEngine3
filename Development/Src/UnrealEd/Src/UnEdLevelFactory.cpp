@@ -398,7 +398,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		if (ModelPath.Len())
 		{
 			UModel* Model = FindObject<UModel>(ANY_PACKAGE, *ModelPath);
-			if (!Model || Model->GetOuter() != Level)
+			if (!Model || Model->GetOutermost() != Level->GetOutermost())
 			{
 				Warn->Logf(NAME_Error, TEXT("Unresolved level BSP model %s"), *ModelPath);
 				return NULL;

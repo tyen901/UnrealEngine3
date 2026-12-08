@@ -87,6 +87,7 @@ enum EPropertyPortFlags
 
 	/** makes friendly rotational text */
 	PPF_ExportAsFriendlyRotation	= 0x00200000,
+	PPF_AuthoredObjectPaths		= 0x00400000,
 };
 
 enum EPropertyExportCPPFlags

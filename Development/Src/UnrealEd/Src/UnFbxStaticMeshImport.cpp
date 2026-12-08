@@ -769,12 +769,12 @@ UBOOL ReadStaticLOD(const TCHAR* Text, const FString& TextFilename, TArray<FAuth
 
 UBOOL ReadStaticSection(const TCHAR* Text, TArray<FAuthoredStaticLOD>& Sources)
 {
-	FString Reference;
+	FString Reference, Fragments;
 	INT Slot, Triangles, Collision, OldCollision, Shadow;
 	if (!Sources.Num() || !Parse(Text, TEXT("Material="), Reference, FALSE)
 		|| !Parse(Text, TEXT("Override="), Slot) || !Parse(Text, TEXT("Triangles="), Triangles) || Triangles < 0
 		|| !Parse(Text, TEXT("Collision="), Collision) || !Parse(Text, TEXT("OldCollision="), OldCollision)
-		|| !Parse(Text, TEXT("Shadow="), Shadow))
+		|| !Parse(Text, TEXT("Shadow="), Shadow) || !Parse(Text, TEXT("Fragments="), Fragments, FALSE))
 		return FALSE;
 	UMaterialInterface* Material = NULL;
 	if (Reference != TEXT("None"))
@@ -794,6 +794,25 @@ UBOOL ReadStaticSection(const TCHAR* Text, TArray<FAuthoredStaticLOD>& Sources)
 	Element.EnableCollision = Collision;
 	Element.OldEnableCollision = OldCollision;
 	Element.bEnableShadowCasting = Shadow;
+	TArray<FString> Counts;
+	Fragments.ParseIntoArray(&Counts, TEXT(","), FALSE);
+	INT Total = 0;
+	for (INT I = 0; I < Counts.Num(); ++I)
+	{
+		const FString& Token = Counts(I);
+		INT Count = 0;
+		if (!Token.Len()) return FALSE;
+		for (INT D = 0; D < Token.Len(); ++D)
+		{
+			if (Token[D] < '0' || Token[D] > '9' || Count > (MAXINT - 9) / 10) return FALSE;
+			Count = Count * 10 + Token[D] - '0';
+		}
+		if (Count > Triangles - Total) return FALSE;
+		Total += Count;
+		const FFragmentRange Range = {0, Count};
+		Element.Fragments.AddItem(Range);
+	}
+	if (!Counts.Num() || Total != Triangles) return FALSE;
 	Sources.Last().Sections.AddItem(Element);
 	return TRUE;
 }
@@ -801,6 +820,8 @@ UBOOL ReadStaticSection(const TCHAR* Text, TArray<FAuthoredStaticLOD>& Sources)
 UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLOD>& Sources,
 	FFeedbackContext& Warn)
 {
+	TArray<FAuthoredStaticRenderLOD> Authored;
+	Authored.Reserve(Sources.Num());
 	if (Mesh.LODModels.Num())
 	{
 		Mesh.ReleaseResources();
@@ -810,6 +831,7 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 	}
 	for (INT Index = 0; Index < Sources.Num(); ++Index)
 	{
+		FAuthoredStaticRenderLOD& RenderSource = *new(Authored) FAuthoredStaticRenderLOD;
 		const FAuthoredStaticLOD& Input = Sources(Index);
 		FSourceScene Scene;
 		if (!OpenFullScene(Scene, *Input.Filename, Warn))
@@ -825,11 +847,6 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 			return FALSE;
 		}
 		const ufbx_node& Node = *Render(0);
-		if (Node.mesh->num_vertices > MAXWORD)
-		{
-			Warn.Logf(NAME_Error, TEXT("%s exceeds the retail static-mesh index limit"), *Input.Filename);
-			return FALSE;
-		}
 
 		TArray<FString> UVNames;
 		GetSourceUVNames(Node, UVNames);
@@ -880,17 +897,35 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 			}
 		}
 		TArray<FStaticMeshTriangle> Triangles;
-		// Retail raw triangles store smoothing masks, not explicit corner tangent bases.
-		if (!AppendStaticTriangles(Node, FALSE, TRUE, NULL, Slots, Triangles) || !Triangles.Num())
+		if (!AppendStaticTriangles(Node, FALSE, TRUE, NULL, Slots, Triangles, &RenderSource) || !Triangles.Num())
 		{
 			return FALSE;
 		}
 
-		TArray<INT> FaceCounts;
+		TArray<INT> FaceCounts, Fragments, FragmentFaces;
 		FaceCounts.AddZeroed(Input.Sections.Num());
+		Fragments.AddZeroed(Input.Sections.Num());
+		FragmentFaces.AddZeroed(Input.Sections.Num());
 		for (INT Face = 0; Face < Triangles.Num(); ++Face)
 		{
-			++FaceCounts(Triangles(Face).MaterialIndex);
+			FStaticMeshTriangle& Triangle = Triangles(Face);
+			const INT Section = Triangle.MaterialIndex;
+			const TArray<FFragmentRange>& Ranges = Input.Sections(Section).Fragments;
+			INT& Fragment = Fragments(Section);
+			INT& Used = FragmentFaces(Section);
+			while (Fragment < Ranges.Num() && Used >= Ranges(Fragment).NumPrimitives)
+			{
+				++Fragment;
+				Used = 0;
+			}
+			if (Fragment >= Ranges.Num())
+			{
+				Warn.Logf(NAME_Error, TEXT("Section %d exceeded its fragment ranges in %s"), Section, *Input.Filename);
+				return FALSE;
+			}
+			Triangle.FragmentIndex = Fragment;
+			++Used;
+			++FaceCounts(Section);
 		}
 		for (INT Section = 0; Section < Input.Sections.Num(); ++Section)
 		{
@@ -937,11 +972,12 @@ UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLO
 			}
 		}
 	}
-	Mesh.Build();
+	if (!Mesh.BuildEditableRenderData(&Authored))
+		return FALSE;
 	for (INT Index = 0; Index < Sources.Num(); ++Index)
 	{
 		const FStaticMeshRenderData& Lod = Mesh.LODModels(Index);
-		if (Lod.NumVertices > MAXWORD || Lod.VertexBuffer.GetNumTexCoords() != UINT(Sources(Index).UVChannels))
+		if (Lod.VertexBuffer.GetNumTexCoords() != UINT(Sources(Index).UVChannels))
 		{
 			Warn.Logf(NAME_Error, TEXT("Retail Build could not represent the vertex data in %s"), *Sources(Index).Filename);
 			return FALSE;

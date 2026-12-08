@@ -551,7 +551,7 @@ void UStaticMesh::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedE
 	}
 	if (bNeedsRebuild)
 	{
-		Build();
+		BuildEditableRenderData(NULL, TRUE);
 	}
 	else
 	{

@@ -132,6 +132,15 @@ struct FVertexOrder
 	{
 		SourceCount = Source.Num();
 		Identity = SourceCount == LOD.NumVertices;
+		for (INT I = 0; Identity && I < SourceCount; ++I)
+		{
+			const FLightingVertex V = FLightingVertex::From(LOD, I);
+			const FLightingVertex& Original = Source(I);
+			Identity = V.Position == Original.Position && V.UV == Original.UV && V.Normal == Original.Normal;
+		}
+		if (Identity)
+			return TRUE;
+		Identity = SourceCount == LOD.NumVertices;
 		// Use UE3's weld distance for FBX unit conversion; don't choose silently between seam vertices.
 		TMultiMap<DWORD, INT> Cells;
 		auto Cell = [](FLOAT V) { return appFloor(V / THRESH_POINTS_ARE_SAME); };

@@ -72,6 +72,7 @@ public:
 	const UStaticMeshComponent* Component;
 	const TArray<UMaterialInterface*>* MaterialOrder;
 	UBOOL bSectionSlots;
+	TArray<DWORD> AuthoredMasks;
 
 	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override,
 		const TArray<UMaterialInterface*>* Order, const UStaticMeshComponent* InComponent = NULL, UBOOL InSectionSlots = FALSE)
@@ -79,7 +80,7 @@ public:
 	INT NumVertices() const { return LOD.VertexBuffer.GetNumVertices(); }
 	INT NumFaces() const { return Faces; }
 	INT NumUVs() const { return LOD.VertexBuffer.GetNumTexCoords(); }
-	INT NumSmoothingMasks() const { return LOD.RawTriangles.GetElementCount(); }
+	INT NumSmoothingMasks() const { return bSectionSlots ? AuthoredMasks.Num() : LOD.RawTriangles.GetElementCount(); }
 	UBOOL HasColors() const
 	{
 #if UE3_RETAIL_TD
@@ -89,7 +90,11 @@ public:
 #endif
 	}
 	ufbxw_vec3 Position(INT I) const { return ToWriteVector(LOD.PositionVertexBuffer.VertexPosition(I)); }
-	ufbxw_vec3 Normal(INT I) const { return ToWriteVector(((FVector)LOD.VertexBuffer.VertexTangentZ(I)).SafeNormal()); }
+	ufbxw_vec3 Normal(INT I) const
+	{
+		const FVector N = LOD.VertexBuffer.VertexTangentZ(I);
+		return ToWriteVector(bSectionSlots ? N : N.SafeNormal());
+	}
 	ufbxw_vec2 UV(INT I, INT Channel) const
 	{
 		const FVector2D V = LOD.VertexBuffer.GetVertexUV(I, Channel);
@@ -163,6 +168,11 @@ public:
 	}
 	void FillSmoothingMasks(int32_t* Out)
 	{
+		if (bSectionSlots)
+		{
+			for (INT I = 0; I < AuthoredMasks.Num(); ++I) Out[I] = (int32_t)AuthoredMasks(I);
+			return;
+		}
 		const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)LOD.RawTriangles.Lock(LOCK_READ_ONLY);
 		for (INT I = 0; I < NumSmoothingMasks(); ++I) Out[I] = (int32_t)Triangles[I].SmoothingMask;
 		LOD.RawTriangles.Unlock();
@@ -191,10 +201,38 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 	for (INT S = 0; S < LOD->Elements.Num(); ++S) FaceCount += LOD->Elements(S).NumTriangles;
 	if (FaceCount > MAXINT / 3) return FALSE;
 	FRenderMeshSource Source(Document, *LOD, (INT)FaceCount, OverrideColor, MaterialOrder, NULL, bSectionSlots);
+#if UE3_RETAIL_TD
+	if (bSectionSlots && !LOD->GetAuthoredSmoothingMasks(Source.AuthoredMasks))
+	{
+		warnf(NAME_Error, TEXT("Raw faces do not match the render triangles in %s LOD %i."), *Mesh.GetPathName(), LODIndex);
+		return FALSE;
+	}
+#endif
 	if (UVChannel != INDEX_NONE && Source.NumFaces() != Source.NumSmoothingMasks())
 		appMsgf(AMT_OK, *LocalizeUnrealEd("StaticMeshEditor_LightmapExportFewerTriangles"));
 
-	return Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, NULL, NULL, ExistingNode);
+	ufbxw_mesh Geometry;
+	if (!Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, &Geometry, NULL, ExistingNode))
+		return FALSE;
+#if UE3_RETAIL_TD
+	if (bSectionSlots)
+	{
+		const ufbxw_vec3_buffer Tangents = ufbxw_create_vec3_buffer(Document.Scene, Source.NumVertices());
+		const ufbxw_vec3_buffer Binormals = ufbxw_create_vec3_buffer(Document.Scene, Source.NumVertices());
+		ufbxw_vec3* T = ufbxw_edit_vec3_buffer(Document.Scene, Tangents).data;
+		ufbxw_vec3* B = ufbxw_edit_vec3_buffer(Document.Scene, Binormals).data;
+		if (!T || !B) return FALSE;
+		for (INT V = 0; V < Source.NumVertices(); ++V)
+		{
+			T[V] = ToWriteVector((FVector)LOD->VertexBuffer.VertexTangentX(V)); T[V].y *= -1;
+			B[V] = ToWriteVector(-LOD->VertexBuffer.VertexTangentY(V)); B[V].y *= -1;
+		}
+		ufbxw_mesh_set_tangents(Document.Scene, Geometry, 0, Tangents, UFBXW_ATTRIBUTE_MAPPING_VERTEX);
+		ufbxw_mesh_set_binormals(Document.Scene, Geometry, 0, Binormals, UFBXW_ATTRIBUTE_MAPPING_VERTEX);
+		return !ufbxw_get_error(Document.Scene, NULL);
+	}
+#endif
+	return TRUE;
 }
 
 #if UE3_RETAIL_TD
@@ -223,9 +261,23 @@ UBOOL ExportAuthoredStaticSources(UStaticMesh& Mesh, const FString& TextFilename
 			const FStaticMeshElement& E = LOD.Elements(Slot);
 			const FString Material = E.Material ? FString::Printf(TEXT("%s'%s'"), *E.Material->GetClass()->GetPathName(),
 				*E.Material->GetPathName()) : FString(TEXT("None"));
-			Out.Logf(TEXT("%sCustomProperties StaticMeshSection Material=\"%s\" Override=%i Triangles=%u Collision=%i OldCollision=%i Shadow=%i\r\n"),
+			FString Fragments;
+			QWORD Faces = 0;
+			for (INT I = 0; I < E.Fragments.Num(); ++I)
+			{
+				const FFragmentRange& Range = E.Fragments(I);
+				if (Range.NumPrimitives < 0 ||
+					(Range.NumPrimitives && QWORD(Range.BaseIndex) != QWORD(E.FirstIndex) + Faces * 3))
+					return FALSE;
+				Faces += Range.NumPrimitives;
+				if (I) Fragments += TEXT(",");
+				Fragments += appItoa(Range.NumPrimitives);
+			}
+			if (E.Fragments.Num() && Faces != E.NumTriangles) return FALSE;
+			if (!E.Fragments.Num()) Fragments = appItoa(E.NumTriangles);
+			Out.Logf(TEXT("%sCustomProperties StaticMeshSection Material=\"%s\" Override=%i Triangles=%u Collision=%i OldCollision=%i Shadow=%i Fragments=\"%s\"\r\n"),
 				appSpc(Indent), *Material, E.MaterialIndex, E.NumTriangles,
-				(INT)!!E.EnableCollision, (INT)!!E.OldEnableCollision, (INT)!!E.bEnableShadowCasting);
+				(INT)!!E.EnableCollision, (INT)!!E.OldEnableCollision, (INT)!!E.bEnableShadowCasting, *Fragments);
 		}
 	}
 	return TRUE;

@@ -590,6 +590,7 @@ public:
 	 * Static function that creates a new UWorld and replaces GWorld with it.
 	 */
 	static void CreateNew();
+	static void CreateNewInPackage(UPackage* Package);
 
 	/**
 	 * Called from within SavePackage on the passed in base/ root. The return value of this function will be passed to

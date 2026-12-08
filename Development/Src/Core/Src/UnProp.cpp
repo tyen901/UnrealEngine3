@@ -2115,6 +2115,10 @@ const TCHAR* UObjectProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 
 	if ( !ParseObjectPropertyValue(this, Parent, PropertyClass, PortFlags, Buffer, *(UObject**)Data) )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if ((PortFlags & PPF_AuthoredObjectPaths) && ErrorText)
+			ErrorText->Logf(TEXT("Could not bind %s to %s"), *GetName(), *FString(InBuffer).Left(160));
+#endif
 		return NULL;
 	}
 
@@ -2124,6 +2128,44 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 {
 	UObject*	Result = NULL;
 	check( ObjectClass->IsChildOf(RequiredMetaClass) );
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (PortFlags & PPF_AuthoredObjectPaths)
+	{
+		for (UObject* Owner = OwnerObject; Owner; Owner = Owner->GetOuter())
+		{
+			const FString Path = Owner->GetPathName();
+			const INT Length = Path.Len();
+			if (!Length || appStrnicmp(Text, *Path, Length))
+				continue;
+			const TCHAR* Start = Text + Length;
+			if (!*Start && (appStrchr(Text, '.') || appStrchr(Text, SUBOBJECT_DELIMITER_CHAR)))
+				return Owner->IsA(ObjectClass) ? Owner : NULL;
+			if (*Start != '.' && *Start != SUBOBJECT_DELIMITER_CHAR)
+				continue;
+
+			// The authored object already belongs to this allocated graph.
+			// Walk exact outers, without reopening the package by basename.
+			UObject* Scope = Owner;
+			while (*Start++)
+			{
+				const TCHAR* End = Start;
+				while (*End && *End != '.' && *End != SUBOBJECT_DELIMITER_CHAR)
+					++End;
+				if (End == Start)
+					return NULL;
+				const FName Name(*FString(INT(End - Start), Start), FNAME_Find, TRUE);
+				if (Name == NAME_None)
+					return NULL;
+				Scope = StaticFindObjectFast(*End ? UObject::StaticClass() : ObjectClass, Scope, Name, !*End);
+				if (!Scope || !*End)
+					return Scope;
+				Start = End;
+			}
+			return NULL;
+		}
+	}
+#endif
 
 	UBOOL AttemptNonQualifiedSearch = (PortFlags & PPF_AttemptNonQualifiedSearch) != 0; 
 
@@ -4972,7 +5014,7 @@ const TCHAR* UStructProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT
 									}
 								}
 
-								Buffer = ArrayProp->Inner->ImportText(Buffer, (BYTE*)Array->GetData() + ArrayIndex * ArrayProp->Inner->ElementSize, (PortFlags&PPF_RestrictImportTypes)|PPF_Delimited|PPF_CheckReferences, Parent, ErrorText, TextFormat);
+								Buffer = ArrayProp->Inner->ImportText(Buffer, (BYTE*)Array->GetData() + ArrayIndex * ArrayProp->Inner->ElementSize, (PortFlags&(PPF_RestrictImportTypes|PPF_AuthoredObjectPaths))|PPF_Delimited|PPF_CheckReferences, Parent, ErrorText, TextFormat);
 							}
 						}
 					}

@@ -558,6 +558,10 @@ static const TCHAR* ImportProperties(
 
 	// The PortFlags to use for all ImportText calls
 	DWORD PortFlags = PPF_Delimited | PPF_CheckReferences;
+#if UE3_RETAIL_TD
+	if (GT3DPass == T3D_Apply)
+		PortFlags |= PPF_AuthoredObjectPaths;
+#endif
 	if (GIsImportingT3D && GT3DPass == T3D_Normal)
 	{
 		PortFlags |= PPF_AttemptNonQualifiedSearch;
@@ -1611,7 +1615,8 @@ static const TCHAR* ImportProperties(
 								{
 									if (GT3DPass == T3D_Apply)
 									{
-										Warn->Logf(NAME_Error, TEXT("%s: %s (%s)"), *SubobjectOuter->GetPathName(), *StrLine, *ImportError);
+										Warn->Logf(NAME_Error, TEXT("%s.%s: %s"), *SubobjectOuter->GetPathName(), *Property->GetName(),
+											ImportError.Len() ? *ImportError : TEXT("invalid native property value"));
 										return NULL;
 									}
 									if ( ImportError.Len() )
