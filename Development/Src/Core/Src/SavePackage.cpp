@@ -5,6 +5,13 @@
 
 #include "CorePrivate.h"
 #include "CrossLevelReferences.h"
+#include "PackageSaveRoots.h"
+
+TArray<UObject*>*& UE3::Package::AdditionalSaveRoots()
+{
+	static thread_local TArray<UObject*>* Roots = NULL;
+	return Roots;
+}
 
 #if WITH_EDITOR
 #include "SourceControl.h"
@@ -1553,6 +1560,16 @@ struct FPackageExportTagger
 			}
 
 			ExportTagger.ProcessBaseObject(Base);
+		}
+
+		if (const TArray<UObject*>* Roots = UE3::Package::AdditionalSaveRoots())
+		{
+			for (INT I = 0; I < Roots->Num(); ++I)
+			{
+				UObject* Obj = (*Roots)(I);
+				if (!Obj->HasAnyFlags(RF_TagExp | RF_Transient | RF_PendingKill) && Obj->IsIn(Outer))
+					ExportTagger.ProcessBaseObject(Obj);
+			}
 		}
 
 		// Serialize objects to tag them as RF_TagExp.

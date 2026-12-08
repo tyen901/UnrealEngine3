@@ -1,6 +1,7 @@
 /* Native unattended import of editable world and package text. */
 #include "../Inc/Editor.h"
 #include "EngineMaterialClasses.h"
+#include "PackageSaveRoots.h"
 #include "FConfigCacheIni.h"
 
 namespace UE3::RetailEditor
@@ -155,6 +156,8 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 		if (Jobs(I).Output != Job.Output || !ReadPackageBody(Jobs(I), Text, Body) ||
 			!ImportT3DHierarchy(Pkg, Body, T3D_Allocate, GWarn)) return FALSE;
 	}
+	TArray<UObject*> Declared;
+	TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), &Declared);
 	if (ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) != GWorld)
 		return FALSE;
 	TArray<UObject*> Imported;
@@ -164,6 +167,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 		if (!ReadPackageBody(Jobs(I), Text, Body) ||
 			!ImportT3DHierarchy(Pkg, Body, T3D_Apply, GWarn, &Imported)) return FALSE;
 	}
+	Declared.Append(Imported);
 	return (!Imported.Num() || FinalizeObjects(Imported)) && Errors == GWarn->Errors.Num() &&
 		GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }

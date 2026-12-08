@@ -5,6 +5,7 @@
 #include "../Inc/Editor.h"
 #include "BSPOps.h"
 #include "MapBakedData.h"
+#include "PackageSaveRoots.h"
 #include "RetailEditorMapIO.h"
 #include "EngineMaterialClasses.h"
 #include "EngineSequenceClassesProfile.h"
@@ -177,7 +178,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	INT ActorIndex = 0;
 	TMap<AActor*, FString> ActorProperties;
 	FString MapObjects, WorldObjects, LevelObjects, ModelPath;
-	TArray<FString> SequenceOrder, ComponentOrder;
+	TArray<FString> SequenceOrder, ComponentOrder, WorldReferenceOrder;
 	TArray<UE3::MapText::FBakedData> Baked;
 	TArray<UObject*> Imported;
 	UBOOL bOwnedLevel = FALSE;
@@ -208,6 +209,10 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		{
 			if (!ReadOwnedBlock(Buffer, TEXT("WorldObjects"), WorldObjects, Warn))
 				return NULL;
+		}
+		else if (!bPaste && ParseCommand(&Str, TEXT("WorldReference")))
+		{
+			WorldReferenceOrder.AddItem(Str);
 		}
 		else if (!bPaste && GetBEGIN(&Str, TEXT("LevelObjects")))
 		{
@@ -383,6 +388,26 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 					if (!ImportT3DHierarchy(It.Key(), *It.Value(), Pass, Warn))
 						return NULL;
 		}
+		GWorld->ExtraReferencedObjects.Empty(WorldReferenceOrder.Num());
+		for (INT I = 0; I < WorldReferenceOrder.Num(); ++I)
+		{
+			const TCHAR* Record = *WorldReferenceOrder(I);
+			UObject* Object = NULL;
+			if (!ParseCommand(&Record, TEXT("None")))
+			{
+				FString ClassPath, Path;
+				UClass* Class = Parse(Record, TEXT("Class="), ClassPath) ?
+					LoadObject<UClass>(NULL, *ClassPath, NULL, LOAD_NoWarn, NULL) : NULL;
+				Object = Class && Parse(Record, TEXT("Path="), Path) ?
+					StaticLoadObject(Class, NULL, *Path, NULL, LOAD_NoWarn, NULL) : NULL;
+				if (!Object)
+				{
+					Warn->Logf(NAME_Error, TEXT("Unresolved world reference %s"), Record);
+					return NULL;
+				}
+			}
+			GWorld->ExtraReferencedObjects.AddItem(Object);
+		}
 		Level->GameSequences.Empty();
 		for (INT I = 0; I < SequenceOrder.Num(); ++I)
 		{
@@ -538,6 +563,8 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		}
 	}
 
+	if (TArray<UObject*>* Declared = UE3::Package::AdditionalSaveRoots())
+		Declared->Append(Imported);
 	return GWorld;
 }
 IMPLEMENT_CLASS(ULevelFactory);

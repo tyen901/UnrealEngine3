@@ -698,6 +698,14 @@ UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UO
 		Ar.Logf(TEXT("%sEnd MapPackage\r\n%sBegin WorldObjects\r\n"), appSpc(TextIndent), appSpc(TextIndent));
 		Writer->Children(World, TextIndent + 3, Level);
 		Ar.Logf(TEXT("%sEnd WorldObjects\r\n"), appSpc(TextIndent));
+		for (INT I = 0; I < World->ExtraReferencedObjects.Num(); ++I)
+		{
+			UObject* Extra = World->ExtraReferencedObjects(I);
+			if (Extra)
+				Ar.Logf(TEXT("%sWorldReference Class=\"%s\" Path=\"%s\"\r\n"), appSpc(TextIndent), *Extra->GetClass()->GetPathName(), *Extra->GetPathName());
+			else
+				Ar.Logf(TEXT("%sWorldReference None\r\n"), appSpc(TextIndent));
+		}
 	}
 	if (bCopy)
 	{

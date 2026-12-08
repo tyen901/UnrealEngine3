@@ -181,7 +181,8 @@ void AWorldInfo::PostLoad()
 
 void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	if (GIsEditor)
+	// Refresh the live editor preview, not the streaming world while authoring its descriptors.
+	if (GIsEditor && !(GIsUCC && GIsImportingT3D))
 	{
 		GWorld->FlushLevelStreaming();
 		for (INT LevelIndex = 0; LevelIndex < StreamingLevels.Num(); ++LevelIndex)
