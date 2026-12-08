@@ -2031,16 +2031,29 @@ UBOOL UObjectProperty::ParseObjectPropertyValue( const UProperty* Property, UObj
 		if( *Buffer == TCHAR('\'') )
 		{
 			FString ObjectText;
-			Buffer = ReadToken( ++Buffer, ObjectText, TRUE );
-			if( Buffer == NULL )
+			++Buffer;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (*Buffer != TCHAR('"'))
 			{
-				return FALSE;
+				// Retail package paths can contain punctuation such as Horns&Boats.
+				const TCHAR* Start = Buffer;
+				while (*Buffer && *Buffer != TCHAR('\'') && *Buffer != TCHAR('\r') && *Buffer != TCHAR('\n'))
+				{
+					++Buffer;
+				}
+				ObjectText = FString(INT(Buffer - Start), Start);
+			}
+			else
+#endif
+			{
+				Buffer = ReadToken(Buffer, ObjectText, TRUE);
 			}
 
-			if( *Buffer++ != TCHAR('\'') )
+			if (!Buffer || *Buffer != TCHAR('\'') || !ObjectText.Len())
 			{
 				return FALSE;
 			}
+			++Buffer;
 
 			ObjectClass = FindObject<UClass>( ANY_PACKAGE, *Temp );
 			if( ObjectClass == NULL )
