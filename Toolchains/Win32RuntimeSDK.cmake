@@ -89,7 +89,8 @@ function(ue3_export_win32_runtime_sdk runtime compression)
     endif()
     list(APPEND compile_options /std:c++20 /MD "$<TARGET_PROPERTY:${runtime},COMPILE_OPTIONS>")
     separate_arguments(link_options WINDOWS_COMMAND "${CMAKE_EXE_LINKER_FLAGS} ${CMAKE_EXE_LINKER_FLAGS_RELEASE}")
-    list(APPEND link_options /MACHINE:X86 /SUBSYSTEM:WINDOWS
+    # Match the native Win32 UBT target: the binned allocator addresses the full 32-bit range.
+    list(APPEND link_options /MACHINE:X86 /LARGEADDRESSAWARE /SUBSYSTEM:WINDOWS
         "$<TARGET_PROPERTY:${runtime},INTERFACE_LINK_OPTIONS>")
     separate_arguments(system_libs WINDOWS_COMMAND "${CMAKE_CXX_STANDARD_LIBRARIES}")
 
