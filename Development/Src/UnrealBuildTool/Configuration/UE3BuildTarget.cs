@@ -874,7 +874,8 @@ namespace UnrealBuildTool
 				if (!Enum.TryParse(Configuration.ToString(), out config))
 					throw new BuildException("Unsupported SDK configuration: {0}", Configuration);
 				GlobalCPPEnvironment.TargetConfiguration = FinalLinkEnvironment.TargetConfiguration = config;
-				FinalLinkEnvironment.bCreateDebugInfo = config == CPPTargetConfiguration.Debug;
+				FinalLinkEnvironment.bCreateDebugInfo = !BuildConfiguration.bDisableDebugInfo &&
+					DebugInfoHeuristic.ShouldCreateDebugInfo(Platform, Configuration);
 				return;
 			}
 

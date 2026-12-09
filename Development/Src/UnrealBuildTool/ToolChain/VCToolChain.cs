@@ -233,12 +233,6 @@ namespace UnrealBuildTool
 			// Prevents the linker from displaying its logo for each invocation.
 			Result += " /NOLOGO";
 
-			if( LinkEnvironment.bCreateDebugInfo )
-			{
-				// Output debug info for the linked executable.
-				Result += " /DEBUG";
-			}
-
 			// Prompt the user before reporting internal errors to Microsoft.
 			Result += " /errorReport:prompt";
 
@@ -697,6 +691,10 @@ namespace UnrealBuildTool
 
 			if( LinkEnvironment.bCreateDebugInfo )
 			{
+				// The SDK supplies its own base linker arguments, so request symbols at the PDB output.
+				LinkAction.CommandArguments += " /DEBUG";
+				if (LinkEnvironment.LinkArguments != null && LinkEnvironment.TargetConfiguration == CPPTargetConfiguration.Release)
+					LinkAction.CommandArguments += " /OPT:REF /OPT:ICF";
 				// Write the PDB file to the output directory.			
 				string PDBFilePath = Path.Combine(LinkEnvironment.OutputDirectory,Path.GetFileNameWithoutExtension(OutputFile.AbsolutePath) + ".pdb");
 				FileItem PDBFile = FileItem.GetItemByPath(PDBFilePath);
