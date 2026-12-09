@@ -5,15 +5,6 @@
 
 #include "CorePrivate.h"
 
-#if defined(_MSC_VER) && (_WINDOWS || UE3_GENERIC_EDITOR)
-// Keep sized and unsized deletion on the same heap as allocation.
-void* operator new(size_t Size) { return appMalloc(Size); }
-void* operator new[](size_t Size) { return appMalloc(Size); }
-void operator delete(void* Ptr) noexcept { appFree(Ptr); }
-void operator delete[](void* Ptr) noexcept { appFree(Ptr); }
-void operator delete(void* Ptr, size_t) noexcept { appFree(Ptr); }
-void operator delete[](void* Ptr, size_t) noexcept { appFree(Ptr); }
-#endif
 #include "IConsoleManager.h"
 
 /** Returns a unique Runtime ID, always >  0. */
