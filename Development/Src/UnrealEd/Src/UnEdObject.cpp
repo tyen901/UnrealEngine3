@@ -7,6 +7,7 @@
 #include "../Inc/Editor.h"
 #include "../Inc/UnEdTextureImport.h"
 #include "InterchangeFont.h"
+#include "ObjectImportData.h"
 #include "RetailMaterialInterchange.h"
 #include "EngineMaterialClasses.h"
 #include "FaceFXInterchange.h"
@@ -647,6 +648,14 @@ static const TCHAR* ImportProperties(
 			continue;
 		
 #if UE3_RETAIL_TD
+		if (GT3DPass == T3D_Apply && GetBEGIN(&Str, TEXT("NativeData")))
+		{
+			UE3::MapText::FBakedData Body;
+			if (!Body.Read(Str, SourceText, TEXT("NativeData")) ||
+				!UE3::MapText::ImportNativeBody(Body, SubobjectOuter, Warn))
+				return NULL;
+			continue;
+		}
 		if (GT3DPass == T3D_Apply && GetBEGIN(&Str, TEXT("PolyList")) && ObjectStruct->IsChildOf(UModel::StaticClass()))
 		{
 			UModel* Model = CastChecked<UModel>(SubobjectOuter);

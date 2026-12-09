@@ -180,7 +180,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	TMap<AActor*, FString> ActorProperties;
 	FString MapObjects, WorldObjects, LevelObjects, ModelPath;
 	TArray<FString> SequenceOrder, ComponentOrder, WorldReferenceOrder;
-	TArray<UE3::MapText::FBakedData> Baked;
+	TArray<UE3::MapText::FBakedData> Baked, Native;
 	TArray<UObject*> Imported;
 	UBOOL bOwnedLevel = FALSE;
 	FString Line;
@@ -219,6 +219,11 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		{
 			bOwnedLevel = TRUE;
 			if (!ReadOwnedBlock(Buffer, TEXT("LevelObjects"), LevelObjects, Warn))
+				return NULL;
+		}
+		else if (bOwnedLevel && GetBEGIN(&Str, TEXT("NativeData")))
+		{
+			if (!(new(Native) UE3::MapText::FBakedData)->Read(Str, Buffer, TEXT("NativeData")))
 				return NULL;
 		}
 		else if (bOwnedLevel && GetBEGIN(&Str, TEXT("BakedData")))
@@ -429,7 +434,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				Warn->Logf(NAME_Error, TEXT("Unresolved level BSP model %s"), *ModelPath);
 				return NULL;
 			}
-			if (!Baked.Num() && Model->Polys)
+			if (!Baked.Num() && !Native.Num() && Model->Polys)
 			{
 				FBSPOps::RebuildBrush(Model);
 				Level->InvalidateModelGeometry();
@@ -520,6 +525,20 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		Imported(I)->PostEditChange();
 	}
 
+	if (Native.Num())
+	{
+		// Brushes and lighting callbacks above can rebuild author data. Restore the source
+		// records after the final callback, with every local identity already declared.
+		Level->InvalidateModelGeometry();
+		Level->Model->ReleaseResourcesFence.Wait();
+		for (INT I = 0; I < Native.Num(); ++I)
+		{
+			UObject* Owner = Native(I).Owner.Resolve();
+			if (!Owner || Owner->GetOutermost() != Level->GetOutermost() ||
+				!UE3::MapText::ImportNativeBody(Native(I), Owner, Warn))
+				return NULL;
+		}
+	}
 	if (Baked.Num())
 	{
 		// PostEditChange invalidates lighting by design. Restore these bindings only
