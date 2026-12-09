@@ -865,7 +865,11 @@ public:
 	virtual UBOOL IsUsedWithGammaCorrection() const { return FALSE; }
 	virtual UBOOL IsUsedWithInstancedMeshParticles() const { return FALSE; }
 	virtual UBOOL IsUsedWithFluidSurfaces() const { return FALSE; }
+#if UE3_RETAIL_TD
+	virtual UBOOL AllowsOpaqueSceneTextureReads() const { return FALSE; }
+#else
 	virtual UBOOL IsUsedWithMaterialEffect() const { return FALSE; }
+#endif
 	virtual UBOOL IsUsedWithDecals() const { return FALSE; }
 	virtual	UBOOL IsUsedWithMorphTargets() const { return FALSE; }
 	virtual UBOOL IsUsedWithRadialBlur() const { return FALSE; }
@@ -1622,7 +1626,9 @@ public:
 	virtual UBOOL IsUsedWithLensFlare() const;
 	virtual UBOOL IsUsedWithGammaCorrection() const;
 	virtual UBOOL IsUsedWithInstancedMeshParticles() const;
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+	virtual UBOOL AllowsOpaqueSceneTextureReads() const;
+#else
 	virtual UBOOL IsUsedWithFluidSurfaces() const;
 	virtual UBOOL IsUsedWithMaterialEffect() const;
 	virtual UBOOL IsUsedWithDecals() const;

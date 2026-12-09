@@ -1952,7 +1952,14 @@ UBOOL FMaterialResource::IsUsedWithFluidSurfaces() const
 }
 #endif
 
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+UBOOL FMaterialResource::AllowsOpaqueSceneTextureReads() const
+{
+	// v536 material effects use ordinary unlit materials, without a separate usage bit.
+	// The authored scene-color flag identifies the resolved scene input.
+	return Material->LightingModel == MLM_Unlit && Material->UsesSceneColor();
+}
+#else
 UBOOL FMaterialResource::IsUsedWithMaterialEffect() const
 {
 	return Material->bUsedWithMaterialEffect;
@@ -3913,7 +3920,12 @@ public:
 
 		// Don't allow opaque and masked materials to sample scene color or scene depth as the results are undefined,
 		// unless it's for a PP material effect.
-		if (!IsTranslucentBlendMode(Material->GetBlendMode()) && !Material->IsUsedWithMaterialEffect())
+#if UE3_RETAIL_TD
+		const UBOOL AllowsOpaqueSceneReads = Material->AllowsOpaqueSceneTextureReads();
+#else
+		const UBOOL AllowsOpaqueSceneReads = Material->IsUsedWithMaterialEffect();
+#endif
+		if (!IsTranslucentBlendMode(Material->GetBlendMode()) && !AllowsOpaqueSceneReads)
 		{
 			if (Material->bUsesSceneDepth)
 			{
