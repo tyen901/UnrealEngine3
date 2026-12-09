@@ -6,6 +6,102 @@
 #include "EnginePrivate.h"
 #include "UnConsoleTools.h"
 
+#if UE3_RETAIL_TD
+#include "RetailAuthoringShaders.h"
+
+UBOOL GAuthoringMaterialResources = FALSE;
+UBOOL GReuseAuthoringShaderProbe = FALSE;
+
+namespace
+{
+	struct FProbeSignature : FSHAHash
+	{
+		friend DWORD GetTypeHash(const FProbeSignature& Key)
+		{
+			DWORD Prefix;
+			appMemcpy(&Prefix, Key.Hash, sizeof(Prefix));
+			return Prefix;
+		}
+	};
+
+	// Saturation merely stops adding entries: it never changes compilation behavior.
+	const INT MaxSuccessfulAuthoringProbes = 4096;
+	TSet<FProbeSignature> SuccessfulAuthoringProbes;
+
+	// Only compiler inputs enter the key; no UObject names, resource GUIDs, package paths or bytecode.
+	// Shader source and include hashes use the engine's existing in-process source cache.
+	UBOOL GetProbeSignature(const TArray<TRefCountPtr<FShaderCompileJob> >& Jobs, UINT MapId, FProbeSignature& Out)
+	{
+		FSHA1 Hash;
+		const auto Bytes = [&Hash](const void* Data, DWORD Length)
+		{
+			Hash.Update(reinterpret_cast<const BYTE*>(&Length), sizeof(Length));
+			if (Length)
+				Hash.Update(static_cast<const BYTE*>(Data), Length);
+		};
+		const auto Number = [&Bytes](DWORD Value) { Bytes(&Value, sizeof(Value)); };
+		const auto Text = [&Bytes](const TCHAR* Value) { Bytes(Value, Value ? appStrlen(Value) * sizeof(TCHAR) : 0); };
+		const ANSICHAR* MaterialCode = Jobs(0)->Environment.MaterialShaderCode;
+		if (!MaterialCode)
+			return FALSE;
+		Bytes(MaterialCode, (DWORD)strlen(MaterialCode));
+		Number(Jobs.Num());
+		for (INT Index = 0; Index < Jobs.Num(); ++Index)
+		{
+			const FShaderCompileJob& Job = *Jobs(Index);
+			const FShaderCompilerEnvironment& Env = Job.Environment;
+			if (Job.Id != MapId || Job.Target.Platform != SP_PCD3D_SM2 || Env.MaterialShaderCode != MaterialCode)
+				return FALSE;
+
+			Number(Job.Target.Platform);
+			Number(Job.Target.Frequency);
+			Text(Job.ShaderType->GetName());
+			Text(*Job.SourceFilename);
+			Text(*Job.FunctionName);
+			Bytes(Job.ShaderType->GetSourceHash().Hash, sizeof(FSHAHash));
+			Text(Env.VFFileName);
+			if (Job.VFType)
+			{
+				Text(Job.VFType->GetName());
+				Bytes(Job.VFType->GetSourceHash().Hash, sizeof(FSHAHash));
+			}
+			else
+				Text(NULL);
+			Number(Env.IncludeFiles.Num());
+			for (TMap<FString,FString>::TConstIterator It(Env.IncludeFiles); It; ++It)
+			{
+				Text(*It.Key());
+				Text(*It.Value());
+			}
+			Number(Env.Definitions.Num());
+			for (TMap<FName,FString>::TConstIterator It(Env.Definitions); It; ++It)
+			{
+				Text(*It.Key().ToString());
+				Text(*It.Value());
+			}
+			Number(Env.CompilerFlags.Num());
+			for (INT Flag = 0; Flag < Env.CompilerFlags.Num(); ++Flag)
+				Number(Env.CompilerFlags(Flag));
+		}
+		Hash.Final();
+		Hash.GetHash(Out.Hash);
+		return TRUE;
+	}
+}
+
+FScopedAuthoringMaterialResources::FScopedAuthoringMaterialResources()
+{
+	check(!GAuthoringMaterialResources);
+	GAuthoringMaterialResources = TRUE;
+}
+
+FScopedAuthoringMaterialResources::~FScopedAuthoringMaterialResources()
+{
+	SuccessfulAuthoringProbes.Empty();
+	GAuthoringMaterialResources = FALSE;
+}
+#endif
+
 // Set to 1 to debug ShaderCompilerWorker.exe. Set a breakpoint in LaunchWorker() to get the cmd-line.
 #define DEBUG_SHADERCOMPILEWORKER 0
 
@@ -1599,7 +1695,18 @@ void FShaderCompilingThreadManager::FinishDeferredCompilation(const TCHAR* Mater
 		}
 
 		TArray<TRefCountPtr<FShaderCompileJob> > Results;
-		FinishCompiling(Results, MaterialName, bForceLogErrors, bInDebugDump);
+#if UE3_RETAIL_TD
+		FProbeSignature Signature;
+		TMap<FMaterialShaderMap*, TArray<FMaterial*> >::TConstIterator ProbeIt(FMaterialShaderMap::ShaderMapsBeingCompiled);
+		const UBOOL bProbe = GReuseAuthoringShaderProbe && GIsEditor && !bInDebugDump && MaterialName &&
+			FMaterialShaderMap::ShaderMapsBeingCompiled.Num() == 1 &&
+			GetProbeSignature(CompileQueue, ProbeIt.Key()->GetCompilingId(), Signature);
+		const UBOOL bReuseSuccess = bProbe && SuccessfulAuthoringProbes.Contains(Signature);
+		if (bReuseSuccess)
+			CompileQueue.Empty();
+		else
+#endif
+			FinishCompiling(Results, MaterialName, bForceLogErrors, bInDebugDump);
 
 		TMap<UINT, TArray<TRefCountPtr<FShaderCompileJob> > > SortedResults;
 		// Sort compiled results by shader map Id
@@ -1619,6 +1726,15 @@ void FShaderCompilingThreadManager::FinishDeferredCompilation(const TCHAR* Mater
 		{
 			TArray<FString> Errors;
 			FMaterialShaderMap* ShaderMap = It.Key();
+#if UE3_RETAIL_TD
+			if (bReuseSuccess)
+			{
+				// Only the fallback verdict is consumed; the current translator supplies its own expressions.
+				ShaderMap->bCompilationFinalized = TRUE;
+				ShaderMap->bCompiledSuccessfully = TRUE;
+				continue;
+			}
+#endif
 			TArray<TRefCountPtr<FShaderCompileJob> >* ResultArray = SortedResults.Find(ShaderMap->CompilingId);
 			check(ResultArray);
 			UBOOL bSuccess = TRUE;
@@ -1639,6 +1755,10 @@ void FShaderCompilingThreadManager::FinishDeferredCompilation(const TCHAR* Mater
 				}
 			}
 			ShaderMap->ProcessCompilationResults(*ResultArray, bSuccess);
+#if UE3_RETAIL_TD
+			if (bProbe && bSuccess && SuccessfulAuthoringProbes.Num() < MaxSuccessfulAuthoringProbes)
+				SuccessfulAuthoringProbes.Add(Signature);
+#endif
 			ShaderMap->bCompiledSuccessfully = bSuccess;
 			if (bSuccess)
 			{

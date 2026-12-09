@@ -6,6 +6,9 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 #include "DiagnosticTable.h"
+#if UE3_RETAIL_TD
+#include "RetailAuthoringShaders.h"
+#endif
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "RetailShaderArchive.h"
 #endif
@@ -1554,9 +1557,6 @@ FMaterialShaderMap::~FMaterialShaderMap()
  * Used when compiling materials for other platforms in the ContentBrowser.
  */
 UBOOL GbForceMaterialNonPersistent = FALSE;
-#if UE3_RETAIL_TD
-extern UBOOL GAuthoringMaterialResources;
-#endif
 
 /**
 * Compiles the shaders for a material and caches them in this shader map.
@@ -1705,8 +1705,13 @@ UBOOL FMaterialShaderMap::Compile(
 		appSaveStringToFile(MaterialUsage, *UsageFilePath);
 	}
 
-	// Register this shader map in the global map with the material's ID.
-	Register();
+	// An authoring probe is private: never replace a registered rendering map with it.
+#if UE3_RETAIL_TD
+	if (!GAuthoringMaterialResources)
+#endif
+	{
+		Register();
+	}
 
 	// Mark the shader map as not having been finalized with ProcessCompilationResults
 	bCompilationFinalized = FALSE;

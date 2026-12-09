@@ -10,6 +10,7 @@
 #include "TessellationRendering.h"
 #if UE3_RETAIL_TD
 #include "UnCoreNative.h"
+#include "RetailAuthoringShaders.h"
 #endif
 #if WITH_EDITOR
 	// The mobile emulation manager requires this.
@@ -1634,10 +1635,6 @@ void FMaterialResource::Serialize(FArchive& Ar)
 }
 
 /** Initializes the material's shader map. */
-#if UE3_RETAIL_TD
-UBOOL GAuthoringMaterialResources = FALSE;
-#endif
-
 UBOOL FMaterial::InitShaderMap(EShaderPlatform Platform, EMaterialShaderQuality Quality )
 {
 	FStaticParameterSet EmptySet(Id);
@@ -6901,6 +6898,8 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 			bValidCompilationOutput = TRUE;
 			return TRUE;
 		}
+		TGuardValue<UBOOL> ReuseProbe(GReuseAuthoringShaderProbe,
+			GAuthoringMaterialResources && bGenerateFallback && !bForceCompile && !bDebugDump);
 #endif
 		const FString MaterialShaderCode = MaterialTranslator.GetMaterialShaderCode();
 		bSuccess = CompileShaderMap(StaticParameters, Platform, NewUniformExpressionSet, OutShaderMap, MaterialShaderCode, bForceCompile, bDebugDump);
@@ -6979,8 +6978,11 @@ UBOOL FMaterial::CompileShaderMap(
 		ShaderMap = NULL;
 	}
 	else
+#if UE3_RETAIL_TD
+	if (!GAuthoringMaterialResources)
+#endif
 	{
-		// see if it's already compiled
+		// Authored fallbacks require the actual graph's verdict, not a matching material ID alone.
 		ExistingShaderMap = FMaterialShaderMap::FindId(*StaticParameters, Platform);
 	}
 
