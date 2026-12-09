@@ -446,6 +446,22 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		}
 	}
 
+	// Imported native models already carry the BSP, polygon owner and collision
+	// representation. Do not build a replacement from their still-empty declarations.
+	TSet<UModel*> NativeModels;
+	const FString ModelClass = UModel::StaticClass()->GetPathName();
+	for (INT I = 0; I < Native.Num(); ++I)
+		if (Native(I).Owner.Class == ModelClass)
+		{
+			UModel* Model = Cast<UModel>(Native(I).Owner.Resolve());
+			if (!Model || Model->GetOutermost() != Level->GetOutermost())
+			{
+				Warn->Logf(NAME_Error, TEXT("Unresolved native level model %s"), *Native(I).Owner.Path);
+				return NULL;
+			}
+			NativeModels.Add(Model);
+		}
+
 	// Spawn every actor before resolving textual references between them.
 	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
 	for (FActorIterator It; It; ++It)
@@ -473,7 +489,8 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 
 		ABrush* Brush = Cast<ABrush>(Actor);
 		const UBOOL bStaticBrush = Brush && Brush->IsABrush() && Brush->IsStatic() && !Brush->IsAVolume();
-		if (bChanged && Brush && Brush->Brush)
+		const UBOOL bNativeBrush = Brush && NativeModels.Contains(Brush->Brush);
+		if (bChanged && Brush && Brush->Brush && !bNativeBrush)
 		{
 			if (bStaticBrush)
 				FBSPOps::bspValidateBrush(Brush->Brush, TRUE, FALSE);
@@ -507,8 +524,13 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 			continue;
 		}
 
-		Actor->PostEditImport();
-		Actor->PostEditChange();
+		// AVolume::PostEditImport recooks its moving brush and ABrush::PostEditChange
+		// rebuilds bounds. Neither is an edit to the restored retail geometry.
+		if (!bNativeBrush)
+		{
+			Actor->PostEditImport();
+			Actor->PostEditChange();
+		}
 	}
 
 	for (INT I = 0; I < Imported.Num(); ++I)
@@ -534,8 +556,12 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		for (INT I = 0; I < Native.Num(); ++I)
 		{
 			UObject* Owner = Native(I).Owner.Resolve();
-			if (!Owner || Owner->GetOutermost() != Level->GetOutermost() ||
-				!UE3::MapText::ImportNativeBody(Native(I), Owner, Warn))
+			if (!Owner || Owner->GetOutermost() != Level->GetOutermost())
+			{
+				Warn->Logf(NAME_Error, TEXT("Unresolved native map object %s %s"), *Native(I).Owner.Class, *Native(I).Owner.Path);
+				return NULL;
+			}
+			if (!UE3::MapText::ImportNativeBody(Native(I), Owner, Warn))
 				return NULL;
 		}
 	}
