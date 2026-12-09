@@ -1623,10 +1623,9 @@ void UObject::Serialize( FArchive& Ar )
 	{
 		Ar.Preload( Class );
 
-		// if this object's class is intrinsic, its properties may not have been linked by this point, if a non-intrinsic
-		// class has a reference to an intrinsic class in its script or defaultproperties....so make osure the class is linked
-		// before any data is loaded
-		if ( Ar.IsLoading() )
+		// Native-only subclasses can be constructed before their script parent is linked.
+		// A newly authored instance must link before save tagging, even if it was never loaded.
+		if (Ar.IsLoading() || (Ar.IsSaving() && Ar.IsPersistent()))
 		{
 			Class->ConditionalLink();
 		}
