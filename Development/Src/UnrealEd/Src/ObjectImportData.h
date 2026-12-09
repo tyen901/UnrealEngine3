@@ -243,6 +243,13 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 			Reader.Tell(), Reader.TotalSize());
 		return FALSE;
 	}
+	if (USkeletalMesh* Mesh = Cast<USkeletalMesh>(Object))
+	{
+		// Native package loading establishes this pose cache in PostLoad; detached
+		// bodies must do so before collision editing or saving reads it.
+		Mesh->RefBasesInvMatrix.Empty();
+		Mesh->CalculateInvRefMatrices();
+	}
 	if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
 		if (!RestoreStaticMeshSource(*Mesh))
 		{
