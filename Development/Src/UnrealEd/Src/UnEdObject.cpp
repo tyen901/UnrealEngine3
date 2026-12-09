@@ -1165,22 +1165,25 @@ static const TCHAR* ImportProperties(
 					InstanceGraph.EnableObjectInstancing(FALSE);
 				}
 
-				// create the subobject
+				// A package may contain multiple prefab actors of the same class. Each actor
+				// owns its component instances; the package is only their namespace.
+				const UBOOL StartsInstanceRoot = GT3DPass != T3D_Normal && TemplateClass->IsChildOf(AActor::StaticClass());
+				FObjectInstancingGraph* const ComponentGraph = StartsInstanceRoot ? NULL : &InstanceGraph;
 				TemplateObject = GT3DPass != T3D_Normal && ExistingObject ? ExistingObject : ConstructObject<UObject>(
 					TemplateClass,
 					SubobjectOuter,
 					ObjectName,
 					NewFlags | ((TemplateClass->ClassFlags&CLASS_Localized) ? RF_PerObjectLocalized : 0),
 					Archetype,
-					SubobjectRoot,
-					&InstanceGraph
+					StartsInstanceRoot ? NULL : SubobjectRoot,
+					ComponentGraph
 					);
 
 				if (GT3DPass != T3D_Normal)
 				{
 					TemplateObject->SetFlags(NewFlags);
 					if (GT3DPass == T3D_Apply && Archetype && TemplateObject->GetArchetype() != Archetype)
-						TemplateObject->SetArchetype(Archetype, FALSE, &InstanceGraph);
+						TemplateObject->SetArchetype(Archetype, FALSE, ComponentGraph);
 				}
 
 				InstanceGraph.EnableObjectInstancing(bWasInstancingObjects);
@@ -1190,7 +1193,7 @@ static const TCHAR* ImportProperties(
 					FArchiveReplaceObjectRef<UObject> ReplaceAr(TemplateObject, *InstanceGraph.GetSourceToDestinationMap(), FALSE, FALSE, TRUE);
 				}
 
-				if ( Archetype != NULL && !Archetype->HasAnyFlags(RF_ClassDefaultObject) )
+				if ( !StartsInstanceRoot && Archetype != NULL && !Archetype->HasAnyFlags(RF_ClassDefaultObject) )
 				{
 					if ( TemplateObject->IsA(UComponent::StaticClass()) )
 					{
@@ -1238,12 +1241,12 @@ static const TCHAR* ImportProperties(
 					(BYTE*)TemplateObject,
 					SourceText,
 					TemplateClass,
-					SubobjectRoot,
+					StartsInstanceRoot ? TemplateObject : SubobjectRoot,
 					TemplateObject,
 					Warn, 
 					Depth+1,
 					ContextSupplier ? ContextSupplier->CurrentLine : 0,
-					&InstanceGraph
+					ComponentGraph
 					);
 				if ( SourceText == NULL )
 				{
