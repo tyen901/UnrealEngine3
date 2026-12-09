@@ -1634,6 +1634,10 @@ void FMaterialResource::Serialize(FArchive& Ar)
 }
 
 /** Initializes the material's shader map. */
+#if UE3_RETAIL_TD
+UBOOL GAuthoringMaterialResources = FALSE;
+#endif
+
 UBOOL FMaterial::InitShaderMap(EShaderPlatform Platform, EMaterialShaderQuality Quality )
 {
 	FStaticParameterSet EmptySet(Id);
@@ -1656,6 +1660,14 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 		StaticParameters->BaseMaterialId = Id;
 	}
 
+#if UE3_RETAIL_TD
+	// Loading an editable dependency needs its serialized material resource, not
+	// a GPU shader map. New resources must still translate their actual graph.
+	if (GAuthoringMaterialResources && bValidCompilationOutput)
+	{
+		return TRUE;
+	}
+#endif
 #if !CONSOLE
 	// make sure the shader cache is loaded
 	GetLocalShaderCache(Platform);
@@ -6878,6 +6890,17 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 	{
 #if UE3_RETAIL_TD
 		DroppedFallbackComponents = 0;
+		if (GAuthoringMaterialResources && !bGenerateFallback)
+		{
+			// Translation produced the fields Serialize and RebuildTextureLookupInfo
+			// consume. Bytecode belongs to the shader cache, not the editable UPK.
+			// SM2 automatic fallback still needs the compiler to choose the saved mask.
+			PixelUniformExpressions = NewUniformExpressionSet.PixelExpressions;
+			UniformCubeTextureExpressions = NewUniformExpressionSet.UniformCubeTextureExpressions;
+			OutShaderMap = NULL;
+			bValidCompilationOutput = TRUE;
+			return TRUE;
+		}
 #endif
 		const FString MaterialShaderCode = MaterialTranslator.GetMaterialShaderCode();
 		bSuccess = CompileShaderMap(StaticParameters, Platform, NewUniformExpressionSet, OutShaderMap, MaterialShaderCode, bForceCompile, bDebugDump);
