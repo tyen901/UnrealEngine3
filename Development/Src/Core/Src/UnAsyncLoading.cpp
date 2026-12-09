@@ -1788,8 +1788,9 @@ void FAsyncIOSystemBase::FlushHandles()
 /**
  * Constructor, initializing all member variables.
  */
-FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
-:	FileName					( InFileName	)
+FArchiveAsync::FArchiveAsync( const TCHAR* InFileName, FArchive* InCompressedSource )
+:	CompressedSource            ( InCompressedSource )
+,	FileName					( InFileName	)
 ,	FileSize					( INDEX_NONE	)
 ,	UncompressedFileSize		( INDEX_NONE	)
 ,	CurrentPos					( 0				)
@@ -1813,7 +1814,7 @@ FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
 	check( PrecacheReadStatus[NEXT].GetValue() == 0 );
 
 	// Cache file size.
-	FileSize = GFileManager->FileSize( *FileName );
+	FileSize = CompressedSource ? CompressedSource->TotalSize() : GFileManager->FileSize(*FileName);
 	// Check whether file existed.
 	if( FileSize >= 0 )
 	{
@@ -1821,7 +1822,7 @@ FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
 		ArIsError	= FALSE;
 
 		// Retrieved uncompressed file size.
-		UncompressedFileSize = GFileManager->UncompressedFileSize( *FileName );
+		UncompressedFileSize = CompressedSource ? FileSize : GFileManager->UncompressedFileSize(*FileName);
 
 		// Package wasn't compressed so use regular file size.
 		if( UncompressedFileSize == INDEX_NONE )
@@ -1870,6 +1871,7 @@ FArchiveAsync::~FArchiveAsync()
 {
 	// Invalidate any precached data and free memory.
 	FlushCache();
+	delete CompressedSource;
 }
 
 /**
@@ -1995,10 +1997,6 @@ INT FArchiveAsync::FindCompressedChunkIndex( INT RequestOffset )
  */
 void FArchiveAsync::PrecacheCompressedChunk( INT ChunkIndex, INT BufferIndex )
 {
-	// Request generic async IO system.
-	FIOSystem* IO = GIOManager->GetIOSystem( IOSYSTEM_GenericAsync ); 
-	check(IO);
-
 	// Compressed chunk to request.
 	FCompressedChunk ChunkToRead = (*CompressedChunks)(ChunkIndex);
 
@@ -2013,6 +2011,15 @@ void FArchiveAsync::PrecacheCompressedChunk( INT ChunkIndex, INT BufferIndex )
 	PrecacheBuffer[BufferIndex]		= (BYTE*) appMalloc( PrecacheEndPos[BufferIndex] - PrecacheStartPos[BufferIndex] );
 	INC_DWORD_STAT_BY(STAT_StreamingAllocSize, PrecacheEndPos[BufferIndex] - PrecacheStartPos[BufferIndex]);
 
+	if (CompressedSource)
+	{
+		CompressedSource->Seek(ChunkToRead.CompressedOffset);
+		CompressedSource->SerializeCompressed(PrecacheBuffer[BufferIndex], ChunkToRead.UncompressedSize, CompressionFlags);
+		ArIsError |= CompressedSource->IsError();
+		return;
+	}
+	FIOSystem* IO = GIOManager->GetIOSystem(IOSYSTEM_GenericAsync);
+	check(IO);
 	// Increment read status, request load and make sure that request was possible (e.g. filename was valid).
 	check( PrecacheReadStatus[BufferIndex].GetValue() == 0 );
 	PrecacheReadStatus[BufferIndex].Increment();

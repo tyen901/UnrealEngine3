@@ -1746,7 +1746,7 @@ public:
 	/**
  	 * Constructor, initializing member variables.
 	 */
-	FArchiveAsync( const TCHAR* InFileName );
+	FArchiveAsync( const TCHAR* InFileName, FArchive* InCompressedSource = NULL );
 
 	/**
 	 * Virtual destructor cleaning up internal file reader.
@@ -1863,6 +1863,8 @@ private:
 		NEXT	= 1,
 	};
 
+	/** Owns the original synchronous package stream when upgrading to compressed chunk reads. */
+	FArchive* CompressedSource;
 	/** Cached filename for debugging.												*/
 	FString							FileName;
 	/** Cached file size															*/

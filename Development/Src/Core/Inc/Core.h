@@ -1217,6 +1217,7 @@ enum EFileRead
 	FILEREAD_NoFail             = 0x01,
 	FILEREAD_SaveGame			= 0x02,		// The platform needs to load a platform-specific save game file. The passed in path is relative to the "base" of savegames for that platform
 	FILEREAD_Silent				= 0x04,
+	FILEREAD_AllowReplacement   = 0x08, // Keep reading this file generation after an atomic rename.
 };
 enum ECopyResult
 {
