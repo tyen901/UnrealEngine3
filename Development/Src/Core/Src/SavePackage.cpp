@@ -2805,10 +2805,9 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			// save ExportGuids map
 			for (TMap<FGuid, UObject*>::TIterator It(InOuter->ExportGuids); It; ++It )
 			{
-				// save the ExportIndex of the object (into this linker's ExportMap)
-				INT ExportIndex = ExportToIndexMap.FindRef(It.Value());
-				// if the export wasn't found, that means the object no longer exists, so we don't need to export it
-				if (ExportIndex == 0)
+				// Only positive entries in the linker's signed index table are exports.
+				INT ExportIndex = Linker->MapObject(It.Value());
+				if (ExportIndex <= 0)
 				{
 					continue;
 				}
