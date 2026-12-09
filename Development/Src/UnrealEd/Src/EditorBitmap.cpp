@@ -5,6 +5,7 @@
 #include "XWindow.h"
 #include "Editor.h"
 #include "Bitmaps.h"
+#include <wx/imagpng.h>
 
 /*-----------------------------------------------------------------------------
 	WxBitmap.
@@ -32,25 +33,20 @@ WxBitmap::WxBitmap(const FString& InFilename)
 UBOOL WxBitmap::Load(const FString& InFilename)
 {
 #if UE3_RETAIL_TD
-	return LoadFile(*FString::Printf(TEXT("%swxres\\%s.bmp"), appBaseDir(), *InFilename), wxBITMAP_TYPE_BMP);
+	const FString Directory = FString(appBaseDir()) * TEXT("wxRes");
 #else
-	FFilename FileName = InFilename;
-	if (FileName.GetExtension().InStr(TEXT("png")) != INDEX_NONE)
+	const FString Directory = GetEditorResourcesDir() * TEXT("wxRes");
+#endif
+	const FFilename FileName(InFilename);
+	if (FileName.GetExtension() == TEXT("png"))
 	{
-		//make sure the handler is available
-		wxImageHandler* PngHandler = wxImage::FindHandler(wxBITMAP_TYPE_PNG);
-		if (PngHandler == NULL)
+		if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG))
 		{
 			wxImage::AddHandler(new wxPNGHandler);
 		}
-		check(wxImage::FindHandler(wxBITMAP_TYPE_PNG));	//ensure that it the handler is now setup properly
-		return LoadFile( *FString::Printf( TEXT("%s\\wxres\\%s"), *GetEditorResourcesDir(), *InFilename ), wxBITMAP_TYPE_PNG );
+		return LoadFile(*(Directory * InFilename), wxBITMAP_TYPE_PNG);
 	}
-	else 
-	{
-		return LoadFile( *FString::Printf( TEXT("%s\\wxres\\%s.bmp"), *GetEditorResourcesDir(), *InFilename ), wxBITMAP_TYPE_BMP );
-	}
-#endif
+	return LoadFile(*(Directory * (InFilename + TEXT(".bmp"))), wxBITMAP_TYPE_BMP);
 }
 
 

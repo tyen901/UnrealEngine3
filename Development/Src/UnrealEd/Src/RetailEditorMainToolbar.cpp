@@ -29,7 +29,6 @@ struct FToolbarButton
 	const wxBitmap& Bitmap;
 	const ANSICHAR* Tooltip;
 	UBOOL bCheck = FALSE;
-	const TCHAR* Label = TEXT("");
 };
 }
 
@@ -49,16 +48,9 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 		{ GenericB, TEXT("ThumbnailView") }, { KismetB, TEXT("Kismet") }, { MouseLockB, TEXT("MouseLock") },
 		{ ShowWidgetB, TEXT("ShowWidget") }, { TranslateB, TEXT("Translate") }, { RotateB, TEXT("Rotate") },
 		{ ScaleB, TEXT("Scale") }, { ScaleNonUniformB, TEXT("ScaleNonUniform") }, { BrushPolysB, TEXT("BrushPolys") },
-		{ PrefabLockB, TEXT("LVT_Perspective") }, { KeepLightingB, TEXT("KeepLighting") },
-		{ DistributionToggleB, TEXT("DistributionToggle") }, { CamSlowB, TEXT("CamSlow") },
-		{ CamNormalB, TEXT("CamNormal") }, { CamFastB, TEXT("CamFast") },
+		{ PrefabLockB, TEXT("LVT_Perspective") }, { DistributionToggleB, TEXT("DistributionToggle") },
 		{ ViewPushStartB, TEXT("PushView_Start") }, { ViewPushStopB, TEXT("PushView_Stop") },
-		{ ViewPushSyncB, TEXT("PushView_Sync") }, { LightManagerB, TEXT("LightManager") },
-		{ PublishCookB, TEXT("PublishCook") }, { PublishCopyB, TEXT("PublishCopy") },
-		{ ExportFbxB, TEXT("FBX_Export") }, { BakeErrorCheckB, TEXT("FBX_BakeErrorCheck") },
-		{ BakeFbxB, TEXT("FBX_Bake") }, { ImportFbxB, TEXT("FBX_Import") },
-		{ CollisionNonUniformB, TEXT("CheckSmaCollision1") }, { CollisionNonShapedB, TEXT("CheckSmaCollision2") },
-		{ CollisionNoGeometryB, TEXT("CheckSmaCollision3") }, { ToggleLightingDummyB, TEXT("ToggleLightingDummy") }
+		{ PublishCookB, TEXT("PublishCook") }
 	};
 	for (const FToolBitmap<WxMaskedBitmap>& Entry : MaskedBitmaps)
 	{
@@ -66,17 +58,15 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 	}
 	const FToolBitmap<WxBitmap> BuildBitmaps[] =
 	{
-		{ BuildGeometryB, TEXT("BuildGeometry") }, { BuildLightingB, TEXT("BuildLighting") },
-		{ BuildPathsB, TEXT("BuildPaths") }, { BuildCoverB, TEXT("BuildCoverNodes") }, { BuildAllB, TEXT("BuildAll") }
+		{ BuildGeometryB, TEXT("BuildGeometry.png") }, { BuildLightingB, TEXT("BuildLighting.png") },
+		{ BuildPathsB, TEXT("BuildPaths.png") }, { BuildCoverB, TEXT("BuildCoverNodes.png") }, { BuildAllB, TEXT("BuildAll.png") }
 	};
 	for (const FToolBitmap<WxBitmap>& Entry : BuildBitmaps)
 	{
 		Entry.Bitmap.Load(Entry.Name);
 	}
 	SocketsB.Load(TEXT("ASV_SocketMgr"));
-	PlayB.Load(TEXT("Play"));
-	PlayPSB.Load(TEXT("PlayPS"));
-	PlayXBB.Load(TEXT("PlayXB"));
+	PlayB.Load(TEXT("Play.png"));
 
 	enum EToolbarControlSize
 	{
@@ -104,8 +94,8 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 	{
 		const FString Tooltip = LocalizeUnrealEd(Button.Tooltip);
 		return Button.bCheck
-			? AddCheckTool(Button.Id, Button.Label, Button.Bitmap, Button.Bitmap, *Tooltip)
-			: AddTool(Button.Id, Button.Label, Button.Bitmap, *Tooltip);
+			? AddCheckTool(Button.Id, wxEmptyString, Button.Bitmap, Button.Bitmap, *Tooltip)
+			: AddTool(Button.Id, wxEmptyString, Button.Bitmap, *Tooltip);
 	};
 
 	AddSeparator();
@@ -140,8 +130,6 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 
 	AddButton({ IDM_EDIT_SEARCH, SearchB, "ToolTip_36" });
 	AddSeparator();
-	AddButton({ IDM_WINDOW_LIGHT_MANAGER, LightManagerB, "LightManager_Tooltip" });
-	AddSeparator();
 	AddButton({ IDM_VIEW_FULLSCREEN, FullScreenB, "ToolTip_37", TRUE });
 	AddSeparator();
 	AddButton({ IDM_EDIT_CUT, CutB, "ToolTip_38" });
@@ -156,8 +144,6 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 	AddSeparator();
 	AddButton({ IDM_VIEW_LOCK_PREFABS, PrefabLockB, "TogglePrefabLock", TRUE });
 	AddSeparator();
-	AddButton({ IDM_VIEW_KEEP_LIGHTING, KeepLightingB, "ToggleKeepLighting", TRUE });
-	AddSeparator();
 	AddButton({ IDM_VIEW_DISTRIBUTION, DistributionToggleB, "ToolTip_DistributionToggle", TRUE });
 	AddButton({ IDM_VIEW_SOCKET_SNAPPING, SocketsB, "ToolTip_ToggleSocketSnapping", TRUE });
 	AddSeparator();
@@ -166,19 +152,6 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 	{
 		{ IDM_BUILD_GEOMETRY_ALL, BuildGeometryB, "ToolTip_44" },
 		{ IDM_BUILD_LIGHTS, BuildLightingB, "ToolTip_45" },
-		{ IDM_LIGHTING_CHECK_BAKING_ERRORS, BakeErrorCheckB, "ToolTip_CheckBakingErrors", FALSE, TEXT("Check For Bakingerrors") },
-		{ IDM_LIGHTING_EXPORT_FBX, ExportFbxB, "ToolTip_ExportFBX", FALSE, TEXT("Export FBX") },
-		{ IDM_LIGHTING_EXTERNAL_BAKER, BakeFbxB, "ToolTip_ExternalBaker", FALSE, TEXT("External Baker") },
-		{ IDM_LIGHTING_EXTERNAL_BAKER_PREVIEW, BakeFbxB, "ToolTip_ExternalBakerPreview", FALSE, TEXT("External Baker Preview") },
-		{ IDM_LIGHTING_IMPORT_BEAST_MAPS, ImportFbxB, "ToolTip_ImportBeastMaps", FALSE, TEXT("Import BEASTMAPS") },
-		{ IDM_COLLISION_SELECT_NON_UNIFORM, CollisionNonUniformB, "ToolTip_CheckSmaCollisionSelectNonuniform",
-			FALSE, TEXT("Check SMA Collision - Select Non-uniform") },
-		{ IDM_COLLISION_SELECT_NON_SHAPED, CollisionNonShapedB, "ToolTip_CheckSmaCollisionSelectNonshaped",
-			FALSE, TEXT("Check SMA Collision - Select Non-shaped") },
-		{ IDM_COLLISION_SELECT_NO_GEOMETRY, CollisionNoGeometryB, "ToolTip_CheckSmaCollisionSelectNoGeom",
-			FALSE, TEXT("Check SMA Collision - Select No Geom") },
-		{ IDM_LIGHTING_TOGGLE_DUMMY, ToggleLightingDummyB, "ToolTip_ToggleLightingDummy",
-			FALSE, TEXT("Toggle Lighting Dummy") },
 		{ IDM_BUILD_PATHS, BuildPathsB, "ToolTip_46" },
 		{ IDM_BUILD_COVER, BuildCoverB, "ToolTip_47" },
 		{ IDM_BUILD_EVERYTHING, BuildAllB, "ToolTip_48" }
@@ -187,6 +160,28 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 	{
 		AddButton(Button);
 	}
+	AddSeparator();
+
+	// These DICE commands have localized names in the shipped editor but no shipped toolbar icons.
+	LightingToolsMenu.Append(IDM_WINDOW_LIGHT_MANAGER, *LocalizeUnrealEd("LightManager_Tooltip"));
+	LightingToolsMenu.AppendCheckItem(IDM_VIEW_KEEP_LIGHTING, *LocalizeUnrealEd("ToggleKeepLighting"));
+	LightingToolsMenu.Append(IDM_LIGHTING_TOGGLE_DUMMY, *LocalizeUnrealEd("ToolTip_ToggleLightingDummy"));
+	LightingToolsMenu.AppendSeparator();
+	LightingToolsMenu.Append(IDM_LIGHTING_CHECK_BAKING_ERRORS, *LocalizeUnrealEd("ToolTip_CheckBakingErrors"));
+	LightingToolsMenu.Append(IDM_LIGHTING_EXPORT_FBX, *LocalizeUnrealEd("ToolTip_ExportFBX"));
+	LightingToolsMenu.Append(IDM_LIGHTING_EXTERNAL_BAKER, *LocalizeUnrealEd("ToolTip_ExternalBaker"));
+	LightingToolsMenu.Append(IDM_LIGHTING_EXTERNAL_BAKER_PREVIEW, *LocalizeUnrealEd("ToolTip_ExternalBakerPreview"));
+	LightingToolsMenu.Append(IDM_LIGHTING_IMPORT_BEAST_MAPS, *LocalizeUnrealEd("ToolTip_ImportBeastMaps"));
+	LightingToolsMenu.AppendSeparator();
+	LightingToolsMenu.Append(IDM_COLLISION_SELECT_NON_UNIFORM, *LocalizeUnrealEd("ToolTip_CheckSmaCollisionSelectNonuniform"));
+	LightingToolsMenu.Append(IDM_COLLISION_SELECT_NON_SHAPED, *LocalizeUnrealEd("ToolTip_CheckSmaCollisionSelectNonshaped"));
+	LightingToolsMenu.Append(IDM_COLLISION_SELECT_NO_GEOMETRY, *LocalizeUnrealEd("ToolTip_CheckSmaCollisionSelectNoGeom"));
+	wxButton* LightingTools = new wxButton(this, wxID_ANY,
+		*FString::Printf(TEXT("%s / %s"), *LocalizeUnrealEd("Lighting"), *LocalizeUnrealEd("Collision")),
+		wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
+	LightingTools->Connect(wxEVT_COMMAND_BUTTON_CLICKED,
+		wxCommandEventHandler(WxMainToolBar::OnLightingTools), NULL, this);
+	AddControl(LightingTools);
 	AddSeparator();
 
 	wxComboBox* PropagationCombo = new WxComboBox(this, ID_TOOLBAR_PROPAGATION_DESTINATION, wxEmptyString,
@@ -210,6 +205,12 @@ WxMainToolBar::WxMainToolBar(wxWindow* Parent, wxWindowID Id)
 
 	Realize();
 	EnablePushView(FALSE);
+}
+
+void WxMainToolBar::OnLightingTools(wxCommandEvent& Event)
+{
+	wxWindow* Button = static_cast<wxWindow*>(Event.GetEventObject());
+	Button->PopupMenu(&LightingToolsMenu, 0, Button->GetSize().GetHeight());
 }
 
 void WxMainToolBar::OnTransformButtonRightClick(wxCommandEvent& Event)
