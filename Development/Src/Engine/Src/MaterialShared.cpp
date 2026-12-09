@@ -1561,6 +1561,18 @@ void FMaterial::Serialize(FArchive& Ar)
 		bValidCompilationOutput = TRUE;
 	}
 	Ar << TextureLookups << DroppedFallbackComponents;
+	if (Ar.IsLoading() && GUseRetailMaterialResults)
+	{
+		// These are the original SM2/SM3 compiler results, including failures.
+		// Keep their IDs and verdicts through the editor's subsequent change/save.
+		if (Id.IsValid() && bValidCompilationOutput)
+		{
+			FRetailMaterialResult Result = { Id, DroppedFallbackComponents, CompileErrors };
+			GRetailMaterialResults.Set(this, Result);
+		}
+		else
+			GRetailMaterialResults.Remove(this);
+	}
 #else
 	if (Ar.Ver() < VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE)
 	{
