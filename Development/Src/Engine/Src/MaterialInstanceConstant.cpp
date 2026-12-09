@@ -4,6 +4,10 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_TD
+#include "RetailMaterialInterchange.h"
+#include "RetailAuthoringShaders.h"
+#endif
 #include "EngineMaterialClasses.h"
 #include "MaterialInstanceConstant.h"
 #if UE3_RETAIL_TD
@@ -738,6 +742,10 @@ void UMaterialInstanceConstant::UpdateParameterNames()
 			// Font parameters
 			bDirty = UpdateParameterSet<FFontParameterValue, UMaterialExpressionFontSampleParameter>(FontParameterValues, ParentMaterial) || bDirty;
 
+#if UE3_RETAIL_TD
+			// The archive's keys are the source during extraction, authoring, Cook and seek-free load.
+			if (!UE3::RetailMaterialInterchange::Exporting && !GAuthoringMaterialResources && !GIsCooking && !GUseSeekFreeLoading)
+#endif
 			for (INT QualityIndex = 0; QualityIndex < MSQ_MAX; QualityIndex++)
 			{
 				// Static switch parameters

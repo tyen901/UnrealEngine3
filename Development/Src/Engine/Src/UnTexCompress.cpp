@@ -322,6 +322,7 @@ void UTexture2D::Compress()
 		AppendCompressedTextureMips(*this, Pixels, TargetFormat);
 	}
 
+	MipTailBaseIdx = Max(0, Mips.Num() - 1);
 	bHasBeenLoadedFromPersistentArchive = FALSE;
 	UpdateResource();
 }

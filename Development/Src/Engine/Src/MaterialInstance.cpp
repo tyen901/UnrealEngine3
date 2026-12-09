@@ -8,9 +8,123 @@
 #include "MaterialInstance.h"
 #if UE3_RETAIL_TD
 #include "UnCoreNative.h"
+#include "RetailMaterialInterchange.h"
+#include "RetailAuthoringShaders.h"
 #endif
 
 IMPLEMENT_CLASS(UMaterialInstance);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailMaterialInterchange
+{
+UBOOL Exporting = FALSE;
+
+static void AppendName(FString& Text, FName Name)
+{
+	// The package name-table spelling and the number are independent; a literal "_0" is not a suffix.
+	const FString Spelling = Name.GetNameString().Replace(TEXT("\\"), TEXT("\\\\")).Replace(TEXT("\""), TEXT("\\\""))
+		.Replace(TEXT("\n"), TEXT("\\n")).Replace(TEXT("\r"), TEXT("\\r"));
+	Text += FString::Printf(TEXT(" \"%s\" %d"), *Spelling, Name.GetNumber());
+}
+
+void Write(const UMaterialInstance* Instance, FOutputDevice& Out, INT Indent)
+{
+	if (!Instance || !Instance->bHasStaticPermutationResource) return;
+	for (INT Slot = 0; Slot < ARRAY_COUNT(Instance->StaticParameters); ++Slot)
+	{
+		const FStaticParameterSet& Set = *Instance->StaticParameters[Slot];
+		FString Line = FString::Printf(TEXT("%sCustomProperties MaterialPermutation %d %s %d"), appSpc(Indent),
+			Slot, *Set.BaseMaterialId.String(), Set.StaticSwitchParameters.Num());
+		for (INT I = 0; I < Set.StaticSwitchParameters.Num(); ++I)
+		{
+			const FStaticSwitchParameter& P = Set.StaticSwitchParameters(I);
+			AppendName(Line, P.ParameterName);
+			Line += FString::Printf(TEXT(" %s %d %d"), *P.ExpressionGUID.String(), !!P.Value, !!P.bOverride);
+		}
+		Line += FString::Printf(TEXT(" %d"), Set.StaticComponentMaskParameters.Num());
+		for (INT I = 0; I < Set.StaticComponentMaskParameters.Num(); ++I)
+		{
+			const FStaticComponentMaskParameter& P = Set.StaticComponentMaskParameters(I);
+			AppendName(Line, P.ParameterName);
+			Line += FString::Printf(TEXT(" %s %d %d %d %d %d"), *P.ExpressionGUID.String(), !!P.R, !!P.G, !!P.B, !!P.A, !!P.bOverride);
+		}
+		Out.Logf(TEXT("%s\r\n"), *Line);
+	}
+}
+
+class FFields
+{
+	const TCHAR* Cursor;
+	const TCHAR* Skip() { while (appIsWhitespace(*Cursor)) ++Cursor; return Cursor; }
+public:
+	explicit FFields(const TCHAR* Text) : Cursor(Text) {}
+	UBOOL Done() { return !*Skip(); }
+	UBOOL Number(INT& Value)
+	{
+		if (!appIsDigit(*Skip())) return FALSE;
+		Value = 0;
+		do {
+			const INT Digit = *Cursor++ - '0';
+			if (Value > (MAXINT - Digit) / 10) return FALSE;
+			Value = Value * 10 + Digit;
+		} while (appIsDigit(*Cursor));
+		return !*Cursor || appIsWhitespace(*Cursor);
+	}
+	UBOOL Bit(UBOOL& Value) { INT N; if (!Number(N) || N > 1) return FALSE; Value = N; return TRUE; }
+	UBOOL Guid(FGuid& Value)
+	{
+		FString Token;
+		if (!ParseToken(Cursor, Token, FALSE) || Token.Len() != 32) return FALSE;
+		for (INT I = 0; I < 32; ++I)
+		{
+			const TCHAR C = Token[I];
+			if (!appIsDigit(C) && !(C >= 'A' && C <= 'F') && !(C >= 'a' && C <= 'f')) return FALSE;
+		}
+		return Value.InitFromString(Token);
+	}
+	UBOOL Name(FName& Value)
+	{
+		if (*Skip() != '"') return FALSE;
+		FString Spelling;
+		Cursor = ReadToken(Cursor, Spelling, FALSE);
+		INT NumberValue;
+		if (!Cursor || !Spelling.Len() || !Number(NumberValue)) return FALSE;
+		const std::u16string Bare(*Spelling, *Spelling + Spelling.Len());
+		Value = UE3::Core::GetWindowsProcessNamePool().Make(Bare, NumberValue, FNAME_Add, false);
+		return TRUE;
+	}
+};
+
+UBOOL Read(UMaterialInstance* Instance, const TCHAR* Text, UINT& SeenSlots)
+{
+	INT Slot, SwitchCount, MaskCount;
+	FStaticParameterSet Set;
+	FFields F(Text);
+	if (!Instance || !F.Number(Slot) || Slot >= ARRAY_COUNT(Instance->StaticParameters)
+		|| !Instance->StaticParameters[Slot] || (SeenSlots & (1u << Slot)) || !F.Guid(Set.BaseMaterialId) || !F.Number(SwitchCount)) return FALSE;
+	// Never reserve memory based on unvalidated input counts.
+	for (INT I = 0; I < SwitchCount; ++I)
+	{
+		FStaticSwitchParameter P;
+		if (!F.Name(P.ParameterName) || !F.Guid(P.ExpressionGUID) || !F.Bit(P.Value) || !F.Bit(P.bOverride)) return FALSE;
+		Set.StaticSwitchParameters.AddItem(P);
+	}
+	if (!F.Number(MaskCount)) return FALSE;
+	for (INT I = 0; I < MaskCount; ++I)
+	{
+		FStaticComponentMaskParameter P;
+		if (!F.Name(P.ParameterName) || !F.Guid(P.ExpressionGUID) || !F.Bit(P.R) || !F.Bit(P.G)
+			|| !F.Bit(P.B) || !F.Bit(P.A) || !F.Bit(P.bOverride)) return FALSE;
+		Set.StaticComponentMaskParameters.AddItem(P);
+	}
+	if (!F.Done()) return FALSE;
+	*Instance->StaticParameters[Slot] = Set;
+	SeenSlots |= 1u << Slot;
+	return TRUE;
+}
+}
+#endif
+
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UMaterialInstance) == 0x8c);
@@ -1124,7 +1238,7 @@ void UMaterialInstance::UpdateStaticPermutation()
 void UMaterialInstance::InitStaticPermutation()
 {
 #if UE3_RETAIL_TD
-	if (Parent && bHasStaticPermutationResource)
+	if (!GAuthoringMaterialResources && Parent && bHasStaticPermutationResource)
 	{
 		FStaticParameterSet UpdatedStaticParameters;
 		GetStaticParameterValues(&UpdatedStaticParameters);
@@ -1895,11 +2009,13 @@ void UMaterialInstance::PostLoad()
 {
 #if UE3_RETAIL_TD
 	Super::PostLoad();
+	if (UE3::RetailMaterialInterchange::Exporting) return; // Do not mutate the serialized keys during extraction.
 	if (bHasStaticPermutationResource && !Parent)
 	{
 		bHasStaticPermutationResource = FALSE;
 	}
-	InitStaticPermutation();
+	// Refreshing slot zero into BOTH slots is an editor edit, not an archive load.
+	CacheResourceShaders(GRHIShaderPlatform);
 	if (!IsTemplate())
 	{
 		ReferencedTextures.Empty();

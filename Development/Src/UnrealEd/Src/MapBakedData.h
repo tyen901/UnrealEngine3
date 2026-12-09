@@ -121,93 +121,20 @@ struct FLightingVertex
 	}
 };
 
-struct FVertexOrder
+// Sample ordinal is the mesh render-vertex ordinal, including coincident seam
+// vertices. It is never a position, UV/normal signature or polygon-corner index.
+inline UBOOL RestoreSampleStorage(FUntypedBulkData& Samples, UINT Count)
 {
-	INT SourceCount;
-	TArray<INT> NewToOld;
-	TArray<FIntPoint> Ambiguous;
-	UBOOL Identity;
-
-	UBOOL Build(const TArray<FLightingVertex>& Source, const FStaticMeshRenderData& LOD)
-	{
-		SourceCount = Source.Num();
-		Identity = SourceCount == LOD.NumVertices;
-		for (INT I = 0; Identity && I < SourceCount; ++I)
-		{
-			const FLightingVertex V = FLightingVertex::From(LOD, I);
-			const FLightingVertex& Original = Source(I);
-			Identity = V.Position == Original.Position && V.UV == Original.UV && V.Normal == Original.Normal;
-		}
-		if (Identity)
-			return TRUE;
-		Identity = SourceCount == LOD.NumVertices;
-		// Use UE3's weld distance for FBX unit conversion; don't choose silently between seam vertices.
-		TMultiMap<DWORD, INT> Cells;
-		auto Cell = [](FLOAT V) { return appFloor(V / THRESH_POINTS_ARE_SAME); };
-		auto Key = [](INT X, INT Y, INT Z) { return DWORD(X)*73856093u ^ DWORD(Y)*19349663u ^ DWORD(Z)*83492791u; };
-		for (INT I = 0; I < Source.Num(); ++I)
-		{
-			const FVector& P = Source(I).Position;
-			Cells.Add(Key(Cell(P.X), Cell(P.Y), Cell(P.Z)), I);
-		}
-		for (UINT I = 0; I < LOD.NumVertices; ++I)
-		{
-			const FLightingVertex V = FLightingVertex::From(LOD, I);
-			const INT X = Cell(V.Position.X), Y = Cell(V.Position.Y), Z = Cell(V.Position.Z);
-			INT Best = -1;
-			TArray<INT, TInlineAllocator<4> > Matches;
-			for (INT A = -1; A <= 1; ++A)
-			for (INT B = -1; B <= 1; ++B)
-			for (INT C = -1; C <= 1; ++C)
-			for (TMultiMap<DWORD, INT>::TConstKeyIterator It(Cells, Key(X+A, Y+B, Z+C)); It; ++It)
-			{
-				const FLightingVertex& S = Source(It.Value());
-				if (!FPointsAreSame(S.Position, V.Position))
-					continue;
-				const INT Score = (S.Position == V.Position ? 4 : 0) + (S.Normal == V.Normal ? 2 : 0) +
-					(S.UV.Equals(V.UV, KINDA_SMALL_NUMBER) ? 1 : 0);
-				if (Score > Best) { Matches.Empty(); Best = Score; }
-				if (Score == Best) Matches.AddUniqueItem(It.Value());
-			}
-			if (!Matches.Num()) return FALSE;
-			const INT First = Matches(0);
-			NewToOld.AddItem(First);
-			Identity &= First == I;
-			for (INT J = 1; J < Matches.Num(); ++J) Ambiguous.AddItem(FIntPoint(First, Matches(J)));
-		}
-		return TRUE;
-	}
-
-	UBOOL Remap(FUntypedBulkData& Samples) const
-	{
-		if (!Samples.GetElementCount() || !Samples.IsAvailableForUse()) return TRUE;
-		if (Samples.GetElementCount() != SourceCount) return FALSE;
-		Samples.ClearBulkDataFlags(BULKDATA_SingleUse | BULKDATA_StoreInSeparateFile | BULKDATA_StoreOnlyPayload);
-		if (Identity && !Ambiguous.Num()) return TRUE;
-		const INT Size = Samples.GetElementSize();
-		void* Copy = NULL;
-		Samples.GetCopy(&Copy, FALSE);
-		const BYTE* Src = (BYTE*)Copy;
-		UBOOL Good = TRUE;
-		for (INT I = 0; Good && I < Ambiguous.Num(); ++I)
-			Good = appMemcmp(Src + Ambiguous(I).X*Size, Src + Ambiguous(I).Y*Size, Size) == 0;
-		if (Good && !Identity)
-		{
-			Samples.Lock(LOCK_READ_WRITE);
-			BYTE* Dest = (BYTE*)Samples.Realloc(NewToOld.Num());
-			for (INT I = 0; I < NewToOld.Num(); ++I)
-				appMemcpy(Dest + I*Size, Src + NewToOld(I)*Size, Size);
-			Samples.Unlock();
-		}
-		appFree(Copy);
-		return Good;
-	}
-};
+	if (!Samples.GetElementCount() || !Samples.IsAvailableForUse()) return TRUE;
+	if (Samples.GetElementCount() != Count) return FALSE;
+	Samples.ClearBulkDataFlags(BULKDATA_SingleUse | BULKDATA_StoreInSeparateFile | BULKDATA_StoreOnlyPayload);
+	return TRUE;
+}
 
 // One source vertex domain per distinct lit mesh LOD in this map, shared by all its instances.
 struct FLightingDomains
 {
-	TMap<const FStaticMeshRenderData*, FVertexOrder> Orders;
+	TSet<const FStaticMeshRenderData*> Seen;
 	UBOOL Serialize(FArchive& Ar, UStaticMeshComponent* Mesh)
 	{
 		for (INT I = 0; I < Mesh->LODData.Num(); ++I)
@@ -218,26 +145,33 @@ struct FLightingDomains
 			// Native LODData retains these bytes, but a detached component has no vertices to remap.
 			if (!Mesh->StaticMesh || !Mesh->StaticMesh->LODModels.IsValidIndex(I)) continue;
 			const FStaticMeshRenderData& LOD = Mesh->StaticMesh->LODModels(I);
-			FVertexOrder* Order = Orders.Find(&LOD);
-			if (!Order)
+			if (!Seen.Contains(&LOD))
 			{
-				TArray<FLightingVertex> Source;
-				if (Ar.IsSaving())
+				Seen.Add(&LOD);
+				INT Count = LOD.NumVertices;
+				Ar << Count;
+				if (Count != LOD.NumVertices)
 				{
-					Source.Reserve(LOD.NumVertices);
-					for (UINT V = 0; V < LOD.NumVertices; ++V) Source.AddItem(FLightingVertex::From(LOD,V));
-				}
-				Ar << Source;
-				Order = &Orders.Set(&LOD, FVertexOrder());
-				if (Ar.IsLoading() && !Order->Build(Source, LOD)) return FALSE;
-			}
-			if (Ar.IsLoading())
-			{
-				if (Light && (!Order->Remap(Light->GetDirectionalSamples()) || !Order->Remap(Light->GetSimpleSamples())))
+					warnf(NAME_Error, TEXT("%s LOD %i: baked mesh has %i vertices, authored mesh has %u"),
+						*Mesh->GetPathName(), I, Count, LOD.NumVertices);
 					return FALSE;
-				// A separately owned vertex shadow cannot be reordered independently for each referring component.
-				if (L.ShadowVertexBuffers.Num() && (!Order->Identity || Order->Ambiguous.Num())) return FALSE;
+				}
+				for (INT V = 0; V < Count; ++V)
+				{
+					const FLightingVertex Actual = FLightingVertex::From(LOD, V);
+					FLightingVertex Stored = Actual;
+					Ar << Stored;
+					if (Ar.IsLoading() && (Stored.Position != Actual.Position || !(Stored.UV == Actual.UV) || Stored.Normal != Actual.Normal))
+					{
+						warnf(NAME_Error, TEXT("%s LOD %i: authored vertex %i differs from its baked mesh vertex"),
+							*Mesh->GetPathName(), I, V);
+						return FALSE;
+					}
+				}
 			}
+			if (Ar.IsLoading() && Light && (!RestoreSampleStorage(Light->GetDirectionalSamples(), LOD.NumVertices) ||
+				!RestoreSampleStorage(Light->GetSimpleSamples(), LOD.NumVertices)))
+				return FALSE;
 		}
 		return TRUE;
 	}

@@ -6,6 +6,7 @@
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
+#include "RetailMaterialInterchange.h"
 #include "../Inc/BatchExportCommandlet.h"
 
 namespace UE3::RetailEditor
@@ -204,6 +205,8 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 	warnf( TEXT("Loading package %s..."), *Pkg );
 #endif
 	#if UE3_RETAIL_TD
+	TGuardValue<UBOOL> PreserveSourceKeys(UE3::RetailMaterialInterchange::Exporting,
+		!appStricmp(*Ext, TEXT("T3D")) || !appStricmp(*Ext, TEXT("T3DPKG")));
 	FString Plan;
 	if (Parse(Parms, TEXT("ForcedPlan="), Plan, FALSE))
 	{

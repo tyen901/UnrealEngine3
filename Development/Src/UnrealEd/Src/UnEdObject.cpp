@@ -7,6 +7,8 @@
 #include "../Inc/Editor.h"
 #include "../Inc/UnEdTextureImport.h"
 #include "InterchangeFont.h"
+#include "RetailMaterialInterchange.h"
+#include "EngineMaterialClasses.h"
 #include "FaceFXInterchange.h"
 #include "../Inc/UnFbxSkeletalImport.h"
 #include "../Inc/UnFbxStaticImport.h"
@@ -455,7 +457,6 @@ namespace
 {
 struct FInterchangeTextureSettings
 {
-	INT Width = 0, Height = 0;
 	DWORD Options = 0;
 
 	explicit FInterchangeTextureSettings(const UTexture2D* Texture)
@@ -463,8 +464,6 @@ struct FInterchangeTextureSettings
 		if (!Texture)
 			return;
 		const UTexture2D& T = *Texture;
-		Width = T.SizeX;
-		Height = T.SizeY;
 		Options = DWORD(T.Format) | (DWORD(T.CompressionSettings) << 8) |
 			(DWORD(!!T.CompressionNone) << 16) | (DWORD(!!T.CompressionNoAlpha) << 17) |
 			(DWORD(!!T.CompressionFullDynamicRange) << 18) | (DWORD(!!T.CompressionNoMipmaps) << 19) |
@@ -476,7 +475,7 @@ struct FInterchangeTextureSettings
 
 	UBOOL operator==(const FInterchangeTextureSettings& Other) const
 	{
-		return Width == Other.Width && Height == Other.Height && Options == Other.Options;
+		return Options == Other.Options;
 	}
 };
 }
@@ -629,6 +628,7 @@ static const TCHAR* ImportProperties(
 	TSet<FDefinedProperty> DefinedProperties;
 #if UE3_RETAIL_TD
 	TArray<UnFbx::FAuthoredStaticLOD> StaticLODs;
+	UINT MaterialSlots = 0;
 #endif
 
 	// Parse all objects stored in the actor.
@@ -1256,6 +1256,15 @@ static const TCHAR* ImportProperties(
 					return NULL;
 				}
 			}
+			if (ParseCommand(&Str, TEXT("MaterialPermutation")))
+			{
+				if (GT3DPass != T3D_Allocate && !UE3::RetailMaterialInterchange::Read(Cast<UMaterialInstance>(SubobjectOuter), Str, MaterialSlots))
+				{
+					Warn->Logf(NAME_Error, TEXT("Invalid material permutation on %s"), *SubobjectOuter->GetPathName());
+					return NULL;
+				}
+				continue;
+			}
 			if (GT3DPass == T3D_Apply && ParseCommand(&Str, TEXT("FontData")))
 			{
 				if (!ImportInterchangeFont(Cast<UFont>(SubobjectOuter), Str))
@@ -1843,6 +1852,29 @@ static const TCHAR* ImportProperties(
 #endif
 
 	// Prepare brush.
+#if UE3_RETAIL_TD
+	// Retail may retain dimensions for stripped mip headers. The PNG factory owns
+	// the editable top level; the LOD setting is relative to that level.
+	if (GT3DPass == T3D_Apply && DestData == reinterpret_cast<BYTE*>(SubobjectOuter))
+	{
+		UTexture2D* Image = Cast<UTexture2D>(SubobjectOuter);
+		if (Image && Image->SourceArt.GetBulkDataSize() && Image->Mips.Num() && Image->Mips(0).Data.GetBulkDataSize())
+		{
+			const FTexture2DMipMap& Top = Image->Mips(0);
+			if (Image->SizeX != Top.SizeX || Image->SizeY != Top.SizeY)
+			{
+				const FDefinedProperty Bias = { FindField<UProperty>(UTexture::StaticClass(), TEXT("LODBias")), INDEX_NONE };
+				const INT AuthoredBias = DefinedProperties.Contains(Bias) ? Image->LODBias :
+					CastChecked<UTexture>(Image->GetArchetype())->LODBias;
+				Image->LODBias = AuthoredBias + appCeilLogTwo(Max(Top.SizeX, Top.SizeY))
+					- appCeilLogTwo(Max(Image->SizeX, Image->SizeY));
+				Image->SizeX = Top.SizeX;
+				Image->SizeY = Top.SizeY;
+			}
+			Image->MipTailBaseIdx = Image->Mips.Num() - 1;
+		}
+	}
+#endif
 	if( ImportedBrush && ObjectStruct->IsChildOf(ABrush::StaticClass()) )
 	{
 		check(GIsEditor);
@@ -1866,6 +1898,18 @@ static const TCHAR* ImportProperties(
 #if UE3_RETAIL_TD
 	if (GT3DPass == T3D_Apply)
 	{
+		if (UMaterialInstance* Instance = Cast<UMaterialInstance>(SubobjectOuter))
+		{
+			// Forced fragments also emit *scope-only* parent declarations. Only a
+			// fragment carrying an explicit permutation declaration owns its keys.
+			const FDefinedProperty Flag = { FindField<UProperty>(UMaterialInstance::StaticClass(), TEXT("bHasStaticPermutationResource")), INDEX_NONE };
+			if ((MaterialSlots || DefinedProperties.Contains(Flag)) &&
+				MaterialSlots != (Instance->bHasStaticPermutationResource ? (1u << ARRAY_COUNT(Instance->StaticParameters)) - 1 : 0u))
+			{
+				Warn->Logf(NAME_Error, TEXT("Incomplete material permutation on %s"), *Instance->GetPathName());
+				return NULL;
+			}
+		}
 		FinishInterchangeFont(Cast<UFont>(SubobjectOuter));
 		if (UMorphTargetSet* Set = Cast<UMorphTargetSet>(SubobjectOuter))
 			if (!UnFbx::ImportAuthoredMorphTargets(*Set, *Warn)) return NULL;

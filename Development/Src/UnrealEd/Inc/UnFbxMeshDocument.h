@@ -54,7 +54,7 @@ public:
 
 	template <typename MeshSource>
 	bool AddGeometry(const char* Name, MeshSource& Src, int UVChannel,
-		ufbxw_node Parent = ufbxw_null_node, ufbxw_mesh* MeshOut = NULL, ufbxw_node* NodeOut = NULL, ufbxw_node ExistingNode = ufbxw_null_node)
+		ufbxw_node Parent = ufbxw_null_node, ufbxw_mesh* MeshOut = NULL, ufbxw_node* NodeOut = NULL, ufbxw_node ExistingNode = ufbxw_null_node, bool PreserveVertexOrdinals = false)
 	{
 		const int Vertices = Src.NumVertices();
 		const int UVSets = Src.NumUVs();
@@ -87,6 +87,11 @@ public:
 
 		const int FirstUV = UVChannel < 0 ? 0 : UVChannel;
 		const int EndUV = UVChannel < 0 ? UVSets : UVChannel + 1;
+		// Shared UV/color values need not share vertex identity. Direct layers
+		// preserve even unreferenced control points in an editable static LOD.
+		ufbxw_mesh_attribute_desc PerVertex = {};
+		PerVertex.mapping = UFBXW_ATTRIBUTE_MAPPING_VERTEX;
+		PerVertex.generate_indices = !PreserveVertexOrdinals;
 		for (int Channel = FirstUV; Channel < EndUV; ++Channel)
 		{
 			const ufbxw_vec2_buffer Buffer = ufbxw_create_vec2_buffer(Scene, Vertices);
@@ -98,7 +103,8 @@ public:
 				Out[I].y = 1.0 - Out[I].y;
 			}
 			const int Layer = Channel - FirstUV;
-			ufbxw_mesh_set_uvs(Scene, Mesh, Layer, Buffer, UFBXW_ATTRIBUTE_MAPPING_VERTEX);
+			PerVertex.values = Buffer.id;
+			ufbxw_mesh_set_attribute(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, Layer, &PerVertex);
 			ufbxw_mesh_set_attribute_name(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, Layer,
 				UVChannel >= 0 || Channel == 1 ? "LightMapUV" : "DiffuseUV");
 		}
@@ -108,7 +114,8 @@ public:
 			ufbxw_vec4* Out = ufbxw_edit_vec4_buffer(Scene, Buffer).data;
 			if (!Out) return false;
 			for (int I = 0; I < Vertices; ++I) Out[I] = Src.Color(I);
-			ufbxw_mesh_set_colors(Scene, Mesh, 0, Buffer, UFBXW_ATTRIBUTE_MAPPING_VERTEX);
+			PerVertex.values = Buffer.id;
+			ufbxw_mesh_set_attribute(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_COLOR, 0, &PerVertex);
 		}
 		const ufbxw_int_buffer Indices = ufbxw_create_int_buffer(Scene, Faces * 3);
 		const ufbxw_int_buffer Materials = ufbxw_create_int_buffer(Scene, Faces);

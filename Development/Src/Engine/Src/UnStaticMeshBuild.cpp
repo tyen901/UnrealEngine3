@@ -1272,8 +1272,8 @@ UBOOL MatchRenderedFaces(FStaticMeshRenderData& LOD, FAuthoredStaticRenderLOD* S
 	const INT Count = LOD.RawTriangles.GetElementCount();
 	const INT UVCount = LOD.VertexBuffer.GetNumTexCoords();
 	if (!LOD.NumVertices || UVCount < 1 || UVCount > MAX_TEXCOORDS ||
-		LOD.VertexBuffer.GetNumVertices() != LOD.NumVertices ||
-		LOD.PositionVertexBuffer.GetNumVertices() != LOD.NumVertices ||
+		LOD.VertexBuffer.GetNumVertices() < LOD.NumVertices ||
+		LOD.PositionVertexBuffer.GetNumVertices() < LOD.NumVertices ||
 		LOD.IndexBuffer.Indices.Num() != QWORD(Count) * 3)
 		return FALSE;
 	TArray<FAuthoredFaceMatch> Faces;

@@ -77,7 +77,7 @@ public:
 	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override,
 		const TArray<UMaterialInterface*>* Order, const UStaticMeshComponent* InComponent = NULL, UBOOL InSectionSlots = FALSE)
 		: Document(Doc), LOD(In), Faces(FaceCount), OverrideColors(Override), Component(InComponent), MaterialOrder(Order), bSectionSlots(InSectionSlots) {}
-	INT NumVertices() const { return LOD.VertexBuffer.GetNumVertices(); }
+	INT NumVertices() const { return bSectionSlots ? LOD.NumVertices : LOD.VertexBuffer.GetNumVertices(); }
 	INT NumFaces() const { return Faces; }
 	INT NumUVs() const { return LOD.VertexBuffer.GetNumTexCoords(); }
 	INT NumSmoothingMasks() const { return bSectionSlots ? AuthoredMasks.Num() : LOD.RawTriangles.GetElementCount(); }
@@ -197,6 +197,9 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 	FStaticMeshRenderData* LOD = Mesh.GetLODForExport(LODIndex);
 #endif
 	if (!LOD) return FALSE;
+	if (bSectionSlots && (LOD->NumVertices > LOD->PositionVertexBuffer.GetNumVertices() ||
+		LOD->NumVertices > LOD->VertexBuffer.GetNumVertices()))
+		return FALSE;
 	QWORD FaceCount = 0;
 	for (INT S = 0; S < LOD->Elements.Num(); ++S) FaceCount += LOD->Elements(S).NumTriangles;
 	if (FaceCount > MAXINT / 3) return FALSE;
@@ -212,7 +215,7 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 		appMsgf(AMT_OK, *LocalizeUnrealEd("StaticMeshEditor_LightmapExportFewerTriangles"));
 
 	ufbxw_mesh Geometry;
-	if (!Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, &Geometry, NULL, ExistingNode))
+	if (!Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, &Geometry, NULL, ExistingNode, bSectionSlots))
 		return FALSE;
 #if UE3_RETAIL_TD
 	if (bSectionSlots)

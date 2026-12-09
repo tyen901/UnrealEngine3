@@ -115,7 +115,9 @@ void ARB_ConstraintActor::PostEditMove(UBOOL bFinished)
 
 void ARB_ConstraintActor::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	if(GIsEditor)
+	// A serialized prefab archetype already has its authored constraint frames.
+	// Moving a placed actor is what needs to update constraints in the editor world.
+	if (GIsEditor && GWorld && Cast<ULevel>(GetOuter()))
 	{
 		PostEditMove( TRUE );
 	}

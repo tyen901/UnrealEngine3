@@ -2057,6 +2057,8 @@ UBOOL ParseLine( const TCHAR** Stream, FString& Resultd, UBOOL Exact=0 );
 UBOOL ParseToken( const TCHAR*& Str, TCHAR* Result, INT MaxLen, UBOOL UseEscape );
 /** Grabs the next space-delimited string from the input stream. If quoted, gets entire quoted string. */
 UBOOL ParseToken( const TCHAR*& Str, FString& Arg, UBOOL UseEscape );
+// Core's native escaped property-text token reader.
+const TCHAR* ReadToken(const TCHAR* Buffer, FString& Value, UBOOL DottedNames);
 /** Grabs the next space-delimited string from the input stream. If quoted, gets entire quoted string. */
 FString ParseToken( const TCHAR*& Str, UBOOL UseEscape );
 /** Get next command.  Skips past comments and cr's. */

@@ -15,6 +15,7 @@
 #include "EngineMaterialClasses.h"
 #include "UnTerrain.h"
 #include "InterchangeFont.h"
+#include "RetailMaterialInterchange.h"
 #include "UnFbxAssetExport.h"
 #include "FaceFXInterchange.h"
 
@@ -382,6 +383,7 @@ public:
 		}
 		Owner->ExportCustomProperties(Out, Indent);
 		ExportInterchangeFont(Cast<UFont>(Owner), Out, Indent);
+		UE3::RetailMaterialInterchange::Write(Cast<UMaterialInstance>(Owner), Out, Indent);
 	}
 
 	void Object(UObject* Obj, INT Indent)

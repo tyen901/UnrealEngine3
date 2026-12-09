@@ -1601,6 +1601,19 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 	if ( !ValidateImportFlags(PortFlags,ErrorText) )
 		return NULL;
 
+#if _WINDOWS && !CONSOLE
+	// Consume exactly the value the native formatter emitted, including
+	// non-finite values and exponents in imported numeric properties.
+	TCHAR* End = NULL;
+	const FLOAT Value = static_cast<FLOAT>(_tcstod(Buffer, &End));
+	if (End != Buffer)
+	{
+		*(FLOAT*)Data = Value;
+		Buffer = End;
+		if (*Buffer == TCHAR('f') || *Buffer == TCHAR('F'))
+			++Buffer;
+	}
+#else
 	if ( *Buffer == TCHAR('+') || *Buffer == TCHAR('-') || *Buffer == TCHAR('.') || (*Buffer >= TCHAR('0') && *Buffer <= TCHAR('9')) )
 	{
 		// only import this value if Buffer is numeric
@@ -1615,6 +1628,7 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 			Buffer++;
 		}
 	}
+#endif
 	return Buffer;
 }
 UBOOL UFloatProperty::HasValue( const BYTE* Data, DWORD PortFlags/*=0*/ ) const
