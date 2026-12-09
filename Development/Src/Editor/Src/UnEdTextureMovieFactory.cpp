@@ -1,5 +1,7 @@
 #include "../../UnrealEd/Inc/Editor.h"
 
+namespace UE3::RetailEditor { UBOOL DefersInterchangeEditChange(); }
+
 class UTextureMovieFactory : public UFactory
 {
 	DECLARE_CLASS_INTRINSIC(UTextureMovieFactory,UFactory,CLASS_CollapseCategories,Editor)
@@ -63,11 +65,14 @@ UObject* UTextureMovieFactory::FactoryCreateBinary(UClass* Class, UObject* InPar
 
 	UTextureMovie* Movie = CastChecked<UTextureMovie>(StaticConstructObject(Class, InParent, Name, Flags));
 	Movie->DecoderClass = DecoderClass;
+	Movie->MovieStreamSource = MovieStreamSource;
 	Movie->Data.Lock(LOCK_READ_WRITE);
 	const INT Length = BufferEnd - Buffer;
 	appMemcpy(Movie->Data.Realloc(Length), Buffer, Length);
 	Movie->Data.Unlock();
-	Movie->PostEditChange();
+	// The two-pass importer notifies after the authored properties are applied.
+	if (!UE3::RetailEditor::DefersInterchangeEditChange())
+		Movie->PostEditChange();
 	return Movie;
 }
 

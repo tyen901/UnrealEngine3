@@ -171,6 +171,17 @@ void UTextureMovie::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 
 	// this will recreate the FTextureMovieResource
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
+	if (GIsUCC)
+	{
+		// Commandlets have no texture resource or playback consumer. The real
+		// codec has supplied the saved dimensions/format; release its stream.
+		if (!DecoderClass || !Decoder->IsA(DecoderClass))
+			warnf(NAME_Error, TEXT("Could not open authored movie stream %s"), *GetPathName());
+		Decoder->Close();
+		Decoder = NULL;
+		return;
+	}
     
 	if( AutoPlay )
 	{
@@ -192,7 +203,7 @@ void UTextureMovie::PostLoad()
 {
 	Super::PostLoad();
 
-	if ( !HasAnyFlags(RF_ClassDefaultObject) && !GIsBuildMachine)  // we won't initialize this on build machines
+	if (!GIsUCC && !GIsBuildMachine && !HasAnyFlags(RF_ClassDefaultObject))
 	{
 		// create the decoder and verify the movie stream
 		InitDecoder();

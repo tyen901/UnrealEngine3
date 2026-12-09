@@ -443,6 +443,10 @@ static const INT ReadArrayIndex(UStruct *ObjectStruct, UClass* TopOuter, const T
 
 // The commandlet and full-level factory share the existing recursive parser.
 static ET3DObjectPass GT3DPass = T3D_Normal;
+namespace UE3::RetailEditor
+{
+	UBOOL DefersInterchangeEditChange() { return GT3DPass == T3D_Allocate; }
+}
 static TArray<UObject*>* GT3DImported = NULL;
 #if UE3_RETAIL_TD
 static const TCHAR* GT3DTextEnd = NULL;
