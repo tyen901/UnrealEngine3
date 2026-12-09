@@ -7,7 +7,7 @@
 #include <cfloat>
 #include <cmath>
 
-#if UE3_RETAIL_TD && UE3_RETAIL_NATIVE_LOOKUP && PLATFORM_WINDOWS
+#if UE3_RETAIL_TD && UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !CONSOLE
 #include "../../WinDrv/Inc/PreWindowsApi.h"
 #include <Windows.h>
 #include "../../WinDrv/Inc/PostWindowsApi.h"
@@ -1447,7 +1447,7 @@ void EncodeExplicitAlphaBlock(const FDxtBlock& Block, BYTE* Dest)
 	}
 }
 
-#if PLATFORM_WINDOWS
+#if _WINDOWS && !CONSOLE
 class FDxtWorkerLeases
 {
 public:
@@ -1533,7 +1533,7 @@ void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat F
 		}
 	};
 
-#if PLATFORM_WINDOWS
+#if _WINDOWS && !CONSOLE
 	if (BlocksY > 1)
 	{
 		// Helpers borrow otherwise idle slots from the package scheduler, not
