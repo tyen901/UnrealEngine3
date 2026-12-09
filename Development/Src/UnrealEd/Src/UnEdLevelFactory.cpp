@@ -453,7 +453,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	for (INT I = 0; I < Native.Num(); ++I)
 		if (Native(I).Owner.Class == ModelClass)
 		{
-			UModel* Model = Cast<UModel>(Native(I).Owner.Resolve());
+			UModel* Model = Cast<UModel>(Native(I).Owner.Resolve(Level));
 			if (!Model || Model->GetOutermost() != Level->GetOutermost())
 			{
 				Warn->Logf(NAME_Error, TEXT("Unresolved native level model %s"), *Native(I).Owner.Path);
@@ -555,7 +555,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		Level->Model->ReleaseResourcesFence.Wait();
 		for (INT I = 0; I < Native.Num(); ++I)
 		{
-			UObject* Owner = Native(I).Owner.Resolve();
+			UObject* Owner = Native(I).Owner.Resolve(Level);
 			if (!Owner || Owner->GetOutermost() != Level->GetOutermost())
 			{
 				Warn->Logf(NAME_Error, TEXT("Unresolved native map object %s %s"), *Native(I).Owner.Class, *Native(I).Owner.Path);
@@ -574,7 +574,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		UE3::MapText::FLightingDomains Domains;
 		for (INT I = 0; I < Baked.Num(); ++I)
 		{
-			UObject* Object = Baked(I).Owner.Resolve();
+			UObject* Object = Baked(I).Owner.Resolve(Level);
 			if (!Object || Object->GetOutermost() != Level->GetOutermost() ||
 				(Object->IsA(UModel::StaticClass()) && Object != Level->Model) ||
 				!UE3::MapText::Apply(Baked(I), Object, Warn, Domains))

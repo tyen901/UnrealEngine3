@@ -136,7 +136,7 @@ inline UBOOL Apply(FBakedData& Block, UObject* Object, FFeedbackContext* Warn, F
 	for (INT I = 0; I < Block.References.Num(); ++I)
 	{
 		const FReference& Ref = Block.References(I);
-		UObject* Value = Ref.Resolve(Object->GetOutermost());
+		UObject* Value = Ref.Resolve(Object);
 		if (!Value)
 		{
 			Warn->Logf(NAME_Error, TEXT("%s: unresolved baked %s reference %s"), *Block.Owner.Path, *Ref.Class, *Ref.Path);

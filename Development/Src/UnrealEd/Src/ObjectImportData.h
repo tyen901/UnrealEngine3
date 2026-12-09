@@ -15,14 +15,23 @@ struct FReference
 	{
 		return Parse(Line, TEXT("Class="), Class) && Parse(Line, TEXT("Path="), Path);
 	}
-	UObject* Resolve(UPackage* AuthoredMap = NULL) const
+	UObject* Resolve(UObject* Context) const
 	{
 		UClass* Type = FindObject<UClass>(ANY_PACKAGE, *Class);
 		if (!Type) return NULL;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		// Use the same typed outer traversal as tagged properties. Legal exports
+		// of different classes may have the same name under the same package.
+		const TCHAR* Sep = appStrchr(*Path, '.');
+		UObject* Value = Sep && Sep != *Path
+			? UObjectProperty::FindImportedObject(NULL, Context, Type, Type, *Path, PPF_AuthoredObjectPaths)
+			: (Type == UPackage::StaticClass() ? FindObject<UPackage>(NULL, *Path, TRUE) : NULL);
+#else
 		UObject* Value = UObject::StaticFindObject(Type, ANY_PACKAGE, *Path, TRUE);
-		// Never load the source map to fix a missed local identity.
-		if (!Value && AuthoredMap && Path != AuthoredMap->GetName() && !Path.StartsWith(AuthoredMap->GetName() + TEXT(".")))
+		UPackage* Owner = Context->GetOutermost();
+		if (!Value && Path != Owner->GetName() && !Path.StartsWith(Owner->GetName() + TEXT(".")))
 			Value = UObject::StaticLoadObject(Type, NULL, *Path, NULL, LOAD_NoWarn, NULL);
+#endif
 		return Value && Value->GetClass() == Type && !(Value->GetOutermost()->PackageFlags & PKG_Cooked) ? Value : NULL;
 	}
 };
@@ -225,7 +234,7 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 	FNativeBodyReader Ar(Reader, Block);
 	for (INT I = 0; I < Block.References.Num(); ++I)
 	{
-		UObject* Target = Block.References(I).Resolve(Object->GetOutermost());
+		UObject* Target = Block.References(I).Resolve(Object);
 		if (!Target)
 		{
 			Warn->Logf(NAME_Error, TEXT("%s: unresolved native reference %s %s"), *Block.Owner.Path,

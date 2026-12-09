@@ -2244,7 +2244,7 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 		{
 			const FString Name(INT(Sep - Text), Text);
 			UPackage* Package = FindObject<UPackage>(NULL, *Name, TRUE);
-			const UBOOL CrossLevel = (Property->PropertyFlags & CPF_CrossLevel) != 0;
+			const UBOOL CrossLevel = Property && (Property->PropertyFlags & CPF_CrossLevel) != 0;
 			UBOOL Ambiguous = FALSE;
 			UObject* Exact = Package ? FindAuthoredPath(ObjectClass, Package, Sep, Ambiguous) : NULL;
 			if (!Exact && !Ambiguous && !CrossLevel)
@@ -2266,7 +2266,7 @@ UObject* UObjectProperty::FindImportedObject( const UProperty* Property, UObject
 			}
 			if (Ambiguous)
 				warnf(NAME_Error, TEXT("Ambiguous authored %s path %s"), *ObjectClass->GetName(), Text);
-			return Exact && (CrossLevel || !OwnerObject || Exact->GetOutermost() == OwnerObject->GetOutermost() ||
+			return Exact && (!Property || CrossLevel || !OwnerObject || Exact->GetOutermost() == OwnerObject->GetOutermost() ||
 				Exact->HasAnyFlags(RF_Public)) ? Exact : NULL;
 		}
 	}
