@@ -7,6 +7,8 @@
 
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+#include <array>
+
 namespace
 {
 	constexpr FLOAT TextureGamma = 2.2f;
@@ -20,15 +22,19 @@ namespace
 		}
 
 		constexpr FLOAT InvByteMax = 1.0f / 255.0f;
-		FLinearColor Linear(Color.R * InvByteMax, Color.G * InvByteMax,
-			Color.B * InvByteMax, Color.A * InvByteMax);
-		if (bSRGB)
+		if (!bSRGB)
+			return FLinearColor(Color.R * InvByteMax, Color.G * InvByteMax, Color.B * InvByteMax, Color.A * InvByteMax);
+
+		// Preserve the retail float multiplication and exponent exactly; the
+		// general-purpose FLinearColor table uses slightly different rounding.
+		static const auto Gamma = []
 		{
-			Linear.R = pow(DOUBLE(Linear.R), DOUBLE(TextureGamma));
-			Linear.G = pow(DOUBLE(Linear.G), DOUBLE(TextureGamma));
-			Linear.B = pow(DOUBLE(Linear.B), DOUBLE(TextureGamma));
-		}
-		return Linear;
+			std::array<FLOAT, 256> Table;
+			for (INT I = 0; I < 256; ++I)
+				Table[I] = FLOAT(pow(DOUBLE(FLOAT(I) * InvByteMax), DOUBLE(TextureGamma)));
+			return Table;
+		}();
+		return FLinearColor(Gamma[Color.R], Gamma[Color.G], Gamma[Color.B], Color.A * InvByteMax);
 	}
 
 	FColor EncodeTextureColor(FLinearColor Linear, UBOOL bSRGB, UBOOL bRGBE)
