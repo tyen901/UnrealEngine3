@@ -7,6 +7,7 @@
 #if UE3_RETAIL_TD
 #include "RetailAuthoringShaders.h"
 #include "RetailMaterialInterchange.h"
+#include "ShaderCache.h"
 #endif
 #include "EngineMaterialClasses.h"
 #include "EngineDecalClasses.h"
@@ -1204,6 +1205,17 @@ UBOOL UMaterial::CompileStaticPermutation(
 	//update the static parameter set with the base material's Id
 	StaticParameters->BaseMaterialId = MaterialResources[Quality]->GetId();
 
+#if UE3_RETAIL_TD
+	if (!bFlushExistingShaderMaps && (GIsCooking || GUseSeekFreeLoading))
+	{
+		UShaderCache* Reference = GetReferenceShaderCache(Platform);
+		if (Reference && Reference->FindEmptyPermutation(*StaticParameters))
+		{
+			StaticPermutation->SetShaderMap(NULL);
+			return TRUE;
+		}
+	}
+#endif
 	SetStaticParameterOverrides(StaticParameters);
 
 #if UE3_RETAIL_TD

@@ -469,6 +469,9 @@ UBOOL UShaderCache::Merge(UShaderCache* OtherCache)
 	{
 		TRefCountPtr<FMaterialShaderMap>& CurrentMaterialShaderMap = MaterialIt.Value();
 		check(CurrentMaterialShaderMap->GetMaterialId() == MaterialIt.Key());
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (this == GShaderCaches[SC_Reference][Platform] && FindEmptyPermutation(MaterialIt.Key())) continue;
+#endif
 		AddMaterialShaderMap(CurrentMaterialShaderMap);
 	}
 #if UE3_RETAIL_NATIVE_LOOKUP
@@ -506,6 +509,22 @@ void UShaderCache::AddMaterialShaderMap(FMaterialShaderMap* InMaterialShaderMap)
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL UShaderCache::HasDeclaredShaders(const FMaterialShaderMap& Map)
+{
+	if (Map.GetNumShaders()) return TRUE;
+	for (INT Index = 0; Index < Map.MeshShaderMaps.Num(); ++Index)
+	{
+		if (Map.MeshShaderMaps(Index).GetNumShaders()) return TRUE;
+	}
+	return FALSE;
+}
+
+const FMaterialShaderMap* UShaderCache::FindEmptyPermutation(const FStaticParameterSet& Key) const
+{
+	const TRefCountPtr<FMaterialShaderMap>* Map = MaterialShaderMap.Find(Key);
+	return Map && !(*Map)->bRegistered && !HasDeclaredShaders(**Map) ? (FMaterialShaderMap*)*Map : NULL;
+}
+
 void UShaderCache::IncludeCookedMaterialShaderMap(FMaterialShaderMap* ShaderMap)
 {
 	check(ShaderMap && ShaderMap->GetShaderPlatform() == (EShaderPlatform)Platform);
@@ -928,6 +947,14 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 				return;
 			}
 
+			// A serialized permutation may intentionally declare no programs. Keep the
+			// entry in its cache, but never register it as a drawable global shader map.
+			// Count declared keys, including unresolved references, before CRC eviction.
+			if (!HasDeclaredShaders(*MaterialShaderIndex))
+			{
+				MaterialShaderMap.Set(StaticParameters, MaterialShaderIndex);
+				continue;
+			}
 			for (INT Index = 0;Index < OutdatedVertexFactories.Num();Index++)
 			{
 				MaterialShaderIndex->FlushShadersByVertexFactoryType(OutdatedVertexFactories(Index));

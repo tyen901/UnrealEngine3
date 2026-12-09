@@ -420,7 +420,7 @@ void IncludePCShaderMap(UObject& Owner, FMaterial* Resource, EShaderPlatform Pla
 {
 	FMaterialShaderMap* Map = Resource ? Resource->GetShaderMap() : NULL;
 	if (!Map || Map->GetShaderPlatform() != Platform || !Map->IsCompilationFinalized()
-		|| !Map->CompiledSuccessfully() || !Map->IsComplete(Resource, TRUE))
+		|| !Map->CompiledSuccessfully() || !Map->IsComplete(Resource, FALSE))
 	{
 		if (Resource)
 		{
@@ -430,8 +430,10 @@ void IncludePCShaderMap(UObject& Owner, FMaterial* Resource, EShaderPlatform Pla
 				warnf(NAME_Error, TEXT("%s"), *Errors(Index));
 			}
 		}
-		appErrorf(TEXT("Missing cooked material shader map for %s on %s"),
-			*Owner.GetPathName(), ShaderPlatformToText(Platform));
+		appErrorf(TEXT("Invalid cooked shader map for %s on %s: resource=%d map=%d mapped platform=%s finalized=%d succeeded=%d"),
+			*Owner.GetPathName(), ShaderPlatformToText(Platform), Resource != NULL, Map != NULL,
+			Map ? ShaderPlatformToText(Map->GetShaderPlatform()) : TEXT("none"),
+			Map && Map->IsCompilationFinalized(), Map && Map->CompiledSuccessfully());
 		return;
 	}
 	GetLocalShaderCache(Platform)->IncludeCookedMaterialShaderMap(Map);
@@ -463,6 +465,11 @@ void PreparePCMaterialShaders(UObject& Object)
 			{
 				Instance->CacheResourceShaders(Platform, FALSE, FALSE, FALSE);
 				Resource = Instance->GetMaterialResource(Slot);
+			}
+			if (Resource && !Resource->GetShaderMap() && Instance->StaticParameters[Slot])
+			{
+				UShaderCache* Reference = GetReferenceShaderCache(Platform);
+				if (Reference && Reference->FindEmptyPermutation(*Instance->StaticParameters[Slot])) continue;
 			}
 			IncludePCShaderMap(Object, Resource, Platform);
 		}

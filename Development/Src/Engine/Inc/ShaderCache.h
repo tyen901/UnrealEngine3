@@ -237,6 +237,7 @@ public:
 #if UE3_RETAIL_NATIVE_LOOKUP
 	EShaderPlatform GetShaderPlatform() const { return (EShaderPlatform)Platform; }
 	void IncludeCookedMaterialShaderMap(FMaterialShaderMap* ShaderMap);
+	const FMaterialShaderMap* FindEmptyPermutation(const FStaticParameterSet& Key) const;
 #endif
 	UBOOL IsDirty() const 
 	{ 
@@ -284,6 +285,7 @@ public:
 private:
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+	static UBOOL HasDeclaredShaders(const FMaterialShaderMap& Map);
 	TMap<FShaderType*,DWORD> ShaderTypeCRCs;
 	TMap<FVertexFactoryType*,DWORD> VertexFactoryTypeCRCs;
 #endif
