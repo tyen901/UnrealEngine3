@@ -1169,6 +1169,15 @@ public:
 	 */
 	void LoadAllObjects( UBOOL bForcePreload = FALSE );
 
+#if UE3_RETAIL_TD
+	// Source commandlets may bind a cooked import to an export carried by another physical archive.
+	struct FImportSource
+	{
+		virtual UBOOL Bind(ULinkerLoad& Linker, INT ImportIndex) const = 0;
+	};
+	static const FImportSource* ImportSource;
+#endif
+
 	/** Create an object by its exact ExportMap index within a BeginLoad/EndLoad scope. */
 	UObject* GetExportObject( INT Index ) { return CreateExport( Index ); }
 

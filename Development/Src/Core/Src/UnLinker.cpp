@@ -13,6 +13,10 @@
 /** Map that keeps track of any precached full package reads															*/
 TMap<FString, ULinkerLoad::FPackagePrecacheInfo> ULinkerLoad::PackagePrecacheMap;
 
+#if UE3_RETAIL_TD
+const ULinkerLoad::FImportSource* ULinkerLoad::ImportSource = NULL;
+#endif
+
 /** A mapping of package name to generated script SHA keys */
 TMap<FString, TArray<BYTE> > ULinkerSave::PackagesToScriptSHAMap;
 
@@ -3154,6 +3158,11 @@ UBOOL ULinkerLoad::VerifyImportInner(INT ImportIndex, FString& WarningSuffix)
 	}
 
 
+#if UE3_RETAIL_TD
+	if (ImportSource && ImportSource->Bind(*this, ImportIndex))
+		return FALSE;
+#endif
+
 	UBOOL SafeReplace = FALSE;
 	UObject* Pkg=NULL;
 
@@ -4345,6 +4354,18 @@ UObject* ULinkerLoad::CreateImport( INT Index )
 
 	if( Import.XObject == NULL )
 	{
+#if UE3_RETAIL_TD
+		if (ImportSource && ImportSource->Bind(*this, Index))
+		{
+			if (Import.SourceLinker && Import.SourceIndex != INDEX_NONE)
+				Import.XObject = Import.SourceLinker->CreateExport(Import.SourceIndex);
+			if (Import.XObject)
+				++GImportCount;
+			else
+				warnf(NAME_Error, TEXT("Cannot load carried import %s from %s"), *GetImportFullName(Index), *Filename);
+			return Import.XObject;
+		}
+#endif
 		// Look in memory first.
 		if ((!GIsEditor && !GIsUCC)
 #if SUPPORTS_SCRIPTPATCH_CREATION

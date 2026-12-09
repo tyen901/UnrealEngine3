@@ -43,6 +43,65 @@ public:
 	}
 };
 
+class FCarriedImports : public ULinkerLoad::FImportSource
+{
+	struct FSite { FString File; FName Owner; INT Export; };
+	TMap<FName, TMap<INT, FSite> > Sources;
+public:
+	UBOOL Read(const FString& File)
+	{
+		FString Text, Line;
+		if (!appLoadFileToString(Text, *File)) return FALSE;
+		const TCHAR* Cursor = *Text;
+		while (ParseLine(&Cursor, Line, TRUE))
+		{
+			if (!Line.Len()) continue;
+			TArray<FString> Fields;
+			Line.ParseIntoArray(&Fields, TEXT("\t"), FALSE);
+			if (Fields.Num() != 5) return FALSE;
+			const INT Import = -appAtoi(*Fields(1)) - 1, Export = appAtoi(*Fields(4)) - 1;
+			if (Import < 0 || Export < 0) return FALSE;
+			FSite Site = { Fields(2), FName(*Fields(3)), Export };
+			Sources.FindOrAdd(FName(*Fields(0))).Set(Import, Site);
+		}
+		return TRUE;
+	}
+	UBOOL Bind(ULinkerLoad& Source, INT Index) const override
+	{
+		if (!(Source.Summary.PackageFlags & PKG_Cooked)) return FALSE;
+		const TMap<INT, FSite>* Rows = Sources.Find(Source.LinkerRoot->GetFName());
+		const FSite* Site = Rows ? Rows->Find(Index) : NULL;
+		if (!Site) return FALSE;
+		FObjectImport& Import = Source.ImportMap(Index);
+		ULinkerLoad* Donor = UObject::GetPackageLinker(NULL, *Site->File, LOAD_NoVerify | LOAD_PhysicalExports, NULL, NULL);
+		if (Donor && Donor->ExportMap.IsValidIndex(Site->Export) &&
+			Donor->GetExportClassName(Site->Export) == Import.ClassName &&
+			Donor->GetExportClassPackage(Site->Export) == Import.ClassPackage)
+		{
+			INT Root = Site->Export;
+			while (Donor->ExportMap(Root).OuterIndex > 0) Root = Donor->ExportMap(Root).OuterIndex - 1;
+			FObjectExport& Package = Donor->ExportMap(Root);
+			if (Package.HasAnyFlags(EF_ForcedExport) && Donor->GetExportClassName(Root) == NAME_Package &&
+				(!Package._Object || Package._Object->GetFName() == Site->Owner))
+			{
+				Package.ObjectName = Site->Owner;
+				if (Donor->GetExportPathName(Site->Export, NULL, TRUE) == Source.GetImportPathName(Index))
+				{
+					Donor->LoadFlags |= LOAD_PhysicalExports;
+					Import.SourceLinker = Donor;
+					Import.SourceIndex = Site->Export;
+					return TRUE;
+				}
+			}
+		}
+		warnf(NAME_Error, TEXT("Invalid carrier for %s in %s: %s export %d"),
+			*Source.GetImportFullName(Index), *Source.Filename, *Site->File, Site->Export + 1);
+		Import.SourceLinker = NULL;
+		Import.SourceIndex = INDEX_NONE;
+		return TRUE;
+	}
+};
+
 class FSelectedChildren : public FExportObjectInnerContext
 {
 	TSet<UObject*> Visited;
@@ -207,7 +266,15 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 	#if UE3_RETAIL_TD
 	TGuardValue<UBOOL> PreserveSourceKeys(UE3::RetailMaterialInterchange::Exporting,
 		!appStricmp(*Ext, TEXT("T3D")) || !appStricmp(*Ext, TEXT("T3DPKG")));
-	FString Plan;
+	FString Plan, ImportsPath;
+	FCarriedImports Imports;
+	const UBOOL HasImports = Parse(Parms, TEXT("CarriedImports="), ImportsPath, FALSE);
+	if (HasImports && !Imports.Read(ImportsPath))
+	{
+		warnf(NAME_Error, TEXT("Cannot read cooked import bindings: %s"), *ImportsPath);
+		return 1;
+	}
+	TGuardValue<const ULinkerLoad::FImportSource*> ImportSource(ULinkerLoad::ImportSource, HasImports ? &Imports : NULL);
 	if (Parse(Parms, TEXT("ForcedPlan="), Plan, FALSE))
 	{
 		const INT Errors = GWarn->Errors.Num();
