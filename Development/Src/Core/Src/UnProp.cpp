@@ -1594,6 +1594,15 @@ FString UFloatProperty::GetCPPMacroType( FString& ExtendedTypeText ) const
 }
 void UFloatProperty::ExportTextItem( FString& ValueStr, const BYTE* PropertyValue, const BYTE* DefaultValue, UObject* Parent, INT PortFlags, EImportTextFormat ) const
 {
+#if UE3_RETAIL_TD
+	DWORD Bits;
+	appMemcpy(&Bits, PropertyValue, sizeof(Bits));
+	if ((Bits & 0x7f800000u) == 0x7f800000u)
+	{
+		ValueStr += FString::Printf(TEXT("FloatBits:%08X"), Bits);
+		return;
+	}
+#endif
 	ValueStr += FString::Printf( TEXT("%f"), *(FLOAT*)PropertyValue );
 }
 const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT PortFlags, UObject* Parent, FOutputDevice* ErrorText, EImportTextFormat ) const
@@ -1601,6 +1610,22 @@ const TCHAR* UFloatProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Po
 	if ( !ValidateImportFlags(PortFlags,ErrorText) )
 		return NULL;
 
+#if UE3_RETAIL_TD
+	// Decimal conversion canonicalizes NaNs and erases a shipped property's payload.
+	if (!appStrnicmp(Buffer, TEXT("FloatBits:"), 10))
+	{
+		DWORD Bits = 0;
+		for (INT I = 10; I < 18; ++I)
+		{
+			const TCHAR C = Buffer[I];
+			if (!((C >= '0' && C <= '9') || (C >= 'a' && C <= 'f') || (C >= 'A' && C <= 'F')))
+				return NULL;
+			Bits = (Bits << 4) | ParseHexDigit(C);
+		}
+		appMemcpy(Data, &Bits, sizeof(Bits));
+		return Buffer + 18;
+	}
+#endif
 #if _WINDOWS && !CONSOLE
 	// Consume exactly the value the native formatter emitted, including
 	// non-finite values and exponents in imported numeric properties.
