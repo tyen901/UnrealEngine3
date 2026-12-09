@@ -1491,14 +1491,11 @@ private:
 #endif
 
 template<class FReadPixel>
-void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat Format, TArray<BYTE>& Encoded)
+void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat Format, BYTE* Output)
 {
 	const INT BlocksX = (SizeX + BlockSide - 1) / BlockSide;
 	const INT BlocksY = (SizeY + BlockSide - 1) / BlockSide;
 	const INT BlockBytes = Format == PF_DXT1 ? ColorBlockBytes : AlphaBlockBytes + ColorBlockBytes;
-	Encoded.Empty(BlocksX * BlocksY * BlockBytes);
-	Encoded.Add(BlocksX * BlocksY * BlockBytes);
-	BYTE* Output = Encoded.GetData();
 	const auto EncodeBlockRow = [&](INT BlockY)
 	{
 		const INT Y = BlockY * BlockSide;
@@ -1575,8 +1572,8 @@ void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat F
 }
 }
 
-void UE3::RetailTextureCompression::EncodeDxtMip(const FColor* Pixels, INT SizeX, INT SizeY,
-	EPixelFormat Format, TArray<BYTE>& Encoded)
+void UE3::RetailTextureCompression::EncodeTextureMip(UTexture2D& Texture, const FColor* Pixels,
+	INT SizeX, INT SizeY, EPixelFormat Format)
 {
 	const auto IsDxtExtent = [](INT Extent)
 	{
@@ -1584,19 +1581,25 @@ void UE3::RetailTextureCompression::EncodeDxtMip(const FColor* Pixels, INT SizeX
 	};
 	check(IsDxtExtent(SizeX) && IsDxtExtent(SizeY));
 	check(Format == PF_DXT1 || Format == PF_DXT3 || Format == PF_DXT5);
+	FTexture2DMipMap& Mip = *new(Texture.Mips) FTexture2DMipMap;
+	Mip.SizeX = Max(BlockSide, SizeX);
+	Mip.SizeY = Max(BlockSide, SizeY);
+	Mip.Data.Lock(LOCK_READ_WRITE);
+	BYTE* Dest = static_cast<BYTE*>(Mip.Data.Realloc(CalculateImageBytes(Align(SizeX, BlockSide), Align(SizeY, BlockSide), 0, Format)));
 	EncodeDxtSurface([Pixels](INT Index)
 	{
 		const FColor& Pixel = Pixels[Index];
 		constexpr FLOAT ByteMaximum = 255.0f;
 		return FLinearColor(FLOAT(Pixel.R) / ByteMaximum, FLOAT(Pixel.G) / ByteMaximum,
 			FLOAT(Pixel.B) / ByteMaximum, FLOAT(Pixel.A) / ByteMaximum);
-	}, SizeX, SizeY, Format, Encoded);
+	}, SizeX, SizeY, Format, Dest);
+	Mip.Data.Unlock();
 }
 
 void UE3::RetailTextureCompression::EncodeLinearDxt5Mip(const FLinearColor* Pixels,
-	INT SizeX, INT SizeY, TArray<BYTE>& Encoded)
+	INT SizeX, INT SizeY, BYTE* Dest)
 {
 	check(SizeX % BlockSide == 0 && SizeY % BlockSide == 0 && SizeX > 0 && SizeY > 0);
-	EncodeDxtSurface([Pixels](INT Index) { return Pixels[Index]; }, SizeX, SizeY, PF_DXT5, Encoded);
+	EncodeDxtSurface([Pixels](INT Index) { return Pixels[Index]; }, SizeX, SizeY, PF_DXT5, Dest);
 }
 #endif

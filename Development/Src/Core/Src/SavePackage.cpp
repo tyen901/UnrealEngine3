@@ -1578,13 +1578,16 @@ struct FPackageExportTagger
 			}
 		}
 
-		// Serialize objects to tag them as RF_TagExp.
-		for( FObjectIterator It; It; ++It )
+		if (TopLevelFlags)
 		{
-			UObject* Obj = *It;
-			if( Obj->HasAnyFlags(TopLevelFlags) && Obj->IsIn(Outer) )
+			// Serialize objects to tag them as RF_TagExp.
+			for( FObjectIterator It; It; ++It )
 			{
-				ExportTagger.ProcessBaseObject(Obj);
+				UObject* Obj = *It;
+				if( Obj->HasAnyFlags(TopLevelFlags) && Obj->IsIn(Outer) )
+				{
+					ExportTagger.ProcessBaseObject(Obj);
+				}
 			}
 		}
 
@@ -2310,7 +2313,8 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 					}
 
 					// add the list of dependencies to the dependency map
-					ObjectDependencies.Set(*It, ImportTagger.Dependencies);
+					if (!GIsCooking)
+						Exchange(ObjectDependencies.FindOrAdd(Obj), ImportTagger.Dependencies);
 				}
 			}
 
@@ -2624,77 +2628,9 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
 
 			// Sort exports for seek-free loading.
-			FObjectExportSeekFreeSorter SeekFreeSorter;
-			SeekFreeSorter.SortExports( Linker, Conform );
+			FObjectExportSeekFreeSorter().SortExports(Linker, Conform);
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
-
-			// Pre-size depends map.
-			Linker->DependsMap.AddZeroed( Linker->ExportMap.Num() );
-
-			// track import and export object linker index
-			TMap<UObject*, INT> ImportToIndexMap;
-			TMap<UObject*, INT> ExportToIndexMap;
-			for (INT ImpIndex = 0; ImpIndex < Linker->ImportMap.Num(); ImpIndex++)
-			{
-				ImportToIndexMap.Set(Linker->ImportMap(ImpIndex).XObject, -(ImpIndex + 1));
-			}
-
-			for (INT ExpIndex = 0; ExpIndex < Linker->ExportMap.Num(); ExpIndex++)
-			{
-				ExportToIndexMap.Set(Linker->ExportMap(ExpIndex)._Object, ExpIndex + 1);
-			}
-
-			// go back over the (now sorted) exports and fill out the DependsMap
-			for (INT ExpIndex = 0; ExpIndex < Linker->ExportMap.Num(); ExpIndex++)
-			{
-				UObject* Object = Linker->ExportMap(ExpIndex)._Object;
-				// sorting while conforming can create NULL export map entries, so skip those depends map
-				if (Object == NULL)
-				{
-					warnf(NAME_Log, TEXT("Object is missing for an export, unable to save dependency map. Most likely this is caused my conforming against a package that is missing this object. See log for more info"));
-					continue;
-				}
-
-				// add a dependency map entry also
-				TArray<INT>& DependIndices = Linker->DependsMap(ExpIndex);
-
-				// for now, we don't save out any dependencies in cooked packages, but we do add an entry to the DependsMap
-				// to keep the assertion that ExportMap.Num() == DependsMap.Num()
-				if ( !GIsCooking && Object != NULL )
-				{
-					// find all the objects needed by this export
-					TArray<UObject*>* SrcDepends = ObjectDependencies.Find(Object);
-					checkf(SrcDepends,TEXT("Couldn't find dependency map for %s"), *Object->GetFullName());
-
-					// go through each object and...
-					for (INT DependIndex = 0; DependIndex < SrcDepends->Num(); DependIndex++)
-					{
-						UObject* DependentObject = (*SrcDepends)(DependIndex);
-
-						INT DependencyIndex = 0;
-
-						// if the dependency is in the same pacakge, we need to save an index into our ExportMap
-						if (DependentObject->GetOutermost() == Linker->LinkerRoot)
-						{
-							// ... find the associated ExportIndex
-							DependencyIndex = ExportToIndexMap.FindRef(DependentObject);
-						}
-						// otherwise we need to save an index into the ImportMap
-						else
-						{
-							// ... find the associated ImportIndex
-							DependencyIndex = ImportToIndexMap.FindRef(DependentObject);
-						}
-					
-						// if we didn't find it (FindRef returns 0 on failure, which is good in this case), then we are in trouble, something went wrong somewhere
-						checkf(DependencyIndex != 0, TEXT("Failed to find dependency index for %s (%s)"), *DependentObject->GetFullName(), *Object->GetFullName());
-
-						// add the import as an import for this export
-						DependIndices.AddItem(DependencyIndex);
-					}
-				}
-			}
 
 			// now update the ExportGuids array (we don't remove anything from the map, because we can't 
 			// know if there are unloaded levels that need the entries)
@@ -2753,6 +2689,51 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			}
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
+
+			Linker->DependsMap.AddZeroed(Linker->ExportMap.Num());
+			for (INT ExpIndex = 0; ExpIndex < Linker->ExportMap.Num(); ExpIndex++)
+			{
+				UObject* Object = Linker->ExportMap(ExpIndex)._Object;
+				// sorting while conforming can create NULL export map entries, so skip those depends map
+				if (Object == NULL)
+				{
+					warnf(NAME_Log, TEXT("Object is missing for an export, unable to save dependency map. Most likely this is caused my conforming against a package that is missing this object. See log for more info"));
+					continue;
+				}
+
+				// add a dependency map entry also
+				TArray<INT>& DependIndices = Linker->DependsMap(ExpIndex);
+
+				// for now, we don't save out any dependencies in cooked packages, but we do add an entry to the DependsMap
+				// to keep the assertion that ExportMap.Num() == DependsMap.Num()
+				if (!GIsCooking)
+				{
+					// find all the objects needed by this export
+					TArray<UObject*>* SrcDepends = ObjectDependencies.Find(Object);
+					checkf(SrcDepends,TEXT("Couldn't find dependency map for %s"), *Object->GetFullName());
+
+					// go through each object and...
+					for (INT DependIndex = 0; DependIndex < SrcDepends->Num(); DependIndex++)
+					{
+						UObject* DependentObject = (*SrcDepends)(DependIndex);
+
+						const INT ObjectIndex = DependentObject->GetIndex();
+						const INT SignedIndex = Linker->ObjectIndices.IsValidIndex(ObjectIndex) ? Linker->MapObject(DependentObject) : 0;
+						// Preserve the dependency table's original partition: local exports
+						// are positive and dependencies outside this package are imports.
+						const INT DependencyIndex = DependentObject->GetOutermost() == Linker->LinkerRoot
+							? Max(SignedIndex, 0) : Min(SignedIndex, 0);
+
+						// if we didn't find it (FindRef returns 0 on failure, which is good in this case), then we are in trouble, something went wrong somewhere
+						checkf(DependencyIndex != 0, TEXT("Failed to find dependency index for %s (%s)"), *DependentObject->GetFullName(), *Object->GetFullName());
+
+						// add the import as an import for this export
+						DependIndices.AddItem(DependencyIndex);
+					}
+				}
+			}
+
+			ObjectDependencies.Empty();
 
 			if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP )
 			{

@@ -7,7 +7,6 @@
 
 
 #if UE3_RETAIL_NATIVE_LOOKUP
-#include "RetailTextureMip.h"
 namespace
 {
 	constexpr FLOAT TextureGamma = 2.2f;
@@ -236,10 +235,8 @@ namespace UE3::RetailTextureCompression
 
 		AppendDdsBytes(Output, &Magic, sizeof(Magic));
 		AppendDdsBytes(Output, &Header, sizeof(Header));
-		TArray<BYTE> Encoded;
-		EncodeLinearDxt5Mip(Pixels, SizeX, SizeY, Encoded);
-		check(Encoded.Num() == LinearSize);
-		AppendDdsBytes(Output, Encoded.GetData(), Encoded.Num());
+		const INT Payload = Output.Add(LinearSize);
+		EncodeLinearDxt5Mip(Pixels, SizeX, SizeY, Output.GetData() + Payload);
 	}
 }
 #endif

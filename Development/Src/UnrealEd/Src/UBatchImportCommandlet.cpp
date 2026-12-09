@@ -34,24 +34,6 @@ struct FPackageImport
 	UPackage* Package;
 };
 
-UBOOL AddJob(TArray<FPackageImport>& Jobs, const FString& Input, const FString& Source, const FString& Physical = FString())
-{
-	if (!Input.Len() || !Source.Len())
-		return FALSE;
-	FPackageImport& Job = *new(Jobs) FPackageImport;
-	Job.Input = *Input;
-	Job.Source = *Source;
-	Job.Output = *(Physical.Len() ? Physical : Source);
-	if (Job.Source.GetCleanFilename() != Job.Output.GetCleanFilename())
-	{
-		warnf(NAME_Error, TEXT("Staged path changes package identity: %s -> %s"), *Job.Source, *Job.Output);
-		return FALSE;
-	}
-	Job.Package = NULL;
-	const FString Dir = Job.Output.GetPath();
-	return !Dir.Len() || GFileManager->MakeDirectory(*Dir, TRUE);
-}
-
 UBOOL ReadPackageBody(const FPackageImport& Job, FString& Text, const TCHAR*& Body)
 {
 	FString Header;
@@ -189,7 +171,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 		Cubes(I)->PostEditImport();
 		Cubes(I)->PostEditChange();
 	}
-	TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), Job.Output != Job.Source);
+	TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), TRUE);
 	return Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }
 }
@@ -198,36 +180,28 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 {
 	FScopedAuthoringMaterialResources AuthorResources;
 	TArray<FPackageImport> Jobs;
-	const TCHAR* Cursor = *Params;
-	FString First;
-	if (!ParseToken(Cursor, First, FALSE))
+	const TCHAR* Arg = *Params;
+	FString Batch, Lines, Line;
+	const FString Prefix(TEXT("-PackageBatch="));
+	if (!ParseToken(Arg, Batch, FALSE) || !Batch.StartsWith(Prefix) ||
+		!appLoadFileToString(Lines, *Batch.Mid(Prefix.Len()).TrimQuotes()))
+	{
+		warnf(NAME_Error, TEXT("BatchImport requires -PackageBatch=<TSV file>"));
 		return 1;
-	const FString BatchPrefix(TEXT("-PackageBatch="));
-	if (First.StartsWith(BatchPrefix))
-	{
-		FString Lines, Line;
-		if (!appLoadFileToString(Lines, *First.Mid(BatchPrefix.Len()).TrimQuotes()))
-			return 1;
-		const TCHAR* Cursor = *Lines;
-		while (ParseLine(&Cursor, Line, TRUE))
-		{
-			if (!Line.Len()) continue;
-			FString Input, Paths, Source, Physical;
-			if (!Line.Split(TEXT("\t"), &Input, &Paths))
-				return 1;
-			if (!Paths.Split(TEXT("\t"), &Source, &Physical))
-				Source = Paths;
-			else if (!Physical.Len() || Physical.InStr(TEXT("\t")) != INDEX_NONE)
-				return 1;
-			if (!AddJob(Jobs, Input, Source, Physical)) return 1;
-		}
 	}
-	else
+	const TCHAR* Cursor = *Lines;
+	while (ParseLine(&Cursor, Line, TRUE))
 	{
-		FString Output;
-		if (!ParseToken(Cursor, Output, FALSE) || !AddJob(Jobs, First, Output))
+		if (!Line.Len()) continue;
+		FPackageImport& Job = *new(Jobs) FPackageImport;
+		Job.Package = NULL;
+		FString Paths;
+		if (!Line.Split(TEXT("\t"), &Job.Input, &Paths) || !Paths.Split(TEXT("\t"), &Job.Source, &Job.Output)
+			|| !Job.Input.Len() || !Job.Source.Len() || !Job.Output.Len() || Job.Output.InStr(TEXT("\t")) != INDEX_NONE
+			|| Job.Source.GetCleanFilename() != Job.Output.GetCleanFilename()
+			|| appConvertRelativePathToFull(Job.Source) == appConvertRelativePathToFull(Job.Output))
 		{
-			warnf(NAME_Error, TEXT("Usage: BatchImport <text> <output> or -PackageBatch=<TSV file>"));
+			warnf(NAME_Error, TEXT("Expected text source, canonical package and separate staged output: %s"), *Line);
 			return 1;
 		}
 	}
@@ -310,14 +284,12 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	TMap<UPackage*, TArray<UObject*> > Roots;
 	for (INT I = 0; I < Imported.Num(); ++I)
 		Roots.FindOrAdd(Imported(I)->GetOutermost()).AddItem(Imported(I));
+	TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), TRUE);
 	for (TMap<FString,FPackageImport*>::TIterator It(Outputs); It; ++It)
 	{
 		const FPackageImport& Job = *It.Value();
-		const UBOOL bStaged = Job.Output != Job.Source;
-		TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), bStaged);
 		TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), Roots.Find(Job.Package));
 		if (!SavePackage(Job.Package, NULL, 0, *Job.Output, GWarn)) return 1;
-		if (!bStaged) GPackageFileCache->CachePackage(*Job.Output, TRUE, FALSE);
 		warnf(TEXT("Saved editable package %s"), *Job.Output);
 	}
 	return 0;

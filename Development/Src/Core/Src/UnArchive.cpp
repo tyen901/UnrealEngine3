@@ -2350,25 +2350,13 @@ FArchive& FArchiveSaveTagImports::operator<<( UObject*& Obj )
 	{
 		if( !Obj->HasAnyFlags(RF_Transient) || Obj->HasAllFlags(RF_Native) )
 		{
-			// remember it as a dependency, unless it's a top level pacakge or native
-			UBOOL bIsTopLevelPackage = Obj->GetOuter() == NULL && Obj->IsA(UPackage::StaticClass());
-			UBOOL bIsNative = Obj->HasAnyFlags(RF_Native);
-			UObject* Outer = Obj->GetOuter();
-			
-			// go up looking for native classes
-			while (!bIsNative && Outer)
+			if (!GIsCooking)
 			{
-				if (Outer->IsA(UClass::StaticClass()) && Outer->HasAnyFlags(RF_Native))
-				{
-					bIsNative = true;
-				}
-				Outer = Outer->GetOuter();
-			}
-
-			// only add valid objects
-			if (!bIsTopLevelPackage && !bIsNative)
-			{
-				Dependencies.AddUniqueItem(Obj);
+				UBOOL Native = Obj->HasAnyFlags(RF_Native);
+				for (UObject* Outer = Obj->GetOuter(); Outer && !Native; Outer = Outer->GetOuter())
+					Native = Outer->IsA(UClass::StaticClass()) && Outer->HasAnyFlags(RF_Native);
+				if (!Native && (Obj->GetOuter() || !Obj->IsA(UPackage::StaticClass())))
+					Dependencies.AddUniqueItem(Obj);
 			}
 
 			if( !Obj->HasAnyFlags(RF_TagExp) )

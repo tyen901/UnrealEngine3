@@ -5,9 +5,6 @@
 
 #include "EnginePrivate.h"
 #include "EngineMeshClasses.h"
-#if UE3_RETAIL_TD
-#include "RetailTextureMip.h"
-#endif
 
 FLightmassDebugOptions GLightmassDebugOptions;
 
@@ -918,8 +915,11 @@ void FLightMapPendingTexture::StartEncoding()
 				const FLOAT* Scale = Allocation.Scale[CoefficientIndex];
 				Allocation.LightMap->ScaleVectors[CoefficientIndex] = FVector4(Scale[0], Scale[1], Scale[2], 1.f);
 			}
-			const FColor White(255, 255, 255, 255);
-			UE3::RetailTextureCompression::StoreTextureMip(*Texture, 1, 1, &White, sizeof(White));
+			FTexture2DMipMap& Mip = *new(Texture->Mips) FTexture2DMipMap;
+			Mip.SizeX = Mip.SizeY = 1;
+			Mip.Data.Lock(LOCK_READ_WRITE);
+			*static_cast<FColor*>(Mip.Data.Realloc(sizeof(FColor))) = FColor(255, 255, 255, 255);
+			Mip.Data.Unlock();
 			Texture->UpdateResource();
 			continue;
 		}

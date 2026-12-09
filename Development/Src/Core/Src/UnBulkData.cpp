@@ -700,13 +700,22 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 			// Regular serialization.
 			else
 			{
-				// In a staged save this file reader still owns the original generation.
-				// Only discard allocations made here; previously resident or edited
-				// payloads may already have a different representation from the archive.
-				const UBOOL bTemporaryRead = UE3::Package::SavingUnpublishedPackage() &&
-					Ar.IsFinalPackageSave() && AttachedAr && !BulkData && ShouldFreeOnEmpty() &&
-					!bOnlySerializePayload && !(BulkDataFlags & (BULKDATA_SingleUse | BULKDATA_Unused));
-				MakeSureBulkDataIsLoaded();
+				// The attached source owns unchanged lazy data. This writer borrows a
+				// temporary decode; it does not make the UObject resident.
+				TArray<BYTE> ReadBuffer;
+				void* Data = BulkData;
+				if (UE3::Package::SavingUnpublishedPackage() && Ar.IsFinalPackageSave() && AttachedAr && !Data &&
+					ShouldFreeOnEmpty() && !bOnlySerializePayload && !(BulkDataFlags & (BULKDATA_SingleUse | BULKDATA_Unused)))
+				{
+					ReadBuffer.Add(GetBulkDataSize());
+					Data = ReadBuffer.GetData();
+					if (ReadBuffer.Num()) LoadDataIntoMemory(Data);
+				}
+				else
+				{
+					MakeSureBulkDataIsLoaded();
+					Data = BulkData;
+				}
 
 				// Keep track of last saved values.
 				SavedBulkDataFlags	= BulkDataFlags;
@@ -733,7 +742,7 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 				// Keep track of bulk data start and end position so we can calculate the size on disk.
 				INT SavedBulkDataStartPos = Ar.Tell();
 				// Serialize bulk data.
-				SerializeBulkData( Ar, BulkData );
+				SerializeBulkData( Ar, Data );
 				INT SavedBulkDataEndPos = Ar.Tell();
 
 				// Calculate size of bulk data on disk and offset in file. The former might be different 
@@ -755,11 +764,6 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 					// Seek to the end of written data so we don't clobber any data in subsequent write 
 					// operations
 					Ar.Seek( SavedBulkDataEndPos );
-				}
-				if (bTemporaryRead)
-				{
-					appFree(BulkData);
-					BulkData = NULL;
 				}
 			}
 		}
