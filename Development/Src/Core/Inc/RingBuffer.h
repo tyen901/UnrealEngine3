@@ -21,6 +21,7 @@ public:
 	 * @param InAlignment - Alignment of each allocation unit (in bytes)
 	 */
 	FRingBuffer(UINT BufferSize,UINT InAlignment = 1);
+	~FRingBuffer();
 
 	/**
 	 * A reference to an allocated chunk of the ring buffer.

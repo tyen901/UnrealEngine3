@@ -10,10 +10,16 @@
 FRingBuffer::FRingBuffer(UINT BufferSize, UINT InAlignment)
 :	DataWrittenEvent(NULL)
 {
-	Data = new BYTE[appRoundUpToPowerOfTwo(BufferSize)];
-	DataEnd = Data + BufferSize;
 	Alignment = appRoundUpToPowerOfTwo(InAlignment);
+	// The ring aligns every command stride; its base must have the same alignment.
+	Data = static_cast<BYTE*>(::operator new[](BufferSize, std::align_val_t(Alignment)));
+	DataEnd = Data + BufferSize;
 	ReadPointer = WritePointer = Data;
+}
+
+FRingBuffer::~FRingBuffer()
+{
+	::operator delete[](Data, std::align_val_t(Alignment));
 }
 
 FRingBuffer::AllocationContext::AllocationContext(FRingBuffer& InRingBuffer,UINT InAllocationSize)
