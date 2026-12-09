@@ -505,6 +505,18 @@ void UShaderCache::AddMaterialShaderMap(FMaterialShaderMap* InMaterialShaderMap)
 	bDirty = TRUE;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UShaderCache::IncludeCookedMaterialShaderMap(FMaterialShaderMap* ShaderMap)
+{
+	check(ShaderMap && ShaderMap->GetShaderPlatform() == (EShaderPlatform)Platform);
+	const TRefCountPtr<FMaterialShaderMap>* Existing = MaterialShaderMap.Find(ShaderMap->GetMaterialId());
+	if (!Existing || *Existing != ShaderMap)
+	{
+		AddMaterialShaderMap(ShaderMap);
+	}
+}
+#endif
+
 void UShaderCache::FinishDestroy()
 {
 	for( INT TypeIndex=0; TypeIndex<SC_NumShaderCacheTypes; TypeIndex++ )
@@ -1151,6 +1163,15 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 				GPackageFileCache->CachePackage(*Filename, TRUE, FALSE);
 			}
 		}
+		else if (GIsCooking && GCookingTarget == UE3::PLATFORM_Windows)
+		{
+			// These caches are derived products. A fresh cook must not seed from the
+			// editable CacheObject (the text interchange contains no compiled maps).
+			FString CookedDirectory;
+			appGetCookedContentPath(UE3::PLATFORM_Windows, CookedDirectory);
+			Filename = CookedDirectory * PackageName;
+			bFoundCache = GFileManager->FileSize(*Filename) > 0;
+		}
 		else
 		{
 			bFoundCache = GPackageFileCache->FindPackageFile(*PackageName, NULL, Filename);
@@ -1257,7 +1278,13 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 			ULinkerLoad* Linker = ShaderCacheRef->GetLinker();
 			
 			Linker->Preload(ShaderCacheRef);
-
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (GIsCooking && ShaderCacheRef->GetShaderPlatform() != Platform)
+			{
+				appErrorf(TEXT("Shader cache %s contains %s, expected %s"), *Filename,
+					ShaderPlatformToText(ShaderCacheRef->GetShaderPlatform()), ShaderPlatformToText(Platform));
+			}
+#endif
 
 			// Make sure we don't hold onto huge decompression buffers via a FArchiveAsync object
 			if ((Linker->Loader != NULL) && !GUseSeekFreeLoading)
@@ -1798,7 +1825,9 @@ UBOOL SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheF
 				SaveFlags = SAVE_None;
 			}
 #endif
-			if (!UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *Filename, GWarn, NULL, FALSE, TRUE, SaveFlags))
+			const FString Parent = FFilename(Filename).GetPath();
+			if ((Parent.Len() && !GFileManager->MakeDirectory(*Parent, TRUE)) ||
+				!UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *Filename, GWarn, NULL, FALSE, TRUE, SaveFlags))
 			{
 				warnf(NAME_Error, TEXT("Could not save shader cache %s"), *Filename);
 				return FALSE;
@@ -1833,6 +1862,49 @@ UBOOL SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheF
 /**
  * Saves all local shader caches.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL SaveCookedReferenceShaderCache(EShaderPlatform Platform, const FString& Filename, UBOOL bRequireMaterialMaps)
+{
+	VerifyGlobalShaders(Platform);
+	UShaderCache* Local = GetLocalShaderCache(Platform);
+	UShaderCache* Reference = GetReferenceShaderCache(Platform);
+	if (!Local || Local->GetShaderPlatform() != Platform)
+	{
+		warnf(NAME_Error, TEXT("Missing native cook cache for %s"), ShaderPlatformToText(Platform));
+		return FALSE;
+	}
+	if (Reference && Reference->GetShaderPlatform() == Platform && (!bRequireMaterialMaps || !Reference->IsEmpty())
+		&& !Local->IsDirty() && !Reference->IsDirty())
+	{
+		// Working and released caches are written by this cook. A resumed/locale
+		// pass with no new shader work must not serialize the whole cache again.
+		const DOUBLE TargetTime = GFileManager->GetFileTimestamp(*Filename);
+		const DOUBLE SourceTime = GFileManager->GetFileTimestamp(*GetLocalShaderCacheFilename(Platform));
+		if (TargetTime >= 0 && SourceTime >= 0 && TargetTime > SourceTime) return TRUE;
+	}
+	if (!Reference)
+	{
+		const FString Name = FFilename(GetReferenceShaderCacheFilename(Platform)).GetBaseFilename();
+		UPackage* Package = UObject::CreatePackage(NULL, *Name);
+		Reference = new(Package, TEXT("CacheObject"), RF_Public | RF_Standalone) UShaderCache(Platform);
+		Reference->AddToRoot();
+		GShaderCaches[SC_Reference][Platform] = Reference;
+	}
+	if (Reference->GetShaderPlatform() != Platform || (Reference != Local && !Reference->Merge(Local))
+		|| (bRequireMaterialMaps && Reference->IsEmpty()))
+	{
+		warnf(NAME_Error, TEXT("Cannot merge reference shader cache for %s"), ShaderPlatformToText(Platform));
+		return FALSE;
+	}
+	// Retail serializes the verified global map, platform CRCs and all material
+	// maps in this CacheObject. A separate GlobalShaderCache binary is not part of v536.
+	UPackage* Package = Reference->GetOutermost();
+	Package->PackageFlags |= PKG_ServerSideOnly;
+	return GFileManager->MakeDirectory(*FFilename(Filename).GetPath(), TRUE) &&
+		UObject::SavePackage(Package, Reference, 0, *Filename, GWarn);
+}
+#endif
+
 UBOOL SaveLocalShaderCaches()
 {
 	UBOOL bSaved = TRUE;
@@ -1923,7 +1995,15 @@ FString GetLocalShaderCacheFilename( EShaderPlatform Platform )
 {
 #if UE3_RETAIL_TD
 	FString Directory;
-	appGetCookedContentPath(UE3::PLATFORM_Windows, Directory);
+	if (GIsCooking && GCookingTarget == UE3::PLATFORM_Windows)
+	{
+		// Locals are incremental compiler scratch, not shipped cooked products.
+		Directory = appGameDir() + TEXT("ShaderCache");
+	}
+	else
+	{
+		appGetCookedContentPath(UE3::PLATFORM_Windows, Directory);
+	}
 	return Directory * FString::Printf(TEXT("LocalShaderCache-%s.upk"), ShaderPlatformToText(Platform));
 #else
 	return GetShaderCacheFilename(TEXT("LocalShaderCache"), TEXT("upk"), Platform);

@@ -234,6 +234,10 @@ public:
 	virtual void Serialize(FArchive& Ar);
 
 	// Accessors.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	EShaderPlatform GetShaderPlatform() const { return (EShaderPlatform)Platform; }
+	void IncludeCookedMaterialShaderMap(FMaterialShaderMap* ShaderMap);
+#endif
 	UBOOL IsDirty() const 
 	{ 
 		return bDirty; 
@@ -350,6 +354,9 @@ extern FShaderCache* GetGlobalShaderCache( EShaderPlatform Platform );
 extern UBOOL SaveLocalShaderCache( EShaderPlatform Platform, const TCHAR* OverrideCacheFilename=NULL );
 
 /** Saves all local shader caches. */
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern UBOOL SaveCookedReferenceShaderCache(EShaderPlatform Platform, const FString& Filename, UBOOL bRequireMaterialMaps);
+#endif
 extern UBOOL SaveLocalShaderCaches();
 
 /** @return The filename for the local shader cache file on the specified platform. */

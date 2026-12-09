@@ -7,6 +7,7 @@
 #include "EngineParticleClasses.h"
 #include "EngineSoundClasses.h"
 #include "EngineTextureClasses.h"
+#include "RetailShaderArchive.h"
 #include "ShaderCache.h"
 #include "UnCodecs.h"
 #include "UnConsoleTools.h"
@@ -413,6 +414,75 @@ void FCookPackageAssets::CookMovieTexture(UTextureMovie& Texture) const
 	}
 }
 
+namespace
+{
+void IncludePCShaderMap(UObject& Owner, FMaterial* Resource, EShaderPlatform Platform)
+{
+	FMaterialShaderMap* Map = Resource ? Resource->GetShaderMap() : NULL;
+	if (!Map || Map->GetShaderPlatform() != Platform || !Map->IsCompilationFinalized()
+		|| !Map->CompiledSuccessfully() || !Map->IsComplete(Resource, TRUE))
+	{
+		if (Resource)
+		{
+			const TArray<FString>& Errors = Resource->GetCompileErrors();
+			for (INT Index = 0; Index < Errors.Num(); ++Index)
+			{
+				warnf(NAME_Error, TEXT("%s"), *Errors(Index));
+			}
+		}
+		appErrorf(TEXT("Missing cooked material shader map for %s on %s"),
+			*Owner.GetPathName(), ShaderPlatformToText(Platform));
+		return;
+	}
+	GetLocalShaderCache(Platform)->IncludeCookedMaterialShaderMap(Map);
+}
+
+void PreparePCMaterialShaders(UObject& Object)
+{
+	if (Object.IsTemplate()) return;
+	if (UMaterial* Material = Cast<UMaterial>(&Object))
+	{
+		// PC base resources render on SM3. Static permutations, including instances
+		// with empty override arrays, are authored on all three retail PC profiles.
+		const EShaderPlatform Platform = SP_PCD3D_SM3;
+		FMaterialResource* Resource = Material->GetMaterialResource(RetailMaterialResourceSlot(Platform));
+		if (Resource && (!Resource->GetShaderMap() || Resource->GetShaderMap()->GetShaderPlatform() != Platform))
+		{
+			Resource->InitShaderMap(Platform, RetailMaterialResourceSlot(Platform));
+		}
+		IncludePCShaderMap(Object, Resource, Platform);
+	}
+	else if (UMaterialInstance* Instance = Cast<UMaterialInstance>(&Object))
+	{
+		if (!Instance->bHasStaticPermutationResource) return;
+		for (EShaderPlatform Platform : UE3::RetailShaderArchive::PCProfiles)
+		{
+			const EMaterialShaderQuality Slot = RetailMaterialResourceSlot(Platform);
+			FMaterialResource* Resource = Instance->GetMaterialResource(Slot);
+			if (!Resource || !Resource->GetShaderMap() || Resource->GetShaderMap()->GetShaderPlatform() != Platform)
+			{
+				Instance->CacheResourceShaders(Platform, FALSE, FALSE, FALSE);
+				Resource = Instance->GetMaterialResource(Slot);
+			}
+			IncludePCShaderMap(Object, Resource, Platform);
+		}
+	}
+	else if (ATerrain* Terrain = Cast<ATerrain>(&Object))
+	{
+		const EShaderPlatform Platform = SP_PCD3D_SM3;
+		const TArray<FTerrainMaterialResource*> Resources(Terrain->GetCachedTerrainMaterials(Platform));
+		for (INT Index = 0; Index < Resources.Num(); ++Index)
+		{
+			if (FTerrainMaterialResource* Resource = Resources(Index))
+			{
+				Resource->InitShaderMap(Platform, RetailMaterialResourceSlot(Platform));
+				IncludePCShaderMap(Object, Resource, Platform);
+			}
+		}
+	}
+}
+}
+
 void FCookPackageAssets::PrepareForSaving(UPackage& Package, UObject& Object, UBOOL bSeekFree,
 	UBOOL bTextureOnly, UShaderCache* ShaderCache)
 {
@@ -421,15 +491,19 @@ void FCookPackageAssets::PrepareForSaving(UPackage& Package, UObject& Object, UB
 		PrepareTextureForSaving(Package, *Texture, bSeekFree, bTextureOnly);
 	}
 
-	if (ATerrain* Terrain = Cast<ATerrain>(&Object))
+	if (Options.Platform == PLATFORM_Windows)
+	{
+		PreparePCMaterialShaders(Object);
+	}
+	else if (ATerrain* Terrain = Cast<ATerrain>(&Object))
 	{
 		CompileTerrainShaders(*Terrain, ShaderCache);
 	}
-	if (UMaterial* Material = Cast<UMaterial>(&Object))
+	else if (UMaterial* Material = Cast<UMaterial>(&Object))
 	{
 		CompileMaterialShaders(*Material, ShaderCache);
 	}
-	if (UMaterialInstance* Instance = Cast<UMaterialInstance>(&Object))
+	else if (UMaterialInstance* Instance = Cast<UMaterialInstance>(&Object))
 	{
 		CompileMaterialInstanceShaders(*Instance, ShaderCache);
 	}

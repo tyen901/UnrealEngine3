@@ -10,6 +10,9 @@ inline constexpr EShaderPlatform Platforms[] = {
 	SP_PCD3D_SM3, SP_PS3, SP_XBOXD3D, SP_PCD3D_SM2, SP_PCD3D_SM4
 };
 
+// Compile the shared high material slot for SM3 last: SM4 uses the same resource.
+inline constexpr EShaderPlatform PCProfiles[] = { SP_PCD3D_SM2, SP_PCD3D_SM4, SP_PCD3D_SM3 };
+
 inline constexpr EShaderFrequency Frequencies[] = {
 	SF_Vertex, SF_Pixel
 };

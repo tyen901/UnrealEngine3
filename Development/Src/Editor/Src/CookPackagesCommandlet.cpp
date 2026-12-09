@@ -6,6 +6,7 @@
 #include "UnNet.h"
 #include "ScopedPointer.h"
 #include "SystemSettings.h"
+#include "RetailShaderArchive.h"
 #include "ShaderCache.h"
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/CookPackagesMain.h"
@@ -193,6 +194,21 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 	if (bSucceeded && !Options.bMergeJobs)
 	{
 		bSucceeded = GuidCache->SaveToDisk(FALSE) && Data->SaveToDisk();
+	}
+	if (bSucceeded && !Options.bCookUserMod)
+	{
+		for (EShaderPlatform Platform : UE3::RetailShaderArchive::PCProfiles)
+		{
+			const FFilename Basename(GetReferenceShaderCacheFilename(Platform));
+			const FString* Physical = Options.ProductPaths.Find(FName(*Basename.GetBaseFilename()));
+			const FString Filename = Options.CookedOutputDirectory * (Physical ? *Physical : FString(Basename));
+			if (!SaveCookedReferenceShaderCache(Platform, Filename, Options.bCookAllMaps && !Options.bDistributed && Options.ProductPaths.Num()))
+			{
+				warnf(NAME_Error, TEXT("Failed to publish %s"), *Filename);
+				bSucceeded = FALSE;
+				break;
+			}
+		}
 	}
 	bSucceeded = SaveLocalShaderCaches() && bSucceeded;
 	GuidCache->RemoveFromRoot();

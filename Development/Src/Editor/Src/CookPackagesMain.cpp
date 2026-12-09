@@ -355,10 +355,6 @@ UBOOL FCookPackagesMain::CookPackages(const FCookPackagesOptions& Options, UGuid
 	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
 	{
 		CollectCookerGarbage();
-		if (!SaveLocalShaderCaches())
-		{
-			return FALSE;
-		}
 		if (PackageIndex == Plan.FirstMultiplayerMapPackage &&
 			!CookMultiplayerSounds(Options, Assets, CookerData, TextureCache))
 		{
@@ -776,6 +772,11 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
 {
 	UPackage& Package = *Work.Package;
+	// Persist shader work before this package can be considered current on resume.
+	if (!SaveLocalShaderCaches())
+	{
+		return ECookPackageWrite::Failed;
+	}
 	const TCHAR* Filename = *Work.DestinationFilename;
 	if (Work.bNeverCompress)
 	{
