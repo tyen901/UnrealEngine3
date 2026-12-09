@@ -853,7 +853,7 @@ void InitializePrivateStaticClass( class UClass* TClass_Super_StaticClass, class
 	UClass* TClass::GetPrivateStaticClass##TClass( const TCHAR* Package ) \
 	{ \
 		UClass* ReturnClass; \
-		ReturnClass = ::new UClass \
+		ReturnClass = new( (EInternal*)appMalloc(sizeof(UClass)) ) UClass \
 		( \
 			EC_StaticConstructor, \
 			sizeof(TClass), \
