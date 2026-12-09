@@ -131,16 +131,18 @@ wxAppConsole* CreateDesktopWxApp()
 }
 
 #if UE3_WITH_DESKTOP_EDITOR
-void UE3::Launch::InitializeDesktopEditorServices()
+void UE3::Launch::GetDesktopEditorCallbacks(FCallbackEventObserver*& Events, FCallbackQueryDevice*& Queries)
 {
 	static FCallbackEventDeviceEditor EditorEvents;
 	static FCallbackQueryDeviceEditor EditorQueries;
+	Events = &EditorEvents;
+	Queries = &EditorQueries;
+}
+
+FFeedbackContext* UE3::Launch::GetDesktopEditorFeedback()
+{
 	static FFeedbackContextWindows EditorFeedback;
-	delete GCallbackEvent;
-	delete GCallbackQuery;
-	GCallbackEvent = &EditorEvents;
-	GCallbackQuery = &EditorQueries;
-	GWarn = &EditorFeedback;
+	return &EditorFeedback;
 }
 
 void UE3::Launch::ConstructDesktopEditorEngine()
