@@ -651,9 +651,20 @@ static const TCHAR* ImportProperties(
 		if (GT3DPass == T3D_Apply && GetBEGIN(&Str, TEXT("NativeData")))
 		{
 			UE3::MapText::FBakedData Body;
-			if (!Body.Read(Str, SourceText, TEXT("NativeData")) ||
-				!UE3::MapText::ImportNativeBody(Body, SubobjectOuter, Warn))
+			if (!Body.Read(Str, SourceText, TEXT("NativeData")))
+			{
+				Warn->Logf(NAME_Error, TEXT("Malformed native data on %s"), *SubobjectOuter->GetPathName());
 				return NULL;
+			}
+			if (!UE3::MapText::ImportNativeBody(Body, SubobjectOuter, Warn))
+				return NULL;
+			// UMaterialInstance::Serialize consumes both the shader resource and static
+			// parameters for each slot from the native body. Count those actual slots.
+			if (UMaterialInstance* Instance = Cast<UMaterialInstance>(SubobjectOuter))
+				if (Instance->bHasStaticPermutationResource)
+					for (INT I=0; I<ARRAY_COUNT(Instance->StaticParameters); ++I)
+						if (Instance->StaticPermutationResources[I] && Instance->StaticParameters[I])
+							MaterialSlots |= 1u << I;
 			continue;
 		}
 		if (GT3DPass == T3D_Apply && GetBEGIN(&Str, TEXT("PolyList")) && ObjectStruct->IsChildOf(UModel::StaticClass()))

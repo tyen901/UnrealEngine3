@@ -216,7 +216,11 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 {
 	if (!Object || Object->GetClass()->GetPathName() != Block.Owner.Class ||
 		Object->GetPathName() != Block.Owner.Path)
+	{
+		Warn->Logf(NAME_Error, TEXT("Native body for %s %s cannot be applied to %s"),
+			*Block.Owner.Class, *Block.Owner.Path, Object ? *Object->GetFullName() : TEXT("None"));
 		return FALSE;
+	}
 	FMemoryReader Reader(Block.Bytes, TRUE);
 	FNativeBodyReader Ar(Reader, Block);
 	for (INT I = 0; I < Block.References.Num(); ++I)
