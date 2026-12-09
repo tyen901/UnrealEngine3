@@ -13,6 +13,12 @@ TArray<UObject*>*& UE3::Package::AdditionalSaveRoots()
 	return Roots;
 }
 
+UBOOL& UE3::Package::SavingUnpublishedPackage()
+{
+	static thread_local UBOOL Staging = FALSE;
+	return Staging;
+}
+
 #if WITH_EDITOR
 #include "SourceControl.h"
 #include "PackageBackup.h"
@@ -3195,7 +3201,8 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 				}
 		
 				// Update package file cache
-				GPackageFileCache->CachePackage( Filename, 0, !GIsUCC );
+				if (!UE3::Package::SavingUnpublishedPackage())
+					GPackageFileCache->CachePackage( Filename, 0, !GIsUCC );
 
 #if HAVE_SCC && WITH_EDITOR
 				// If the package is a valid candidate for being automatically-added to source control, go ahead and add it
@@ -3249,7 +3256,8 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 	if( Success == TRUE )
 	{
 		// send a message that the package was saved
-		GCallbackEvent->Send(CALLBACK_PackageSaved, Filename, InOuter);
+		if (!UE3::Package::SavingUnpublishedPackage())
+			GCallbackEvent->Send(CALLBACK_PackageSaved, Filename, InOuter);
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// In the Editor, warn about saving large packages.

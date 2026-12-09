@@ -30,17 +30,23 @@ namespace
 {
 struct FPackageImport
 {
-	FFilename Input, Output;
+	FFilename Input, Source, Output;
 	UPackage* Package;
 };
 
-UBOOL AddJob(TArray<FPackageImport>& Jobs, const FString& Input, const FString& Output)
+UBOOL AddJob(TArray<FPackageImport>& Jobs, const FString& Input, const FString& Source, const FString& Physical = FString())
 {
-	if (!Input.Len() || !Output.Len())
+	if (!Input.Len() || !Source.Len())
 		return FALSE;
 	FPackageImport& Job = *new(Jobs) FPackageImport;
 	Job.Input = *Input;
-	Job.Output = *Output;
+	Job.Source = *Source;
+	Job.Output = *(Physical.Len() ? Physical : Source);
+	if (Job.Source.GetCleanFilename() != Job.Output.GetCleanFilename())
+	{
+		warnf(NAME_Error, TEXT("Staged path changes package identity: %s -> %s"), *Job.Source, *Job.Output);
+		return FALSE;
+	}
 	Job.Package = NULL;
 	const FString Dir = Job.Output.GetPath();
 	return !Dir.Len() || GFileManager->MakeDirectory(*Dir, TRUE);
@@ -147,7 +153,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 	// Build a real saveable package without starting a renderer in the commandlet.
 	UWorld::CreateNewInPackage(UObject::CreatePackage(NULL, NULL));
 	UPackage* Pkg = GWorld->GetOutermost();
-	const FString Name = Job.Output.GetBaseFilename();
+	const FString Name = Job.Source.GetBaseFilename();
 	// Rename without REN_Test treats an existing package as a fatal engine error.
 	if (!Pkg->Rename(*Name, NULL, REN_Test) || !Pkg->Rename(*Name, NULL, REN_ForceNoResetLoaders))
 		return FALSE;
@@ -159,7 +165,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 	{
 		Jobs(I).Package = Pkg;
 		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
-		if (Jobs(I).Output != Job.Output || !ReadPackageBody(Jobs(I), Text, Body) ||
+		if (Jobs(I).Source != Job.Source || Jobs(I).Output != Job.Output || !ReadPackageBody(Jobs(I), Text, Body) ||
 			!ImportT3DHierarchy(Pkg, Body, T3D_Allocate, GWarn)) return FALSE;
 	}
 	TArray<UObject*> Cubes;
@@ -183,6 +189,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 		Cubes(I)->PostEditImport();
 		Cubes(I)->PostEditChange();
 	}
+	TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), Job.Output != Job.Source);
 	return Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }
 }
@@ -204,9 +211,15 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 		const TCHAR* Cursor = *Lines;
 		while (ParseLine(&Cursor, Line, TRUE))
 		{
-			FString Input, Output;
-			if (Line.Len() && (!Line.Split(TEXT("\t"), &Input, &Output) || !AddJob(Jobs, Input, Output)))
+			if (!Line.Len()) continue;
+			FString Input, Paths, Source, Physical;
+			if (!Line.Split(TEXT("\t"), &Input, &Paths))
 				return 1;
+			if (!Paths.Split(TEXT("\t"), &Source, &Physical))
+				Source = Paths;
+			else if (!Physical.Len() || Physical.InStr(TEXT("\t")) != INDEX_NONE)
+				return 1;
+			if (!AddJob(Jobs, Input, Source, Physical)) return 1;
 		}
 	}
 	else
@@ -240,26 +253,27 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 		warnf(TEXT("Saved editable map %s"), *Jobs(0).Output);
 		return 0;
 	}
-	TMap<FString,UPackage*> Outputs;
+	TMap<FString,FPackageImport*> Outputs;
 	for (INT I = 0; I < Jobs.Num(); ++I)
 	{
 		FPackageImport& Job = Jobs(I);
 		if (Job.Input.GetExtension() != TEXT("t3dpkg"))
 			return 1;
-		if (UPackage** Known = Outputs.Find(Job.Output))
+		if (FPackageImport** Known = Outputs.Find(Job.Source))
 		{
-			Job.Package = *Known;
+			if ((*Known)->Output != Job.Output) return 1;
+			Job.Package = (*Known)->Package;
 			continue;
 		}
-		Job.Package = GFileManager->FileSize(*Job.Output) >= 0 ? LoadPackage(NULL, *Job.Output, LOAD_None)
-			: CreatePackage(NULL, *Job.Output.GetBaseFilename());
+		Job.Package = GFileManager->FileSize(*Job.Source) >= 0 ? LoadPackage(NULL, *Job.Source, LOAD_None)
+			: CreatePackage(NULL, *Job.Source.GetBaseFilename());
 		if (!Job.Package || Job.Package->GetName() != Job.Output.GetBaseFilename() ||
 			(Job.Package->PackageFlags & (PKG_Cooked | PKG_ContainsScript | PKG_ContainsMap)))
 		{
 			warnf(NAME_Error, TEXT("Not an editable asset package: %s"), *Job.Output);
 			return 1;
 		}
-		Outputs.Set(Job.Output, Job.Package);
+		Outputs.Set(Job.Source, &Job);
 	}
 	TArray<UObject*> Imported;
 	const INT Errors = GWarn->Errors.Num();
@@ -296,12 +310,15 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	TMap<UPackage*, TArray<UObject*> > Roots;
 	for (INT I = 0; I < Imported.Num(); ++I)
 		Roots.FindOrAdd(Imported(I)->GetOutermost()).AddItem(Imported(I));
-	for (TMap<FString,UPackage*>::TIterator It(Outputs); It; ++It)
+	for (TMap<FString,FPackageImport*>::TIterator It(Outputs); It; ++It)
 	{
-		TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), Roots.Find(It.Value()));
-		if (!SavePackage(It.Value(), NULL, 0, *It.Key(), GWarn)) return 1;
-		GPackageFileCache->CachePackage(*It.Key(), TRUE, FALSE);
-		warnf(TEXT("Saved editable package %s"), *It.Key());
+		const FPackageImport& Job = *It.Value();
+		const UBOOL bStaged = Job.Output != Job.Source;
+		TGuardValue<UBOOL> Staging(UE3::Package::SavingUnpublishedPackage(), bStaged);
+		TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), Roots.Find(Job.Package));
+		if (!SavePackage(Job.Package, NULL, 0, *Job.Output, GWarn)) return 1;
+		if (!bStaged) GPackageFileCache->CachePackage(*Job.Output, TRUE, FALSE);
+		warnf(TEXT("Saved editable package %s"), *Job.Output);
 	}
 	return 0;
 }

@@ -5,4 +5,5 @@
 namespace UE3::Package
 {
     TArray<UObject*>*& AdditionalSaveRoots();
+    UBOOL& SavingUnpublishedPackage();
 }

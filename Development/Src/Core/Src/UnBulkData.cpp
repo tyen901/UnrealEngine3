@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
+#include "PackageSaveRoots.h"
 
 #if UE3_RETAIL_TD && PLATFORM_32BITS
 static_assert(sizeof(FUntypedBulkData) == 0x30, "Retail bulk data");
@@ -678,7 +679,9 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 		// We're saving to the persistent archive.
 		else if( Ar.IsSaving() )
 		{
-			// Remove single element serialization requirement before saving out bulk data flags.
+			// An attached input still needs its original representation to decode.
+			if (AttachedAr && (BulkDataFlags & BULKDATA_ForceSingleElementSerialization))
+				ForceBulkDataResident();
 			BulkDataFlags &= ~BULKDATA_ForceSingleElementSerialization;
 
 			// Store the bulk data in a separate file but the status information in this.
@@ -697,7 +700,12 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 			// Regular serialization.
 			else
 			{
-				// Make sure bulk data is loaded.
+				// In a staged save this file reader still owns the original generation.
+				// Only discard allocations made here; previously resident or edited
+				// payloads may already have a different representation from the archive.
+				const UBOOL bTemporaryRead = UE3::Package::SavingUnpublishedPackage() &&
+					Ar.IsFinalPackageSave() && AttachedAr && !BulkData && ShouldFreeOnEmpty() &&
+					!bOnlySerializePayload && !(BulkDataFlags & (BULKDATA_SingleUse | BULKDATA_Unused));
 				MakeSureBulkDataIsLoaded();
 
 				// Keep track of last saved values.
@@ -747,6 +755,11 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 					// Seek to the end of written data so we don't clobber any data in subsequent write 
 					// operations
 					Ar.Seek( SavedBulkDataEndPos );
+				}
+				if (bTemporaryRead)
+				{
+					appFree(BulkData);
+					BulkData = NULL;
 				}
 			}
 		}
