@@ -18,7 +18,7 @@ static_assert(sizeof(FD3D9ConstantDesc) == 268, "D3D9 shader worker wire format"
 
 typedef void (*FD3D9AppendConstant)(void*, const FD3D9ConstantDesc&);
 
-HRESULT ReadD3D9ShaderBytecode(const unsigned char* Bytes, unsigned int Size, const char* Entry,
+HRESULT ReadD3D9ShaderBytecode(const unsigned char* Bytes, unsigned int Size,
 	void* Constants, FD3D9AppendConstant Append, ID3DBlob** Errors, ID3DBlob** Disassembly);
 
 HRESULT CompileD3D9ShaderBytecode(const char* Source, SIZE_T Length, const D3D_SHADER_MACRO* Macros,

@@ -1401,12 +1401,9 @@ void FShaderCompilingThreadManager::FinishCompiling(TArray<TRefCountPtr<FShaderC
 						{
 							const FShaderCompilerError& CurrentError = CurrentJob.Output.Errors(ErrorIndex);
 
-							// Include warnings if DevShaders is unsuppressed, otherwise only include errors
-							if (!FName::SafeSuppressed(NAME_DevShaders) || CurrentError.StrippedErrorMessage.InStr(TEXT("error"), FALSE, TRUE) != INDEX_NONE)
-							{
-							UniqueErrors.AddUniqueItem(CurrentJob.Output.Errors(ErrorIndex).GetErrorString());
-								ErrorJobs.AddUniqueItem(&CurrentJob);
-							}
+							// A forced failure report must not infer severity from the diagnostic's wording.
+							UniqueErrors.AddUniqueItem(CurrentError.GetErrorString());
+							ErrorJobs.AddUniqueItem(&CurrentJob);
 						}
 					}
 				}

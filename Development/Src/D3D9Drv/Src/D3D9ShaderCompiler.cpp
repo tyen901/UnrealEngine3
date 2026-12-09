@@ -423,7 +423,7 @@ static void D3D9PreProcessShader(
 		TRefCountPtr<ID3DBlob> ReadErrors;
 		const HRESULT ReadResult = ReadD3D9ShaderBytecode(
 			static_cast<const unsigned char*>(Shader->GetBufferPointer()), Shader->GetBufferSize(),
-			(ANSICHAR*)EntryAnsi, &Constants, AppendConstant, ReadErrors.GetInitReference(), Disassembly.GetInitReference());
+			&Constants, AppendConstant, ReadErrors.GetInitReference(), Disassembly.GetInitReference());
 		if (FAILED(ReadResult))
 		{
 			if (ReadErrors)
@@ -447,10 +447,9 @@ static void D3D9PreProcessShader(
 		{
 			D3D9FilterShaderCompileWarnings(ANSI_TO_TCHAR(ErrorBuffer), FilteredErrors);
 		}
-		else
-		{
-			FilteredErrors.AddItem(TEXT("Compile Failed without warnings!"));
-		}
+		if (!FilteredErrors.Num())
+			FilteredErrors.AddItem(FString::Printf(TEXT("%s: %s (%s) failed to compile (0x%08x)."),
+				SourceFilename, FunctionName, ShaderProfile, DWORD(Result)));
 		return FALSE;
 	}
 	else

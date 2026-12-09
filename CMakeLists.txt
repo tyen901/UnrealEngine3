@@ -306,7 +306,6 @@ add_library(UE3::Engine ALIAS RetailEngine)
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
-    add_subdirectory(Development/External/MojoShader)
     add_subdirectory(Development/External/DirtySDK)
     include("${CMAKE_CURRENT_SOURCE_DIR}/Development/External/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
@@ -1031,7 +1030,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         vorbisfile vorbisenc vorbis Ogg::ogg UE3OpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        EditorShaderReflection advapi32 d3d9 d3dcompiler dbghelp dinput8 dxguid faultrep gdi32 imm32 powrprof psapi user32 wer ws2_32 RetailXInput RetailD3DXMath
+        advapi32 d3d9 d3dcompiler dbghelp dinput8 dxguid faultrep gdi32 imm32 powrprof psapi user32 wer ws2_32 RetailXInput RetailD3DXMath
     )
     add_subdirectory(Development/External/FCollada EXCLUDE_FROM_ALL)
     set(collada_editor "${stock_ue3}/UnrealEd")
