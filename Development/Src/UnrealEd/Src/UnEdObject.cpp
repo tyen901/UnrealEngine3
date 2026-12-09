@@ -1866,6 +1866,15 @@ static const TCHAR* ImportProperties(
 	// the editable top level; the LOD setting is relative to that level.
 	if (GT3DPass == T3D_Apply && DestData == reinterpret_cast<BYTE*>(SubobjectOuter))
 	{
+		// ParentSequence is noimport: its persisted inverse belongs to the authoring
+		// of SequenceObjects, not to a later repair when opening the level.
+		if (USequence* Sequence = Cast<USequence>(SubobjectOuter))
+		{
+			for (INT Index = 0; Index < Sequence->SequenceObjects.Num(); ++Index)
+				if (USequenceObject* Child = Sequence->SequenceObjects(Index))
+					Child->ParentSequence = Sequence;
+		}
+
 		UTexture2D* Image = Cast<UTexture2D>(SubobjectOuter);
 		if (Image && Image->SourceArt.GetBulkDataSize() && Image->Mips.Num() && Image->Mips(0).Data.GetBulkDataSize())
 		{
