@@ -1192,7 +1192,27 @@ static const TCHAR* ImportProperties(
 				UTexture2D* Texture = GT3DPass == T3D_Apply ? Cast<UTexture2D>(TemplateObject) : NULL;
 				const FInterchangeTextureSettings PreviousTexture(Texture);
 				FString TextureSource;
-				const UBOOL bDecodedNewSource = Texture && Parse(Str, TEXT("SourceFile="), TextureSource, FALSE);
+				UBOOL bDecodedNewSource = Texture && Parse(Str, TEXT("SourceFile="), TextureSource, FALSE);
+				FString PortableImage, PortableFilename;
+				if (Texture && Parse(Str, TEXT("PortableImage="), PortableImage, FALSE))
+				{
+				    FString ExportRoot;
+				    if (!Parse(appCmdLine(), TEXT("RetailExportRoot="), ExportRoot, FALSE)) return NULL;
+				    PortableFilename = ExportRoot * PortableImage;
+				    if (Texture->SourceFilePath != PortableFilename || !Texture->SourceArt.GetBulkDataSize())
+				    {
+				        // Allocate established the exact UObject. Decode once, apply its retail
+				        // compression settings below, then generate mips from the highest level.
+				        TGuardValue<ET3DObjectPass> DeferCompression(GT3DPass, T3D_Allocate);
+				        if (UTextureFactory::ImportSourceImage(TemplateClass, SubobjectOuter, ObjectName,
+				            NewFlags, PortableFilename, Warn) != Texture)
+				        {
+				            Warn->Logf(NAME_Error, TEXT("Could not read shared image %s into %s"), *PortableFilename, *Texture->GetPathName());
+				            return NULL;
+				        }
+				        bDecodedNewSource = TRUE;
+				    }
+				}
 #endif
 				SourceText = ImportObjectProperties( 
 					(BYTE*)TemplateObject,
@@ -1218,6 +1238,7 @@ static const TCHAR* ImportProperties(
 						!Texture->Mips(0).Data.GetBulkDataSize() ||
 						!(PreviousTexture == FInterchangeTextureSettings(Texture));
 					UE3::RetailTextureCompression::FinishSourceEdit(*Texture, bRebuild);
+					if (PortableFilename.Len()) Texture->SourceFilePath = PortableFilename;
 				}
 				INT ExpectedLODs;
 				if (GT3DPass == T3D_Apply && TemplateObject->IsA(UStaticMesh::StaticClass()) &&
