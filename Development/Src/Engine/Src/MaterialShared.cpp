@@ -6893,6 +6893,20 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 {
 #endif
 #if !CONSOLE
+#if UE3_RETAIL_TD
+	// A managed import has already deserialized the full compiled resource. Re-translating
+	// under this editor would replace its retail uniforms and break its reference-cache key.
+	const FRetailMaterialResult* Source = GUseRetailMaterialResults ? GRetailMaterialResults.Find(this) : NULL;
+	if (Source)
+	{
+		Id = Source->Id;
+		DroppedFallbackComponents = Source->Dropped;
+		CompileErrors = Source->Errors;
+		bValidCompilationOutput = TRUE;
+		OutShaderMap = NULL;
+		return !(DroppedFallbackComponents & FallbackFailed);
+	}
+#endif
 	// Generate the material shader code.
 	FUniformExpressionSet NewUniformExpressionSet;
 	FHLSLMaterialTranslator MaterialTranslator(this,NewUniformExpressionSet,Platform,Quality);
@@ -6901,23 +6915,10 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 	if(bSuccess)
 	{
 #if UE3_RETAIL_TD
-		const FRetailMaterialResult* Source = GUseRetailMaterialResults ? GRetailMaterialResults.Find(this) : NULL;
-		DroppedFallbackComponents = Source ? Source->Dropped : 0;
-		if (GAuthoringMaterialResources && (!bGenerateFallback || Source))
+		DroppedFallbackComponents = 0;
+		if (GAuthoringMaterialResources && !bGenerateFallback)
 		{
-			// The editable graph supplies its own expressions. A managed retail resource
-			// already serialized the SM2 compiler's exact verdict; Cook owns bytecode.
 			OutShaderMap = NULL;
-			if (Source)
-			{
-				Id = Source->Id;
-				CompileErrors = Source->Errors;
-				if (DroppedFallbackComponents & FallbackFailed)
-				{
-					bValidCompilationOutput = TRUE;
-					return FALSE;
-				}
-			}
 			PixelUniformExpressions = NewUniformExpressionSet.PixelExpressions;
 			UniformCubeTextureExpressions = NewUniformExpressionSet.UniformCubeTextureExpressions;
 			bValidCompilationOutput = TRUE;

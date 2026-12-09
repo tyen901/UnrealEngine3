@@ -1163,15 +1163,6 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 				GPackageFileCache->CachePackage(*Filename, TRUE, FALSE);
 			}
 		}
-		else if (GIsCooking && GCookingTarget == UE3::PLATFORM_Windows)
-		{
-			// These caches are derived products. A fresh cook must not seed from the
-			// editable CacheObject (the text interchange contains no compiled maps).
-			FString CookedDirectory;
-			appGetCookedContentPath(UE3::PLATFORM_Windows, CookedDirectory);
-			Filename = CookedDirectory * PackageName;
-			bFoundCache = GFileManager->FileSize(*Filename) > 0;
-		}
 		else
 		{
 			bFoundCache = GPackageFileCache->FindPackageFile(*PackageName, NULL, Filename);
