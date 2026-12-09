@@ -34,7 +34,6 @@ struct FRetailD3DX9Compiler
 	const ANSICHAR* MissingExport = NULL;
 	decltype(&D3DXCompileShader) Compile = NULL;
 	decltype(&D3DXPreprocessShader) Preprocess = NULL;
-	decltype(&D3DXDisassembleShader) Disassemble = NULL;
 	decltype(&D3DXDebugMute) DebugMute = NULL;
 
 	FRetailD3DX9Compiler()
@@ -47,7 +46,6 @@ struct FRetailD3DX9Compiler
 		}
 		Compile = LoadExport<decltype(Compile)>("D3DXCompileShader");
 		Preprocess = LoadExport<decltype(Preprocess)>("D3DXPreprocessShader");
-		Disassemble = LoadExport<decltype(Disassemble)>("D3DXDisassembleShader");
 		DebugMute = LoadExport<decltype(DebugMute)>("D3DXDebugMute");
 	}
 
@@ -383,7 +381,7 @@ static void D3D9PreProcessShader(
 	TRefCountPtr<FD3D9CompilerBuffer> Errors;
 	FD3DIncludeEnvironment IncludeEnvironment(Environment);
 
-	TRefCountPtr<FD3D9CompilerBuffer> Disassembly;
+	TRefCountPtr<ID3DBlob> Disassembly;
 	FTCHARToANSI AnsiSourceFile(*SourceFile);
 #if UE3_RETAIL_NATIVE_LOOKUP
 	const FRetailD3DX9Compiler& Compiler = GetRetailD3DX9Compiler();
@@ -442,11 +440,12 @@ static void D3D9PreProcessShader(
 			Constant.RegisterIndex = NativeConstant.RegisterIndex;
 			Constant.RegisterCount = NativeConstant.RegisterCount;
 		}
-		const HRESULT DisassembleResult = Compiler.Disassemble(
-			static_cast<const DWORD*>(Shader->GetBufferPointer()), FALSE, NULL, Disassembly.GetInitReference());
+		// The legacy D3DX9 disassembler can fault formatting valid compiler output.
+		const HRESULT DisassembleResult = D3DDisassemble(Shader->GetBufferPointer(),
+			Shader->GetBufferSize(), 0, NULL, Disassembly.GetInitReference());
 		if (FAILED(DisassembleResult))
 		{
-			FilteredErrors.AddItem(FString::Printf(TEXT("D3DXDisassembleShader failed (0x%08x)."), DWORD(DisassembleResult)));
+			FilteredErrors.AddItem(FString::Printf(TEXT("D3DDisassemble failed (0x%08x)."), DWORD(DisassembleResult)));
 			return FALSE;
 		}
 	}
