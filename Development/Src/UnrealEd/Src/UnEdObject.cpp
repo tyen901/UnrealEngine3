@@ -450,6 +450,36 @@ namespace UE3::RetailEditor
 static TArray<UObject*>* GT3DImported = NULL;
 #if UE3_RETAIL_TD
 static const TCHAR* GT3DTextEnd = NULL;
+
+namespace
+{
+struct FInterchangeTextureSettings
+{
+	INT Width = 0, Height = 0;
+	DWORD Options = 0;
+
+	explicit FInterchangeTextureSettings(const UTexture2D* Texture)
+	{
+		if (!Texture)
+			return;
+		const UTexture2D& T = *Texture;
+		Width = T.SizeX;
+		Height = T.SizeY;
+		Options = DWORD(T.Format) | (DWORD(T.CompressionSettings) << 8) |
+			(DWORD(!!T.CompressionNone) << 16) | (DWORD(!!T.CompressionNoAlpha) << 17) |
+			(DWORD(!!T.CompressionFullDynamicRange) << 18) | (DWORD(!!T.CompressionNoMipmaps) << 19) |
+			(DWORD(!!T.DeferCompression) << 20) | (DWORD(!!T.SRGB) << 21) | (DWORD(!!T.RGBE) << 22) |
+			(DWORD(!!T.bDitherMipMapAlpha) << 23) | (DWORD(!!T.bPreserveBorderR) << 24) |
+			(DWORD(!!T.bPreserveBorderG) << 25) | (DWORD(!!T.bPreserveBorderB) << 26) |
+			(DWORD(!!T.bPreserveBorderA) << 27);
+	}
+
+	UBOOL operator==(const FInterchangeTextureSettings& Other) const
+	{
+		return Width == Other.Width && Height == Other.Height && Options == Other.Options;
+	}
+};
+}
 #endif
 
 UBOOL ImportT3DHierarchy(UObject* Owner, const TCHAR* Text, ET3DObjectPass Pass,
@@ -1158,6 +1188,12 @@ static const TCHAR* ImportProperties(
 					InstanceGraph.AddObjectPair(TemplateObject, Archetype);
 				}
 
+#if UE3_RETAIL_TD
+				UTexture2D* Texture = GT3DPass == T3D_Apply ? Cast<UTexture2D>(TemplateObject) : NULL;
+				const FInterchangeTextureSettings PreviousTexture(Texture);
+				FString TextureSource;
+				const UBOOL bDecodedNewSource = Texture && Parse(Str, TEXT("SourceFile="), TextureSource, FALSE);
+#endif
 				SourceText = ImportObjectProperties( 
 					(BYTE*)TemplateObject,
 					SourceText,
@@ -1174,6 +1210,15 @@ static const TCHAR* ImportProperties(
 					return NULL;
 				}
 #if UE3_RETAIL_TD
+				if (Texture)
+				{
+					// Loose media already came through the PNG factory. Nested
+					// images were decoded, but not compressed, during Allocate.
+					const UBOOL bRebuild = bDecodedNewSource || !Texture->Mips.Num() ||
+						!Texture->Mips(0).Data.GetBulkDataSize() ||
+						!(PreviousTexture == FInterchangeTextureSettings(Texture));
+					UE3::RetailTextureCompression::FinishSourceEdit(*Texture, bRebuild);
+				}
 				INT ExpectedLODs;
 				if (GT3DPass == T3D_Apply && TemplateObject->IsA(UStaticMesh::StaticClass()) &&
 					Parse(Str, TEXT("SourceLODs="), ExpectedLODs) && CastChecked<UStaticMesh>(TemplateObject)->LODModels.Num() != ExpectedLODs)

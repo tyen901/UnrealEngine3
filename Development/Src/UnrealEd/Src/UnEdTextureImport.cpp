@@ -9,6 +9,24 @@
 #include "../../Editor/Inc/MaterialFactoryNew.h"
 #include <stddef.h>
 
+namespace UE3::RetailEditor
+{
+TArray<UObject*>*& PendingInterchangeCubeEdits()
+{
+	static TArray<UObject*>* Pending = NULL;
+	return Pending;
+}
+
+UBOOL DeferInterchangeCubeEdit(UObject* Object)
+{
+	TArray<UObject*>* Pending = PendingInterchangeCubeEdits();
+	if (!Pending || !Object->IsA(UTextureCube::StaticClass()))
+		return FALSE;
+	Pending->AddUniqueItem(Object);
+	return TRUE;
+}
+}
+
 void UTextureFactory::StaticConstructor()
 {
 
@@ -715,7 +733,9 @@ UObject* UTextureFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, 
 	{
 		Texture->CompressionNone = TRUE;
 	}
-	Texture->PostEditChange();
+	// Allocation only needs the decoded PNG and editable source.
+	if (!UE3::RetailEditor::DefersInterchangeEditChange())
+		Texture->PostEditChange();
 
 	if (bCreateMaterial)
 	{

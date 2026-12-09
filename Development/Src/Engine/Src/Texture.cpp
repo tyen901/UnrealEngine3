@@ -89,6 +89,21 @@ void UTexture::PreEditChange(UProperty* PropertyAboutToChange)
 #endif
 }
 
+#if UE3_RETAIL_TD
+namespace
+{
+thread_local const UTexture* GTextureWithCurrentMips = NULL;
+}
+
+void UE3::RetailTextureCompression::FinishSourceEdit(UTexture& Texture, UBOOL bRebuildMips)
+{
+	// Preserve the normal edit callback and resource refresh.
+	TGuardValue<const UTexture*> PreserveMips(GTextureWithCurrentMips, bRebuildMips ? NULL : &Texture);
+	Texture.PostEditImport();
+	Texture.PostEditChange();
+}
+#endif
+
 void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
@@ -163,6 +178,10 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 	{
 		RequiresRecompression = TRUE;
 	}
+
+#if UE3_RETAIL_TD
+	RequiresRecompression &= GTextureWithCurrentMips != this;
+#endif
 
 	// Update cached LOD bias.
 #if !UE3_RETAIL_NATIVE_LOOKUP

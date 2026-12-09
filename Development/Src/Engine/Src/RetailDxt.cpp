@@ -7,6 +7,17 @@
 #include <cfloat>
 #include <cmath>
 
+#if UE3_RETAIL_TD && UE3_RETAIL_NATIVE_LOOKUP && PLATFORM_WINDOWS
+#include "../../WinDrv/Inc/PreWindowsApi.h"
+#include <Windows.h>
+#include "../../WinDrv/Inc/PostWindowsApi.h"
+#include <atomic>
+#include <cfenv>
+#include <thread>
+#include <vector>
+#include <xmmintrin.h>
+#endif
+
 #if UE3_RETAIL_TD && UE3_RETAIL_NATIVE_LOOKUP
 
 // The mode-71 alpha fitter compares the full 8- and 6-value ramps, and three
@@ -1436,6 +1447,49 @@ void EncodeExplicitAlphaBlock(const FDxtBlock& Block, BYTE* Dest)
 	}
 }
 
+#if PLATFORM_WINDOWS
+class FDxtWorkerLeases
+{
+public:
+	explicit FDxtWorkerLeases(INT MaxWorkers)
+	{
+		static const TArray<FString> Names = []
+		{
+			FString Argument;
+			TArray<FString> Parsed;
+			if (Parse(appCmdLine(), TEXT("DxtWorkerMutexes="), Argument, FALSE))
+				Argument.ParseIntoArray(&Parsed, TEXT(","), TRUE);
+			return Parsed;
+		}();
+		for (INT I = 0; I < Names.Num() && Handles.Num() < MaxWorkers; ++I)
+		{
+			HANDLE Handle = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, *Names(I));
+			if (!Handle)
+				continue;
+			const DWORD Result = WaitForSingleObject(Handle, 0);
+			if (Result == WAIT_OBJECT_0 || Result == WAIT_ABANDONED)
+				Handles.AddItem(Handle);
+			else
+				CloseHandle(Handle);
+		}
+	}
+
+	~FDxtWorkerLeases()
+	{
+		for (INT I = 0; I < Handles.Num(); ++I)
+		{
+			ReleaseMutex(Handles(I));
+			CloseHandle(Handles(I));
+		}
+	}
+
+	INT Num() const { return Handles.Num(); }
+
+private:
+	TArray<HANDLE> Handles;
+};
+#endif
+
 template<class FReadPixel>
 void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat Format, TArray<BYTE>& Encoded)
 {
@@ -1444,9 +1498,11 @@ void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat F
 	const INT BlockBytes = Format == PF_DXT1 ? ColorBlockBytes : AlphaBlockBytes + ColorBlockBytes;
 	Encoded.Empty(BlocksX * BlocksY * BlockBytes);
 	Encoded.Add(BlocksX * BlocksY * BlockBytes);
-	BYTE* Dest = Encoded.GetData();
-	for (INT Y = 0; Y < SizeY; Y += BlockSide)
+	BYTE* Output = Encoded.GetData();
+	const auto EncodeBlockRow = [&](INT BlockY)
 	{
+		const INT Y = BlockY * BlockSide;
+		BYTE* Dest = Output + BlockY * BlocksX * BlockBytes;
 		for (INT X = 0; X < SizeX; X += BlockSide)
 		{
 			FDxtBlock Block;
@@ -1478,7 +1534,44 @@ void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat F
 			}
 			Dest += BlockBytes;
 		}
+	};
+
+#if PLATFORM_WINDOWS
+	if (BlocksY > 1)
+	{
+		// Helpers borrow otherwise idle slots from the package scheduler, not
+		// another pool. Only the owning thread acquires/releases each mutex.
+		const FDxtWorkerLeases Leases(BlocksY - 1);
+		if (Leases.Num())
+		{
+			std::atomic<INT> NextRow{0};
+			std::fenv_t FpEnvironment;
+			std::fegetenv(&FpEnvironment);
+			const unsigned Mxcsr = _mm_getcsr();
+			const auto Work = [&]
+			{
+				for (INT Row; (Row = NextRow.fetch_add(1, std::memory_order_relaxed)) < BlocksY;)
+					EncodeBlockRow(Row);
+			};
+			std::vector<std::jthread> Workers;
+			Workers.reserve(Leases.Num());
+			for (INT I = 0; I < Leases.Num(); ++I)
+			{
+				Workers.emplace_back([&]
+				{
+					std::fesetenv(&FpEnvironment);
+					_mm_setcsr(Mxcsr);
+					Work();
+				});
+			}
+			Work();
+			// Join before releasing the scheduler slots and returning the mip.
+			return;
+		}
 	}
+#endif
+	for (INT Row = 0; Row < BlocksY; ++Row)
+		EncodeBlockRow(Row);
 }
 }
 

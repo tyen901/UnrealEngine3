@@ -1,5 +1,6 @@
 /* Native unattended import of editable world and package text. */
 #include "../Inc/Editor.h"
+#include "../Inc/UnEdTextureImport.h"
 #include "EngineMaterialClasses.h"
 #include "PackageSaveRoots.h"
 #include "FConfigCacheIni.h"
@@ -100,6 +101,9 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 	for (INT I = 0; I < Imported.Num(); ++I)
 	{
 		UObject* Obj = Imported(I);
+		// Apply has finalized 2D faces with their exported settings.
+		if (Obj->IsA(UTexture2D::StaticClass()) || UE3::RetailEditor::DeferInterchangeCubeEdit(Obj))
+			continue;
 		Obj->PostEditImport();
 		if (UMaterialInstance* Instance = Cast<UMaterialInstance>(Obj))
 			Instances.Set(Instance, Unvisited);
@@ -158,6 +162,8 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 		if (Jobs(I).Output != Job.Output || !ReadPackageBody(Jobs(I), Text, Body) ||
 			!ImportT3DHierarchy(Pkg, Body, T3D_Allocate, GWarn)) return FALSE;
 	}
+	TArray<UObject*> Cubes;
+	TGuardValue<TArray<UObject*>*> DeferCubes(UE3::RetailEditor::PendingInterchangeCubeEdits(), &Cubes);
 	TArray<UObject*> Declared;
 	TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), &Declared);
 	if (ImportObject<UWorld>(Pkg, GWorld->GetFName(), RF_Transactional, *Job.Input, NULL, Factory) != GWorld)
@@ -170,8 +176,14 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 			!ImportT3DHierarchy(Pkg, Body, T3D_Apply, GWarn, &Imported)) return FALSE;
 	}
 	Declared.Append(Imported);
-	return (!Imported.Num() || FinalizeObjects(Imported)) && Errors == GWarn->Errors.Num() &&
-		GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
+	if (Imported.Num() && !FinalizeObjects(Imported))
+		return FALSE;
+	for (INT I = 0; I < Cubes.Num(); ++I)
+	{
+		Cubes(I)->PostEditImport();
+		Cubes(I)->PostEditChange();
+	}
+	return Errors == GWarn->Errors.Num() && GWorld->SaveWorld(*Job.Output, FALSE, FALSE, FALSE);
 }
 }
 

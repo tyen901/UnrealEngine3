@@ -45,6 +45,13 @@ private:
 	static UBOOL bSuppressImportOverwriteDialog;
 };
 
+namespace UE3::RetailEditor
+{
+	UBOOL DefersInterchangeEditChange();
+	TArray<UObject*>*& PendingInterchangeCubeEdits();
+	UBOOL DeferInterchangeCubeEdit(UObject* Object);
+}
+
 class UFontFactory : public UTextureFactory
 {
 	DECLARE_BASE_CLASS(UFontFactory, UTextureFactory, 0, CASTCLASS_None, Editor)

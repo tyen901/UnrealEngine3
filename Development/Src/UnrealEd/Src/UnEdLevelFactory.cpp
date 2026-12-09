@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "../Inc/Editor.h"
+#include "../Inc/UnEdTextureImport.h"
 #include "BSPOps.h"
 #include "MapBakedData.h"
 #include "PackageSaveRoots.h"
@@ -512,7 +513,8 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				if (Seq->SequenceObjects(J))
 					Seq->SequenceObjects(J)->ParentSequence = Seq;
 		// Light paste/edit callbacks erase built flags and GUIDs; this is the same light.
-		if (bOwnedLevel && Imported(I)->IsA(ULightComponent::StaticClass()))
+		if (bOwnedLevel && (Imported(I)->IsA(ULightComponent::StaticClass()) ||
+			Imported(I)->IsA(UTexture2D::StaticClass()) || UE3::RetailEditor::DeferInterchangeCubeEdit(Imported(I))))
 			continue;
 		Imported(I)->PostEditImport();
 		Imported(I)->PostEditChange();

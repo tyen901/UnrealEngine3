@@ -58,6 +58,13 @@ namespace UE3::RetailTextureCompression
 }
 #endif
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailTextureCompression
+{
+	void FinishSourceEdit(UTexture& Texture, UBOOL bRebuildMips);
+}
+#endif
+
 /**
  * FTextureResource implementation for streamable 2D textures.
  */
