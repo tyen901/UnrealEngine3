@@ -58,6 +58,8 @@ struct FCookPackagesOptions
 	UBOOL bCookUserMod = FALSE;
 	FString UserModName;
 	FString CookedOutputDirectory;
+	// Shipped PC package identity to physical path, independent of its editor extension.
+	TMap<FName, FString> ProductPaths;
 	FString JobName;
 
 private:

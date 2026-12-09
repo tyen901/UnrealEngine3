@@ -178,6 +178,34 @@ UBOOL FCookPackagesOptions::GeneratesJobs() const
 
 FCookPackagesOptions::EInitialization FCookPackagesOptions::PrepareOutput(const FString& Params)
 {
+	FString InventoryPath;
+	if (Parse(*Params, TEXT("CookProductPaths="), InventoryPath))
+	{
+		FString Inventory, Line;
+		if (!appLoadFileToString(Inventory, *InventoryPath))
+		{
+			warnf(NAME_Error, TEXT("Cannot read physical cook inventory: %s"), *InventoryPath);
+			return EInitialization::Failed;
+		}
+		const TCHAR* Cursor = *Inventory;
+		while (ParseLine(&Cursor, Line, TRUE))
+		{
+			if (!Line.Len()) continue;
+			const FString Relative = Line.Replace(TEXT("/"), PATH_SEPARATOR);
+			const FFilename Filename(Relative);
+			const FName Owner(*Filename.GetBaseFilename());
+			const FString Wrapped = FString(PATH_SEPARATOR) + Relative + PATH_SEPARATOR;
+			if (Relative.StartsWith(PATH_SEPARATOR) || Relative.InStr(TEXT(":")) != INDEX_NONE
+				|| Wrapped.InStr(TEXT("\\..\\")) != INDEX_NONE || Wrapped.InStr(TEXT("\\.\\")) != INDEX_NONE
+				|| Owner == NAME_None || ProductPaths.Find(Owner))
+			{
+				warnf(NAME_Error, TEXT("Invalid or duplicate physical cook path: %s"), *Line);
+				return EInitialization::Failed;
+			}
+			ProductPaths.Set(Owner, Relative);
+		}
+	}
+
 	if (!BindConsoleCookers())
 	{
 		return EInitialization::Failed;

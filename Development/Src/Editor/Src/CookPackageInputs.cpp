@@ -23,6 +23,11 @@ FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FF
 		return Options.CookedOutputDirectory + SourceFilename.GetBaseFilename() + TEXT(".xxx");
 	}
 
+	if (const FString* Physical = Options.ProductPaths.Find(FName(*SourceFilename.GetBaseFilename())))
+	{
+		return Options.CookedOutputDirectory * *Physical;
+	}
+
 	const FString Source = appConvertRelativePathToFull(SourceFilename).Replace(TEXT("/"), TEXT("\\"));
 	for (const FString& Directory : { appEngineDir(), appGameDir() })
 	{
@@ -95,7 +100,7 @@ FCookPackageFiles::FState FCookPackageFiles::GetCookedState(const UPersistentCoo
 	const DOUBLE DestinationTime = CookerData.GetFileTime(*DestinationFilename);
 	const DOUBLE SourceTime = GFileManager->GetFileTimestamp(*SourceFilename);
 	const UBOOL bExists = GFileManager->FileSize(*DestinationFilename) > 0;
-	return { bExists, DestinationTime >= 0 && DestinationTime >= SourceTime, SourceTime };
+	return { bExists, bExists && DestinationTime >= 0 && DestinationTime >= SourceTime, SourceTime };
 }
 
 FFilename GetCookedStartupFilename(const FCookPackagesOptions& Options, const TCHAR* Language)
