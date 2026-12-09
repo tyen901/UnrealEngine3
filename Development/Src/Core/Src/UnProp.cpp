@@ -727,6 +727,16 @@ const TCHAR* UByteProperty::ImportText( const TCHAR* InBuffer, BYTE* Data, INT P
 		if( Buffer != NULL )
 		{
 			const FName EnumName = FName( *Temp, FNAME_Find );
+#if UE3_RETAIL_NATIVE_LOOKUP
+			// The package serializer writes NAME_None for the terminal enum value.
+			// FNAME_Find also gives None for unknown spellings; only accept the real token.
+			if (EnumName == NAME_None && appStricmp(*Temp, TEXT("None")) == 0 && Enum->NumEnums())
+			{
+				const INT Index = Enum->FindEnumIndex(NAME_None);
+				*Data = Index == INDEX_NONE ? Enum->NumEnums() - 1 : Index;
+				return Buffer;
+			}
+#endif
 			if( EnumName != NAME_None )
 			{
 				const INT EnumIndex = Enum->FindEnumIndex( EnumName );
