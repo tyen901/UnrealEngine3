@@ -946,7 +946,12 @@ public:
 	DWORD GetDroppedFallbackComponents() const { return DroppedFallbackComponents; }
 	void ClearDroppedFallbackComponents() { DroppedFallbackComponents = 0; }
 	// The text graph still has to translate before this resource can be saved.
-	void UseRetailSourceId(const FGuid& SourceId) { Id = SourceId; bValidCompilationOutput = FALSE; }
+	void UseRetailSourceResult(const FGuid& SourceId, DWORD Dropped)
+	{
+		Id = SourceId;
+		DroppedFallbackComponents = Dropped;
+		bValidCompilationOutput = FALSE;
+	}
 #endif
 
 	// Accessors.

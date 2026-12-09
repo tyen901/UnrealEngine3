@@ -147,7 +147,7 @@ UBOOL ReadResource(UMaterialInterface* Owner, const TCHAR* Text, UINT& SeenSlots
 	{
 		FMaterialResource*& R = Base ? Base->MaterialResources[Slot] : Instance->StaticPermutationResources[Slot];
 		if (!R) R = Owner->AllocateResource();
-		R->UseRetailSourceId(Result.Id);
+		R->UseRetailSourceResult(Result.Id, Result.Dropped);
 		GRetailMaterialResults.Set(R, Result);
 	}
 	return TRUE;
