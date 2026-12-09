@@ -1584,6 +1584,14 @@ void UObject::SerializeNetIndex(FArchive& Ar)
 		Ar << InNetIndex;
 		if (Ar.IsLoading())
 		{
+#if UE3_RETAIL_TD
+			// Offline source export may read objects from several physical
+			// generations into one logical package. Their replication slots
+			// belong to the individual cooked archives, not the source export.
+			if (ULinkerLoad::ImportSource && _Linker && _Linker->LinkerRoot &&
+				(_Linker->LinkerRoot->PackageFlags & PKG_Cooked))
+				return;
+#endif
 #if SUPPORTS_SCRIPTPATCH_CREATION
 			//@script patcher
 			if (GIsScriptPatcherActive || _Linker == NULL || _Linker->LinkerRoot == NULL || (_Linker->LinkerRoot->PackageFlags & PKG_Cooked))

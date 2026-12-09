@@ -4087,6 +4087,18 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			return Export._Object;
 		}
 
+#if UE3_RETAIL_TD
+		if (ImportSource && ThisParent && LoadClass == UPackage::StaticClass() &&
+			(LinkerRoot->PackageFlags & PKG_Cooked) && Export.HasAnyFlags(EF_ForcedExport))
+		{
+			// A forced cooked group contributes a name, not a second
+			// serializable package instance, to the offline source namespace.
+			Export._Object = CreatePackage(ThisParent, *Export.ObjectName.ToString());
+			GForcedExportCount++;
+			return Export._Object;
+		}
+#endif
+
 		if( ThisParent == NULL )
 		{
 			// mark this export as unloadable (so that other exports that

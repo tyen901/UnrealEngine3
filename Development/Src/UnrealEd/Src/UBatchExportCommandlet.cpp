@@ -73,6 +73,13 @@ public:
 		const FSite* Site = Rows ? Rows->Find(Index) : NULL;
 		if (!Site) return FALSE;
 		FObjectImport& Import = Source.ImportMap(Index);
+		// The leaf's carrier supplies its outer chain. Loading a group from
+		// another archive first can populate that namespace with a different
+		// set of cooked objects before the leaf's archive is read.
+		if (Import.ClassName == NAME_Package && Import.ClassPackage == NAME_Core)
+			return FALSE;
+		if (Import.SourceLinker && Import.SourceIndex != INDEX_NONE)
+			return FALSE;
 		ULinkerLoad* Donor = UObject::GetPackageLinker(NULL, *Site->File, LOAD_NoVerify | LOAD_PhysicalExports, NULL, NULL);
 		if (Donor && Donor->ExportMap.IsValidIndex(Site->Export) &&
 			Donor->GetExportClassName(Site->Export) == Import.ClassName &&
