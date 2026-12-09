@@ -105,10 +105,7 @@ public:
 class FNativeBodyReader : public FBindingArchive
 {
 public:
-	explicit FNativeBodyReader(FArchive& Reader) : FBindingArchive(Reader, FALSE)
-	{
-		SetPortFlags(PPF_Duplicate);
-	}
+	explicit FNativeBodyReader(FArchive& Reader) : FBindingArchive(Reader, FALSE) {}
 	FArchive& operator<<(FName& Value) override
 	{
 		FString Base;
@@ -118,6 +115,76 @@ public:
 		return *this;
 	}
 };
+
+// Retail cooked static meshes may contain the original render topology but no editor
+// triangles. Recover only the missing source representation; never rebuild the
+// already-authored tangent bases, buffers or collision from guessed smoothing groups.
+inline UBOOL RestoreStaticMeshSource(UStaticMesh& Mesh)
+{
+	while (Mesh.LODInfo.Num() < Mesh.LODModels.Num())
+		Mesh.LODInfo.AddItem(FStaticMeshLODInfo());
+	for (INT L = 0; L < Mesh.LODModels.Num(); ++L)
+	{
+		FStaticMeshRenderData& LOD = Mesh.LODModels(L);
+		FStaticMeshLODInfo& Info = Mesh.LODInfo(L);
+		Info.Elements.Empty();
+		for (INT S = 0; S < LOD.Elements.Num(); ++S)
+		{
+			const FStaticMeshElement& Section = LOD.Elements(S);
+			FStaticMeshLODElement& Settings = Info.Elements(Info.Elements.AddZeroed());
+			Settings.Material = Section.Material;
+			Settings.bEnableCollision = Section.EnableCollision;
+			Settings.bEnableShadowCasting = Section.bEnableShadowCasting;
+		}
+		if (LOD.RawTriangles.GetElementCount() || !LOD.IndexBuffer.Indices.Num())
+			continue;
+
+		const INT UVs = LOD.VertexBuffer.GetNumTexCoords();
+		if (UVs < 0 || UVs > 8)
+			return FALSE;
+		TArray<FStaticMeshTriangle> Recovered;
+		Recovered.Reserve(LOD.IndexBuffer.Indices.Num() / 3);
+		for (INT S = 0; S < LOD.Elements.Num(); ++S)
+		{
+			const FStaticMeshElement& Section = LOD.Elements(S);
+			if (QWORD(Section.FirstIndex) + QWORD(Section.NumTriangles) * 3 > QWORD(LOD.IndexBuffer.Indices.Num()))
+				return FALSE;
+			INT Fragment = 0, FacesInFragment = 0;
+			for (UINT Face = 0; Face < Section.NumTriangles; ++Face)
+			{
+				if (Section.Fragments.Num())
+				{
+					while (Fragment < Section.Fragments.Num() && FacesInFragment >= Section.Fragments(Fragment).NumPrimitives)
+					{
+						++Fragment;
+						FacesInFragment = 0;
+					}
+					if (!Section.Fragments.IsValidIndex(Fragment)) return FALSE;
+					++FacesInFragment;
+				}
+				FStaticMeshTriangle& Triangle = Recovered(Recovered.AddZeroed());
+				Triangle.MaterialIndex = S;
+				Triangle.FragmentIndex = Fragment;
+				Triangle.NumUVs = UVs;
+				for (INT C = 0; C < 3; ++C)
+				{
+					const UINT V = LOD.IndexBuffer.Indices(Section.FirstIndex + Face * 3 + C);
+					if (V >= LOD.VertexBuffer.GetNumVertices() || V >= LOD.PositionVertexBuffer.GetNumVertices())
+						return FALSE;
+					Triangle.Vertices[C] = LOD.PositionVertexBuffer.VertexPosition(V);
+					Triangle.Colors[C] = LOD.VertexBuffer.VertexColor(V);
+					for (INT U = 0; U < UVs; ++U)
+						Triangle.UVs[C][U] = LOD.VertexBuffer.GetVertexUV(V, U);
+				}
+			}
+		}
+		if (Recovered.Num() * 3 != LOD.IndexBuffer.Indices.Num()) return FALSE;
+		LOD.RawTriangles.Lock(LOCK_READ_WRITE);
+		appMemcpy(LOD.RawTriangles.Realloc(Recovered.Num()), Recovered.GetTypedData(), Recovered.Num() * sizeof(FStaticMeshTriangle));
+		LOD.RawTriangles.Unlock();
+	}
+	return TRUE;
+}
 
 inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackContext* Warn)
 {
@@ -146,6 +213,12 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 			Reader.Tell(), Reader.TotalSize());
 		return FALSE;
 	}
+	if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
+		if (!RestoreStaticMeshSource(*Mesh))
+		{
+			Warn->Logf(NAME_Error, TEXT("%s: cannot rebuild editable source triangles from the authored LOD sections"), *Block.Owner.Path);
+			return FALSE;
+		}
 	return TRUE;
 }
 }
