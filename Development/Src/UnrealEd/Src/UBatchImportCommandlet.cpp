@@ -28,6 +28,31 @@ UClass* StaticClassBatchImportCommandlet() { return UBatchImportCommandlet::Stat
 
 namespace
 {
+struct FImportTiming
+{
+	const TCHAR* Phase;
+	const TCHAR* Path;
+	UObject* Object;
+	DOUBLE Started;
+
+	FImportTiming(const TCHAR* InPhase, const TCHAR* InPath)
+		: Phase(InPhase), Path(InPath), Object(NULL), Started(appSeconds())
+	{}
+	FImportTiming(const TCHAR* InPhase, UObject* InObject)
+		: Phase(InPhase), Path(NULL), Object(InObject), Started(appSeconds())
+	{}
+	~FImportTiming()
+	{
+		const DOUBLE Seconds = appSeconds() - Started;
+		if (Path || Seconds >= 1.0)
+		{
+			const FString Name = Object ? Object->GetPathName() : FFilename(Path).GetCleanFilename();
+			warnf(NAME_Log, TEXT("ImportTiming %s %.3f %s"), Phase, Seconds, *Name);
+			GLog->Flush();
+		}
+	}
+};
+
 struct FPackageImport
 {
 	FFilename Input, Source, Output;
@@ -92,6 +117,7 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 		// Apply has finalized 2D faces with their exported settings.
 		if (Obj->IsA(UTexture2D::StaticClass()) || UE3::RetailEditor::DeferInterchangeCubeEdit(Obj))
 			continue;
+		FImportTiming Timing(TEXT("finalize"), Obj);
 		Obj->PostEditImport();
 		if (UMaterialInstance* Instance = Cast<UMaterialInstance>(Obj))
 			Instances.Set(Instance, Unvisited);
@@ -117,13 +143,17 @@ UBOOL FinalizeObjects(TArray<UObject*>& Imported)
 		while (Chain.Num())
 		{
 			Instance = Chain.Pop();
+			FImportTiming Timing(TEXT("finalize-instance"), Instance);
 			Instance->PostEditChange();
 			*Instances.Find(Instance) = Finished;
 		}
 	}
 	for (INT I = 0; I < Imported.Num(); ++I)
 		if (Imported(I)->IsA(UStaticMesh::StaticClass()))
+		{
+			FImportTiming Timing(TEXT("finalize-mesh"), Imported(I));
 			Imported(I)->PostEditChange();
+		}
 	return TRUE;
 }
 
@@ -222,8 +252,11 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	}
 	if (Jobs(0).Input.GetExtension() == TEXT("t3d"))
 	{
-		if (!ImportMap(Jobs))
-			return 1;
+		{
+			FImportTiming Timing(TEXT("map"), *Jobs(0).Input);
+			if (!ImportMap(Jobs))
+				return 1;
+		}
 		warnf(TEXT("Saved editable map %s"), *Jobs(0).Output);
 		return 0;
 	}
@@ -239,6 +272,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 			Job.Package = (*Known)->Package;
 			continue;
 		}
+		FImportTiming Timing(TEXT("load"), *Job.Input);
 		Job.Package = GFileManager->FileSize(*Job.Source) >= 0 ? LoadPackage(NULL, *Job.Source, LOAD_None)
 			: CreatePackage(NULL, *Job.Source.GetBaseFilename());
 		if (!Job.Package || Job.Package->GetName() != Job.Output.GetBaseFilename() ||
@@ -258,6 +292,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	for (INT I = 0; I < Jobs.Num(); ++I)
 	{
 		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
+		FImportTiming Timing(TEXT("declare"), *Jobs(I).Input);
 		if (!ReadPackageBody(Jobs(I), Text, Body) ||
 			!ImportT3DHierarchy(Jobs(I).Package, Body, T3D_Allocate, GWarn) || Errors != GWarn->Errors.Num())
 		{
@@ -268,6 +303,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	for (INT I = Jobs.Num() - 1; I >= 0; --I)
 	{
 		TGuardValue<FString> SourceFile(UFactory::CurrentFilename, Jobs(I).Input);
+		FImportTiming Timing(TEXT("apply"), *Jobs(I).Input);
 		if ((I != Jobs.Num() - 1 && !ReadPackageBody(Jobs(I), Text, Body)) ||
 			!ImportT3DHierarchy(Jobs(I).Package, Body, T3D_Apply, GWarn, &Imported) || Errors != GWarn->Errors.Num())
 		{
@@ -289,6 +325,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 	{
 		const FPackageImport& Job = *It.Value();
 		TGuardValue<TArray<UObject*>*> ExplicitExports(UE3::Package::AdditionalSaveRoots(), Roots.Find(Job.Package));
+		FImportTiming Timing(TEXT("save"), *Job.Output);
 		if (!SavePackage(Job.Package, NULL, 0, *Job.Output, GWarn)) return 1;
 		warnf(TEXT("Saved editable package %s"), *Job.Output);
 	}
