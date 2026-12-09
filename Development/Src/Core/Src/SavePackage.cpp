@@ -2161,6 +2161,18 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 		UBOOL bCompressFromMemory = FALSE;
 
 		ULinkerSave* Linker = NULL;
+		// A save linker is a UObject; GC may not run again until the whole batch
+		// completes. Its working tables belong only to this save, including any
+		// final compression pass that still needs the summary and export offsets.
+		struct FReleaseSaveState
+		{
+			ULinkerSave*& Linker;
+			~FReleaseSaveState()
+			{
+				if (Linker)
+					Linker->ReleaseSaveState();
+			}
+		} ReleaseSaveState{ Linker };
 #if !EXCEPTIONS_DISABLED
 		try
 #endif
