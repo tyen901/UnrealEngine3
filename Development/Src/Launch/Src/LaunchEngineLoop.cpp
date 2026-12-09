@@ -2306,7 +2306,21 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 #endif // WITH_FIREWALL_SUPPORT
 #endif // _WINDOWS && !CONSOLE
 
-	appInit( CmdLine, &::Log, LogConsolePtr, &Error, &GameWarn, &FileManager, new FCallbackEventObserver(), new FCallbackQueryDevice(), FConfigCacheIni::Factory );
+	// appInit registers listeners on this observer. Keep that observer for the whole launch.
+	FCallbackEventObserver* Events;
+	FCallbackQueryDevice* Queries;
+#if UE3_WITH_DESKTOP_EDITOR
+	if (bHasEditorToken)
+		UE3::Launch::GetDesktopEditorCallbacks(Events, Queries);
+	else
+#endif
+	{
+		static FCallbackEventObserver RuntimeEvents;
+		static FCallbackQueryDevice RuntimeQueries;
+		Events = &RuntimeEvents;
+		Queries = &RuntimeQueries;
+	}
+	appInit( CmdLine, &::Log, LogConsolePtr, &Error, &GameWarn, &FileManager, Events, Queries, FConfigCacheIni::Factory );
 #endif	// XBOX 
 
 #if WITH_SUBSTANCE_AIR
@@ -2783,7 +2797,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		GGameIcon	= GEditorIcon;
 
 #if UE3_WITH_DESKTOP_EDITOR
-		UE3::Launch::InitializeDesktopEditorServices();
+		GWarn = UE3::Launch::GetDesktopEditorFeedback();
 #else
 		GCallbackEvent	= new FCallbackEventDeviceEditor();
 		GCallbackQuery	= new FCallbackQueryDeviceEditor();

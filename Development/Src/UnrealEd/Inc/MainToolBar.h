@@ -57,19 +57,19 @@ public:
 
 private:
 	void OnTransformButtonRightClick(wxCommandEvent& Event);
+	void OnLightingTools(wxCommandEvent& Event);
 	DECLARE_EVENT_TABLE();
 
 	WxMaskedBitmap NewB, OpenB, SaveB, SaveAllB, UndoB, RedoB, CutB, CopyB, PasteB, SearchB;
 	WxMaskedBitmap FullScreenB, GenericB, KismetB, MouseLockB, ShowWidgetB, TranslateB, RotateB;
-	WxMaskedBitmap ScaleB, ScaleNonUniformB, BrushPolysB, PrefabLockB, KeepLightingB, DistributionToggleB;
-	WxMaskedBitmap CamSlowB, CamNormalB, CamFastB, ViewPushStartB, ViewPushStopB, ViewPushSyncB;
-	WxMaskedBitmap LightManagerB, PublishCookB, PublishCopyB, SocketsB;
-	WxMaskedBitmap ExportFbxB, BakeErrorCheckB, BakeFbxB, ImportFbxB;
-	WxMaskedBitmap CollisionNonUniformB, CollisionNonShapedB, CollisionNoGeometryB, ToggleLightingDummyB;
+	WxMaskedBitmap ScaleB, ScaleNonUniformB, BrushPolysB, PrefabLockB, DistributionToggleB;
+	WxMaskedBitmap ViewPushStartB, ViewPushStopB;
+	WxMaskedBitmap PublishCookB, SocketsB;
 	WxBitmap BuildGeometryB, BuildLightingB, BuildPathsB, BuildCoverB, BuildAllB;
-	WxBitmap PlayB, PlayPSB, PlayXBB;
+	WxBitmap PlayB;
 	WxMenuButton MRUButton;
 	wxMenu PasteSpecialMenu;
+	wxMenu LightingToolsMenu;
 	wxComboBox* CoordSystemCombo;
 	wxToolBarToolBase* ViewPushStartStopButton;
 };

@@ -1988,7 +1988,8 @@ public:
 template<typename T> void* operator new( size_t Size, TIndirectArray<T>& Array )
 {
 	check(Size == sizeof(T));
-	const INT Index = Array.AddRawItem((T*)appMalloc(Size));
+	// Elements are destroyed with a typed delete. Use the matching C++ allocation.
+	const INT Index = Array.AddRawItem(static_cast<T*>(::operator new(Size)));
 	return &Array(Index);
 }
 
