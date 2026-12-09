@@ -236,6 +236,12 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 	}
 	if (Block.HasStack) Object->SetFlags(RF_HasStack);
 	else Object->ClearFlags(RF_HasStack);
+	// An incremental import replaces the buffers of an already-loaded mesh. Its
+	// native editor hook retires render resources and waits before LOD arrays resize.
+	UStaticMesh* ExistingStatic = Cast<UStaticMesh>(Object);
+	USkeletalMesh* ExistingSkin = Cast<USkeletalMesh>(Object);
+	if ((ExistingStatic && ExistingStatic->LODModels.Num()) || (ExistingSkin && ExistingSkin->LODModels.Num()))
+		Object->PreEditChange(NULL);
 	Object->Serialize(Ar);
 	if (Ar.IsError() || Reader.IsError() || !Reader.AtEnd())
 	{
