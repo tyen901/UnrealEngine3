@@ -1554,6 +1554,9 @@ FMaterialShaderMap::~FMaterialShaderMap()
  * Used when compiling materials for other platforms in the ContentBrowser.
  */
 UBOOL GbForceMaterialNonPersistent = FALSE;
+#if UE3_RETAIL_TD
+extern UBOOL GAuthoringMaterialResources;
+#endif
 
 /**
 * Compiles the shaders for a material and caches them in this shader map.
@@ -1592,6 +1595,10 @@ UBOOL FMaterialShaderMap::Compile(
 	StaticParameters = *InStaticParameters;
 	Platform = InPlatform;
 	bIsPersistent = Material->IsPersistent() && (!GbForceMaterialNonPersistent);
+#if UE3_RETAIL_TD
+	// Authoring needs the real SM2 compiler verdict, not a process-wide shader cache entry.
+	bIsPersistent = bIsPersistent && !GAuthoringMaterialResources;
+#endif
 
 	const FString MaterialUsage = Material->GetMaterialUsageDescription();
 	const INT MaterialCodeLength = appStrlen(MaterialShaderCode) + 1;
@@ -1706,7 +1713,11 @@ UBOOL FMaterialShaderMap::Compile(
 	bCompiledSuccessfully = TRUE;
 
 	// Compile the shaders for this shader map now if the material is not deferring and deferred compiles are not enabled globally
-	if (bDebugDump || !Material->DeferFinishCompiling() && !GShaderCompilingThreadManager->IsDeferringCompilation())
+	if (bDebugDump
+#if UE3_RETAIL_TD
+		|| GAuthoringMaterialResources
+#endif
+		|| (!Material->DeferFinishCompiling() && !GShaderCompilingThreadManager->IsDeferringCompilation()))
 	{
 		GShaderCompilingThreadManager->FinishDeferredCompilation(*FriendlyName, Material->IsSpecialEngineMaterial(), bDebugDump);
 	}

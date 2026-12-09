@@ -6930,6 +6930,12 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 			PixelUniformExpressions = NewUniformExpressionSet.PixelExpressions;
 			UniformCubeTextureExpressions = NewUniformExpressionSet.UniformCubeTextureExpressions;
 		}
+		// A completed fallback probe has already produced the mask and editable
+		// expressions. Cook owns persistent platform shader maps.
+		if (GAuthoringMaterialResources)
+		{
+			OutShaderMap = NULL;
+		}
 #endif
 	}
 
