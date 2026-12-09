@@ -3514,6 +3514,9 @@ struct FShaderCodeChunk
  */
 FMaterial::~FMaterial()
 {
+#if UE3_RETAIL_TD
+	if (GUseRetailMaterialResults) GRetailMaterialResults.Remove(this);
+#endif
 	if (GIsEditor)
 	{
 		const FSetElementId FoundId = EditorLoadedMaterialResources.FindId(this);
@@ -6886,20 +6889,28 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 	if(bSuccess)
 	{
 #if UE3_RETAIL_TD
-		DroppedFallbackComponents = 0;
-		if (GAuthoringMaterialResources && !bGenerateFallback)
+		const FRetailMaterialResult* Source = GUseRetailMaterialResults ? GRetailMaterialResults.Find(this) : NULL;
+		DroppedFallbackComponents = Source ? Source->Dropped : 0;
+		if (GAuthoringMaterialResources && (!bGenerateFallback || Source))
 		{
-			// Translation produced the fields Serialize and RebuildTextureLookupInfo
-			// consume. Bytecode belongs to the shader cache, not the editable UPK.
-			// SM2 automatic fallback still needs the compiler to choose the saved mask.
+			// The editable graph supplies its own expressions. A managed retail resource
+			// already serialized the SM2 compiler's exact verdict; Cook owns bytecode.
+			OutShaderMap = NULL;
+			if (Source)
+			{
+				Id = Source->Id;
+				CompileErrors = Source->Errors;
+				if (DroppedFallbackComponents & FallbackFailed)
+				{
+					bValidCompilationOutput = TRUE;
+					return FALSE;
+				}
+			}
 			PixelUniformExpressions = NewUniformExpressionSet.PixelExpressions;
 			UniformCubeTextureExpressions = NewUniformExpressionSet.UniformCubeTextureExpressions;
-			OutShaderMap = NULL;
 			bValidCompilationOutput = TRUE;
 			return TRUE;
 		}
-		TGuardValue<UBOOL> ReuseProbe(GReuseAuthoringShaderProbe,
-			GAuthoringMaterialResources && bGenerateFallback && !bForceCompile && !bDebugDump);
 #endif
 		const FString MaterialShaderCode = MaterialTranslator.GetMaterialShaderCode();
 		bSuccess = CompileShaderMap(StaticParameters, Platform, NewUniformExpressionSet, OutShaderMap, MaterialShaderCode, bForceCompile, bDebugDump);

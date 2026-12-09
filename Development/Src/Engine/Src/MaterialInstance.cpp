@@ -19,17 +19,38 @@ namespace UE3::RetailMaterialInterchange
 {
 UBOOL Exporting = FALSE;
 
+static FString EscapeMaterialText(const FString& Value)
+{
+	return Value.Replace(TEXT("\\"), TEXT("\\\\")).Replace(TEXT("\""), TEXT("\\\""))
+		.Replace(TEXT("\n"), TEXT("\\n")).Replace(TEXT("\r"), TEXT("\\r"));
+}
+
 static void AppendName(FString& Text, FName Name)
 {
 	// The package name-table spelling and the number are independent; a literal "_0" is not a suffix.
-	const FString Spelling = Name.GetNameString().Replace(TEXT("\\"), TEXT("\\\\")).Replace(TEXT("\""), TEXT("\\\""))
-		.Replace(TEXT("\n"), TEXT("\\n")).Replace(TEXT("\r"), TEXT("\\r"));
+	const FString Spelling = EscapeMaterialText(Name.GetNameString());
 	Text += FString::Printf(TEXT(" \"%s\" %d"), *Spelling, Name.GetNumber());
 }
 
-void Write(const UMaterialInstance* Instance, FOutputDevice& Out, INT Indent)
+void Write(UMaterialInterface* Owner, FOutputDevice& Out, INT Indent)
 {
-	if (!Instance || !Instance->bHasStaticPermutationResource) return;
+	if (!Owner || Owner->IsTemplate()) return;
+	UMaterial* Base = Cast<UMaterial>(Owner);
+	UMaterialInstance* Instance = Cast<UMaterialInstance>(Owner);
+	if (!Base && (!Instance || !Instance->bHasStaticPermutationResource)) return;
+	for (INT Slot = 0; Slot < MSQ_MAX; ++Slot)
+	{
+		const FMaterialResource* R = Base ? Base->MaterialResources[Slot] : Instance->StaticPermutationResources[Slot];
+		if (!R) continue;
+		const DWORD Mask = R->GetDroppedFallbackComponents();
+		FString Row = FString::Printf(TEXT("%sCustomProperties MaterialResource %d %s %u %d %d"),
+			appSpc(Indent), Slot, *R->GetId().String(), Mask & ~FMaterial::FallbackFailed,
+			!!(Mask & FMaterial::FallbackFailed), R->GetCompileErrors().Num());
+		for (INT E = 0; E < R->GetCompileErrors().Num(); ++E)
+			Row += FString::Printf(TEXT(" \"%s\""), *EscapeMaterialText(R->GetCompileErrors()(E)));
+		Out.Logf(TEXT("%s\r\n"), *Row);
+	}
+	if (!Instance) return;
 	for (INT Slot = 0; Slot < ARRAY_COUNT(Instance->StaticParameters); ++Slot)
 	{
 		const FStaticParameterSet& Set = *Instance->StaticParameters[Slot];
@@ -82,6 +103,12 @@ public:
 		}
 		return Value.InitFromString(Token);
 	}
+	UBOOL String(FString& Value)
+	{
+		if (*Skip() != '"') return FALSE;
+		Cursor = ReadToken(Cursor, Value, FALSE);
+		return Cursor != NULL;
+	}
 	UBOOL Name(FName& Value)
 	{
 		if (*Skip() != '"') return FALSE;
@@ -95,6 +122,36 @@ public:
 	}
 };
 
+UBOOL ReadResource(UMaterialInterface* Owner, const TCHAR* Text, UINT& SeenSlots)
+{
+	if (!Owner || Owner->IsTemplate()) return FALSE;
+	UMaterial* Base = Cast<UMaterial>(Owner);
+	UMaterialInstance* Instance = Cast<UMaterialInstance>(Owner);
+	if (!Base && !Instance) return FALSE;
+	FFields F(Text);
+	INT Slot, Components, ErrorCount;
+	UBOOL Failed;
+	FRetailMaterialResult Result;
+	if (!F.Number(Slot) || Slot >= MSQ_MAX || (SeenSlots & (1u << Slot)) ||
+		!F.Guid(Result.Id) || !F.Number(Components) || !F.Bit(Failed) || !F.Number(ErrorCount)) return FALSE;
+	Result.Dropped = DWORD(Components) | (Failed ? FMaterial::FallbackFailed : 0u);
+	for (INT E = 0; E < ErrorCount; ++E)
+	{
+		FString Error;
+		if (!F.String(Error)) return FALSE;
+		Result.Errors.AddItem(Error);
+	}
+	if (!F.Done()) return FALSE;
+	SeenSlots |= 1u << Slot;
+	if (GUseRetailMaterialResults && Result.Id.IsValid())
+	{
+		FMaterialResource*& R = Base ? Base->MaterialResources[Slot] : Instance->StaticPermutationResources[Slot];
+		if (!R) R = Owner->AllocateResource();
+		R->UseRetailSourceId(Result.Id);
+		GRetailMaterialResults.Set(R, Result);
+	}
+	return TRUE;
+}
 UBOOL Read(UMaterialInstance* Instance, const TCHAR* Text, UINT& SeenSlots)
 {
 	INT Slot, SwitchCount, MaskCount;

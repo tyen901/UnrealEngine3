@@ -208,7 +208,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 
 INT UBatchImportCommandlet::Main(const FString& Params)
 {
-	FScopedAuthoringMaterialResources AuthorResources;
+	FScopedAuthoringMaterialResources AuthorResources(ParseParam(*Params, TEXT("UseRetailMaterialResources")));
 	TArray<FPackageImport> Jobs;
 	const TCHAR* Arg = *Params;
 	FString Batch, Lines, Line;

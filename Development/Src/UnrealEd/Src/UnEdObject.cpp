@@ -628,7 +628,7 @@ static const TCHAR* ImportProperties(
 	TSet<FDefinedProperty> DefinedProperties;
 #if UE3_RETAIL_TD
 	TArray<UnFbx::FAuthoredStaticLOD> StaticLODs;
-	UINT MaterialSlots = 0;
+	UINT MaterialSlots = 0, ResourceSlots = 0;
 #endif
 
 	// Parse all objects stored in the actor.
@@ -1255,6 +1255,15 @@ static const TCHAR* ImportProperties(
 					Warn->Logf(NAME_Error, TEXT("Invalid static mesh section on %s: %s"), *SubobjectOuter->GetPathName(), Str);
 					return NULL;
 				}
+			}
+			if (ParseCommand(&Str, TEXT("MaterialResource")))
+			{
+				if (GT3DPass != T3D_Allocate && !UE3::RetailMaterialInterchange::ReadResource(Cast<UMaterialInterface>(SubobjectOuter), Str, ResourceSlots))
+				{
+					Warn->Logf(NAME_Error, TEXT("Invalid material resource on %s"), *SubobjectOuter->GetPathName());
+					return NULL;
+				}
+				continue;
 			}
 			if (ParseCommand(&Str, TEXT("MaterialPermutation")))
 			{

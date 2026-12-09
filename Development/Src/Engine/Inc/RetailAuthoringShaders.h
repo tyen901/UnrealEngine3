@@ -4,7 +4,7 @@
 class FScopedAuthoringMaterialResources
 {
 public:
-	FScopedAuthoringMaterialResources();
+	explicit FScopedAuthoringMaterialResources(UBOOL bUseRetailResults);
 	~FScopedAuthoringMaterialResources();
 private:
 	FScopedAuthoringMaterialResources(const FScopedAuthoringMaterialResources&);
@@ -12,4 +12,12 @@ private:
 };
 
 extern UBOOL GAuthoringMaterialResources;
-extern UBOOL GReuseAuthoringShaderProbe;
+class FMaterial;
+struct FRetailMaterialResult
+{
+	FGuid Id;
+	DWORD Dropped;
+	TArray<FString> Errors;
+};
+extern UBOOL GUseRetailMaterialResults;
+extern TMap<const FMaterial*, FRetailMaterialResult> GRetailMaterialResults;

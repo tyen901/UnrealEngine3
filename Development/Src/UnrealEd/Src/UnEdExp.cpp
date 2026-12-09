@@ -383,7 +383,7 @@ public:
 		}
 		Owner->ExportCustomProperties(Out, Indent);
 		ExportInterchangeFont(Cast<UFont>(Owner), Out, Indent);
-		UE3::RetailMaterialInterchange::Write(Cast<UMaterialInstance>(Owner), Out, Indent);
+		UE3::RetailMaterialInterchange::Write(Cast<UMaterialInterface>(Owner), Out, Indent);
 	}
 
 	void Object(UObject* Obj, INT Indent)

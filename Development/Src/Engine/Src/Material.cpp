@@ -4,6 +4,10 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_TD
+#include "RetailAuthoringShaders.h"
+#include "RetailMaterialInterchange.h"
+#endif
 #include "EngineMaterialClasses.h"
 #include "EngineDecalClasses.h"
 
@@ -1470,6 +1474,10 @@ void UMaterial::FlushResourceShaderMaps()
 		if(MaterialResources[QualityIndex])
 		{
 			MaterialResources[QualityIndex]->FlushShaderMap();
+#if UE3_RETAIL_TD
+			// Keep the resource initialized by this managed source block, not its old shader map.
+			if (GUseRetailMaterialResults && GRetailMaterialResults.Find(MaterialResources[QualityIndex])) continue;
+#endif
 			MaterialResources[QualityIndex]->SetId(FGuid(0,0,0,0));
 			MaterialResources[QualityIndex] = NULL;
 		}
@@ -1555,7 +1563,12 @@ void UMaterial::PreSave()
 	//since only dummy materials are saved, or when cooking, since compiling material shaders is handled explicitly by the commandlet.
 	if (!GIsUCCMake && !GIsCooking)
 	{
+		#if UE3_RETAIL_TD
+		CacheResourceShaders(GRHIShaderPlatform, FALSE, GUseRetailMaterialResults &&
+			GRetailMaterialResults.Find(MaterialResources[MSQ_LOW]) != NULL);
+#else
 		CacheResourceShaders(GRHIShaderPlatform, FALSE);
+#endif
 	}
 #endif // WITH_EDITORONLY_DATA
 }
@@ -1722,6 +1735,7 @@ void UMaterial::PostLoad()
 	Super::PostLoad();
 
 #if UE3_RETAIL_TD
+	if (UE3::RetailMaterialInterchange::Exporting) return;
 	const EShaderPlatform Platform = (GCookingTarget & UE3::PLATFORM_Windows) ? SP_PCD3D_SM3 : GRHIShaderPlatform;
 	CacheResourceShaders(Platform, FALSE);
 	if (FallbackMaterial)
