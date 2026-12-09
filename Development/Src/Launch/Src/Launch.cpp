@@ -282,6 +282,7 @@ void ReleaseNamedMutex( void )
 	if( GNamedMutex )
 	{
 		ReleaseMutex( GNamedMutex );
+		CloseHandle( GNamedMutex );
 		GNamedMutex = NULL;
 	}
 }
@@ -290,8 +291,30 @@ UBOOL MakeNamedMutex( const TCHAR* CmdLine )
 {
 	UBOOL bIsFirstInstance = FALSE;
 
-#if defined(UE3_RETAIL_TD)
-	const TCHAR* MutexName = TEXT("UnrealEngine3_3_ME1-1");
+#if UE3_RETAIL_TD
+	TCHAR MutexName[MAX_SPRINTF] = TEXT("UnrealEngine3_3_ME1-1");
+	if (ParseParam(CmdLine, TEXT("NOHOMEDIR")))
+	{
+		// These launches write configuration, shaders and scratch inside their
+		// own stage. Directory identity also unifies path aliases and junctions.
+		TCHAR Directory[MAX_PATH];
+		const DWORD Length = GetModuleFileName(NULL, Directory, ARRAY_COUNT(Directory));
+		if (!Length || Length >= ARRAY_COUNT(Directory))
+			return FALSE;
+		TCHAR* Separator = appStrrchr(Directory, '\\');
+		if (!Separator) return FALSE;
+		*Separator = 0;
+		HANDLE Dir = CreateFile(Directory, FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+			FILE_FLAG_BACKUP_SEMANTICS, NULL);
+		if (Dir == INVALID_HANDLE_VALUE) return FALSE;
+		BY_HANDLE_FILE_INFORMATION Info;
+		const BOOL Found = GetFileInformationByHandle(Dir, &Info);
+		CloseHandle(Dir);
+		if (!Found) return FALSE;
+		appSprintf(MutexName, TEXT("UnrealEngine3_3_ME1-1_%08x_%08x%08x"),
+			Info.dwVolumeSerialNumber, Info.nFileIndexHigh, Info.nFileIndexLow);
+	}
 #else
 	TCHAR MutexName[MAX_SPRINTF] = TEXT( "" );
 	appSprintf( MutexName, TEXT( "UnrealEngine3_%d" ), GAMENAME );
@@ -306,8 +329,11 @@ UBOOL MakeNamedMutex( const TCHAR* CmdLine )
 	}
 	else
 	{
-		// Still need to release it in this case, because it gave us a valid copy
-		ReleaseNamedMutex();
+		if (GNamedMutex)
+		{
+			CloseHandle(GNamedMutex);
+			GNamedMutex = NULL;
+		}
 		// There is already another instance of the game running.
 		bIsFirstInstance = FALSE;
 	}
