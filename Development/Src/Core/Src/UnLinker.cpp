@@ -3483,20 +3483,28 @@ FName ULinkerLoad::ResolveResourceName( PACKAGE_INDEX ResourceIndex )
 }
 
 // Find the index of a specified object without regard to specific package.
-INT ULinkerLoad::FindExportIndex( FName ClassName, FName ClassPackage, FName ObjectName, INT ExportOuterIndex )
+static INT FindExactExport(ULinkerLoad& Linker, FName ClassName, FName ClassPackage, FName ObjectName, INT ExportOuterIndex)
 {
-	INT iHash = HashNames( ObjectName, ClassName, ClassPackage ) & (ARRAY_COUNT(ExportHash)-1);
-	for( INT i=ExportHash[iHash]; i!=INDEX_NONE; i=ExportMap(i)._iHashNext )
+	INT iHash = HashNames(ObjectName, ClassName, ClassPackage) & (ARRAY_COUNT(Linker.ExportHash)-1);
+	for (INT i=Linker.ExportHash[iHash]; i!=INDEX_NONE; i=Linker.ExportMap(i)._iHashNext)
 	{
 		if
-		(  (ExportMap(i).ObjectName  ==ObjectName                              )
-		&& (ExportMap(i).OuterIndex  ==ExportOuterIndex || ExportOuterIndex==INDEX_NONE)
-		&& (GetExportClassPackage(i) ==ClassPackage                            )
-		&& (GetExportClassName   (i) ==ClassName                               ) )
+		(  Linker.ExportMap(i).ObjectName == ObjectName
+		&& (Linker.ExportMap(i).OuterIndex == ExportOuterIndex || ExportOuterIndex == INDEX_NONE)
+		&& Linker.GetExportClassPackage(i) == ClassPackage
+		&& Linker.GetExportClassName(i) == ClassName )
 		{
 			return i;
 		}
 	}
+
+	return INDEX_NONE;
+}
+
+INT ULinkerLoad::FindExportIndex( FName ClassName, FName ClassPackage, FName ObjectName, INT ExportOuterIndex )
+{
+	const INT Match = FindExactExport(*this, ClassName, ClassPackage, ObjectName, ExportOuterIndex);
+	if (Match != INDEX_NONE) return Match;
 
 	// If an object with the exact class wasn't found, look for objects with a subclass of the requested class.
 	for(INT ExportIndex = 0;ExportIndex < ExportMap.Num();ExportIndex++)
@@ -3922,6 +3930,43 @@ UBOOL ULinkerLoad::WillTextureBeLoaded( UClass* Class, INT ExportIndex )
 	}
 }
 
+#if UE3_RETAIL_TD
+// A physical donor can contain a cooked copy of an object that is also shipped
+// in its original package. Only the owning linker may instantiate that object.
+static UBOOL FindOriginalExport(ULinkerLoad& Carrier, INT Index, FDependencyRef& Original)
+{
+	TArray<INT, TInlineAllocator<8> > Chain;
+	INT I = Index;
+	while (Carrier.ExportMap(I).OuterIndex > 0)
+	{
+		Chain.AddItem(I);
+		I = Carrier.ExportMap(I).OuterIndex - 1;
+	}
+	const FObjectExport& Root = Carrier.ExportMap(I);
+	if (!Chain.Num() || Root.OuterIndex || !Root.HasAnyFlags(EF_ForcedExport) ||
+		Carrier.GetExportClassName(I) != NAME_Package) return FALSE;
+
+	FString File;
+	if (!GPackageFileCache->FindPackageFile(*Root.ObjectName.ToString(), NULL, File)) return FALSE;
+	ULinkerLoad* Owner = UObject::GetPackageLinker(NULL, *File, LOAD_NoVerify, NULL, NULL);
+	if (!Owner || Owner == &Carrier || Owner->LinkerRoot->GetFName() != Root.ObjectName ||
+		!(Owner->Summary.PackageFlags & PKG_Cooked)) return FALSE;
+
+	INT Outer = ROOTPACKAGE_INDEX;
+	for (INT J = Chain.Num()-1; J >= 0; --J)
+	{
+		I = Chain(J);
+		const INT Match = FindExactExport(*Owner, Carrier.GetExportClassName(I), Carrier.GetExportClassPackage(I),
+			Carrier.ExportMap(I).ObjectName, Outer);
+		if (Match == INDEX_NONE || Owner->ExportMap(Match).HasAnyFlags(EF_ForcedExport)) return FALSE;
+		Outer = Match + 1;
+	}
+	Original.Linker = Owner;
+	Original.ExportIndex = Outer - 1;
+	return TRUE;
+}
+#endif
+
 UObject* ULinkerLoad::CreateExport( INT Index )
 {
 	FScopedCreateExportCounter ScopedCounter( this, Index );
@@ -3935,6 +3980,15 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		check(Export.ObjectName!=NAME_None || !(Export.ObjectFlags&RF_Public));
 		check(GObjBeginLoadCount>0);
 
+#if UE3_RETAIL_TD
+		if (ImportSource && (LoadFlags & LOAD_PhysicalExports) && Export.HasAnyFlags(EF_ForcedExport)
+			&& GetExportClassName(Index) != NAME_Package)
+		{
+			FDependencyRef Original;
+			if (FindOriginalExport(*this, Index, Original))
+				return Original.Linker->CreateExport(Original.ExportIndex);
+		}
+#endif
 		// editor loads force exported object from original package, not cooked package (unless we are script patching)
 		if (GIsEditor && !GIsScriptPatcherActive && !(LoadFlags & LOAD_PhysicalExports) && Export.HasAnyFlags(EF_ForcedExport))
 		{
