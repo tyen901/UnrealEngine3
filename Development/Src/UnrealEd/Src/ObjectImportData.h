@@ -33,11 +33,14 @@ struct FBakedData
 	TArray<FReference> References;
 	TArray<BYTE> Bytes;
 	INT HasStack = 0;
+	INT PackageOrigin = 0;
+	UBOOL HasPackageNames = FALSE;
 
 	UBOOL Read(const TCHAR* Header, const TCHAR*& Text, const TCHAR* EndTag = TEXT("BakedData"))
 	{
 		INT Size = 0;
 		Parse(Header, TEXT("HasStack="), HasStack);
+		HasPackageNames = Parse(Header, TEXT("PackageOrigin="), PackageOrigin);
 		if (!Owner.Read(Header) || !Parse(Header, TEXT("Bytes="), Size) || Size <= 0)
 			return FALSE;
 		FString Line;
@@ -105,11 +108,34 @@ public:
 class FNativeBodyReader : public FBindingArchive
 {
 public:
-	explicit FNativeBodyReader(FArchive& Reader) : FBindingArchive(Reader, FALSE) {}
+	TArray<FString> Names;
+	INT OffsetBias;
+	UBOOL UsePackageNames;
+
+	FNativeBodyReader(FArchive& Reader, const FBakedData& Block)
+		: FBindingArchive(Reader, FALSE), OffsetBias(0), UsePackageNames(Block.HasPackageNames)
+	{
+		if (UsePackageNames)
+		{
+			Reader << Names;
+			OffsetBias = Block.PackageOrigin - Reader.Tell();
+		}
+	}
+	virtual INT Tell() { return InnerArchive.Tell() + OffsetBias; }
+	virtual INT TotalSize() { return InnerArchive.TotalSize() + OffsetBias; }
+	virtual void Seek(INT Position) { InnerArchive.Seek(Position - OffsetBias); }
 	FArchive& operator<<(FName& Value) override
 	{
-		FString Base;
 		INT Number = 0;
+		if (UsePackageNames)
+		{
+			INT Slot = INDEX_NONE;
+			InnerArchive << Slot << Number;
+			if (!Names.IsValidIndex(Slot)) { ArIsError = TRUE; return *this; }
+			Value = FName(*Names(Slot), Number);
+			return *this;
+		}
+		FString Base;
 		InnerArchive << Base << Number;
 		Value = FName(Base.Len() ? *Base : TEXT("None"), Number);
 		return *this;
@@ -192,7 +218,7 @@ inline UBOOL ImportNativeBody(FBakedData& Block, UObject* Object, FFeedbackConte
 		Object->GetPathName() != Block.Owner.Path)
 		return FALSE;
 	FMemoryReader Reader(Block.Bytes, TRUE);
-	FNativeBodyReader Ar(Reader);
+	FNativeBodyReader Ar(Reader, Block);
 	for (INT I = 0; I < Block.References.Num(); ++I)
 	{
 		UObject* Target = Block.References(I).Resolve(Object->GetOutermost());
