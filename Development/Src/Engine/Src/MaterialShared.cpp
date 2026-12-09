@@ -3951,12 +3951,13 @@ public:
 			}
 		}
 
+#if !UE3_RETAIL_TD
+		// The v536 base pass modulates its computed lighting color directly.
 		if (((Material->GetBlendMode() == BLEND_Modulate) || (Material->GetBlendMode() == BLEND_ModulateAndAdd)) && Material->GetLightingModel() != MLM_Unlit)
 		{
 			Errorf(TEXT("Dynamically lit translucency is not supported for %s materials."), *GetBlendModeString(Material->GetBlendMode()));
 		}
 
-#if !UE3_RETAIL_TD
 		BuildInputsString();
 #endif
 
