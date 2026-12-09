@@ -5,7 +5,7 @@
 #include "PackageSaveRoots.h"
 #include "FConfigCacheIni.h"
 
-extern UBOOL GAuthoringMaterialResources;
+#include "RetailAuthoringShaders.h"
 
 namespace UE3::RetailEditor
 {
@@ -196,7 +196,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 
 INT UBatchImportCommandlet::Main(const FString& Params)
 {
-	TGuardValue<UBOOL> AuthorResources(GAuthoringMaterialResources, TRUE);
+	FScopedAuthoringMaterialResources AuthorResources;
 	TArray<FPackageImport> Jobs;
 	const TCHAR* Cursor = *Params;
 	FString First;
