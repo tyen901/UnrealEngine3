@@ -1973,8 +1973,6 @@ static const TCHAR* ImportProperties(
 			}
 		}
 		FinishInterchangeFont(Cast<UFont>(SubobjectOuter));
-		if (UMorphTargetSet* Set = Cast<UMorphTargetSet>(SubobjectOuter))
-			if (!UnFbx::ImportAuthoredMorphTargets(*Set, *Warn)) return NULL;
 	}
 #endif
 	return SourceText;
