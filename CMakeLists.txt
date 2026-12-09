@@ -484,6 +484,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSceneCapture.cpp"
         ${retail_d3d9_runtime}
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/Engine/Src/CoverGroupRenderingComponent.cpp"
         "${stock_ue3}/Engine/Src/DebugRenderSceneProxy.cpp"
         "${stock_ue3}/Engine/Src/PathRenderingComponent.cpp"
@@ -957,6 +958,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/D3D9Drv/Inc" "${editor_nvapi_SOURCE_DIR}" "${editordxmath_SOURCE_DIR}/Inc")
     set_property(SOURCE
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
     set_property(SOURCE
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
@@ -1029,7 +1031,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         vorbisfile vorbisenc vorbis Ogg::ogg UE3OpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        advapi32 d3d9 d3dcompiler dbghelp dinput8 dxguid faultrep gdi32 imm32 powrprof psapi user32 wer ws2_32 RetailXInput RetailD3DXMath
+        EditorShaderReflection advapi32 d3d9 d3dcompiler dbghelp dinput8 dxguid faultrep gdi32 imm32 powrprof psapi user32 wer ws2_32 RetailXInput RetailD3DXMath
     )
     add_subdirectory(Development/External/FCollada EXCLUDE_FROM_ALL)
     set(collada_editor "${stock_ue3}/UnrealEd")

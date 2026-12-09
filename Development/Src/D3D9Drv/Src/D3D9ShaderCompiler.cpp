@@ -25,7 +25,6 @@ using FD3D9CompilerBuffer = ID3DXBuffer;
 namespace
 {
 static_assert(sizeof(D3DXMACRO) == 8);
-static_assert(sizeof(D3DXCONSTANT_DESC) == 0x30);
 
 struct FRetailD3DX9Compiler
 {
@@ -96,13 +95,12 @@ struct FRetailD3DXCompileCall
 	DWORD Flags;
 	ID3DXBuffer** Shader;
 	ID3DXBuffer** Errors;
-	ID3DXConstantTable** ConstantTable;
 
 	static int Invoke(void* Context)
 	{
 		const FRetailD3DXCompileCall& Call = *static_cast<FRetailD3DXCompileCall*>(Context);
 		return Call.Compiler.Compile(Call.Source, Call.SourceLength, Call.Macros, Call.Includes,
-			Call.Entry, Call.Profile, Call.Flags, Call.Shader, Call.Errors, Call.ConstantTable);
+			Call.Entry, Call.Profile, Call.Flags, Call.Shader, Call.Errors, NULL);
 	}
 
 	static int HandleFault(void*, void*)
@@ -381,6 +379,10 @@ static void D3D9PreProcessShader(
 	TRefCountPtr<FD3D9CompilerBuffer> Errors;
 	FD3DIncludeEnvironment IncludeEnvironment(Environment);
 
+	const FD3D9AppendConstant AppendConstant = [](void* Context, const FD3D9ConstantDesc& Constant)
+	{
+		static_cast<TArray<FD3D9ConstantDesc>*>(Context)->AddItem(Constant);
+	};
 	TRefCountPtr<ID3DBlob> Disassembly;
 	FTCHARToANSI AnsiSourceFile(*SourceFile);
 #if UE3_RETAIL_NATIVE_LOOKUP
@@ -391,12 +393,11 @@ static void D3D9PreProcessShader(
 		return FALSE;
 	}
 
-	TRefCountPtr<ID3DXConstantTable> ConstantTable;
 	FTCHARToANSI EntryAnsi(FunctionName);
 	FTCHARToANSI ProfileAnsi(ShaderProfile);
 	FRetailD3DXCompileCall Call = { Compiler, (ANSICHAR*)AnsiSourceFile, UINT(AnsiSourceFile.Length()),
 		&Macros(0), &IncludeEnvironment, (ANSICHAR*)EntryAnsi, (ANSICHAR*)ProfileAnsi, CompileFlags,
-		Shader.GetInitReference(), Errors.GetInitReference(), ConstantTable.GetInitReference() };
+		Shader.GetInitReference(), Errors.GetInitReference() };
 
 	Compiler.DebugMute(TRUE);
 	int Status;
@@ -413,49 +414,29 @@ static void D3D9PreProcessShader(
 
 	if (SUCCEEDED(Result))
 	{
-		D3DXCONSTANTTABLE_DESC Description;
-		if (!Shader || !ConstantTable || FAILED(ConstantTable->GetDesc(&Description)))
+		if (!Shader)
 		{
-			FilteredErrors.AddItem(TEXT("D3DXCompileShader returned no valid shader constant table."));
+			FilteredErrors.AddItem(TEXT("D3DXCompileShader returned no shader bytecode."));
 			return FALSE;
 		}
-		for (UINT Index = 0; Index < Description.Constants; ++Index)
+		// The retail compiler's constant-table handles are not large-address aware.
+		TRefCountPtr<ID3DBlob> ReadErrors;
+		const HRESULT ReadResult = ReadD3D9ShaderBytecode(
+			static_cast<const unsigned char*>(Shader->GetBufferPointer()), Shader->GetBufferSize(),
+			(ANSICHAR*)EntryAnsi, &Constants, AppendConstant, ReadErrors.GetInitReference(), Disassembly.GetInitReference());
+		if (FAILED(ReadResult))
 		{
-			D3DXCONSTANT_DESC NativeConstant;
-			UINT Count = 1;
-			const D3DXHANDLE Handle = ConstantTable->GetConstant(NULL, Index);
-			if (FAILED(ConstantTable->GetConstantDesc(Handle, &NativeConstant, &Count)))
-			{
-				FilteredErrors.AddItem(TEXT("Could not read the D3DX shader constant description."));
-				return FALSE;
-			}
-			if (strlen(NativeConstant.Name) >= FD3D9ConstantDesc::MaxNameLength)
-			{
-				FilteredErrors.AddItem(TEXT("D3DX shader constant name exceeds the parameter record."));
-				return FALSE;
-			}
-			FD3D9ConstantDesc& Constant = *new(Constants) FD3D9ConstantDesc;
-			appStrncpyANSI(Constant.Name, NativeConstant.Name, FD3D9ConstantDesc::MaxNameLength);
-			Constant.bIsSampler = NativeConstant.RegisterSet == D3DXRS_SAMPLER;
-			Constant.RegisterIndex = NativeConstant.RegisterIndex;
-			Constant.RegisterCount = NativeConstant.RegisterCount;
-		}
-		// The legacy D3DX9 disassembler can fault formatting valid compiler output.
-		const HRESULT DisassembleResult = D3DDisassemble(Shader->GetBufferPointer(),
-			Shader->GetBufferSize(), 0, NULL, Disassembly.GetInitReference());
-		if (FAILED(DisassembleResult))
-		{
-			FilteredErrors.AddItem(FString::Printf(TEXT("D3DDisassemble failed (0x%08x)."), DWORD(DisassembleResult)));
+			if (ReadErrors)
+				FilteredErrors.AddItem(ANSI_TO_TCHAR(static_cast<const ANSICHAR*>(ReadErrors->GetBufferPointer())));
+			else
+				FilteredErrors.AddItem(FString::Printf(TEXT("Could not read compiled D3D9 shader bytecode (0x%08x)."), DWORD(ReadResult)));
 			return FALSE;
 		}
 	}
 #else
 	HRESULT Result = CompileD3D9ShaderBytecode((ANSICHAR*)AnsiSourceFile, AnsiSourceFile.Length(),
 		&Macros(0), &IncludeEnvironment, TCHAR_TO_ANSI(FunctionName), TCHAR_TO_ANSI(ShaderProfile),
-		CompileFlags, &Constants, [](void* Context, const FD3D9ConstantDesc& Constant)
-		{
-			static_cast<TArray<FD3D9ConstantDesc>*>(Context)->AddItem(Constant);
-		}, Shader.GetInitReference(), Errors.GetInitReference(), Disassembly.GetInitReference());
+		CompileFlags, &Constants, AppendConstant, Shader.GetInitReference(), Errors.GetInitReference(), Disassembly.GetInitReference());
 #endif
 
 	if(FAILED(Result))

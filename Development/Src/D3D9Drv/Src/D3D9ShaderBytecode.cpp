@@ -36,6 +36,13 @@ HRESULT CompileD3D9ShaderBytecode(const char* Source, SIZE_T Length, const D3D_S
 
 	const unsigned char* Bytes = static_cast<const unsigned char*>((*Shader)->GetBufferPointer());
 	const unsigned int Size = static_cast<unsigned int>((*Shader)->GetBufferSize());
+	return ReadD3D9ShaderBytecode(Bytes, Size, Entry, Constants, Append, Errors, Disassembly);
+}
+
+HRESULT ReadD3D9ShaderBytecode(const unsigned char* Bytes, unsigned int Size, const char* Entry,
+	void* Constants, FD3D9AppendConstant Append, ID3DBlob** Errors, ID3DBlob** Disassembly)
+{
+	HRESULT Result = S_OK;
 	const MOJOSHADER_parseData* Table = MOJOSHADER_parse(MOJOSHADER_PROFILE_BYTECODE, Entry, Bytes, Size,
 		NULL, 0, NULL, 0, NULL, NULL, NULL);
 	if (Table->error_count)
