@@ -268,17 +268,14 @@ UMaterialInterface* UStaticMeshComponent::GetMaterial(INT MaterialIndex) const
 
 UMaterialInterface* UStaticMeshComponent::GetMaterial(INT MaterialIndex, INT LOD) const
 {
-	if (MaterialIndex < Materials.Num() && Materials(MaterialIndex))
+	if (Materials.IsValidIndex(MaterialIndex) && Materials(MaterialIndex))
 	{
 		return Materials(MaterialIndex);
 	}
 	if (StaticMesh && LOD < StaticMesh->LODModels.Num())
 	{
+		// The renderer and collision data pass the authored material slot, not a section ordinal.
 		const TArray<FStaticMeshElement>& Elements = StaticMesh->LODModels(LOD).Elements;
-		if (MaterialIndex < Elements.Num())
-		{
-			MaterialIndex = Elements(MaterialIndex).MaterialIndex;
-		}
 		for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
 		{
 			const FStaticMeshElement& Element = Elements(ElementIndex);
@@ -299,7 +296,7 @@ UBOOL UStaticMeshComponent::UsesOnlyUnlitMaterials() const
 	}
 	for (INT ElementIndex = 0; ElementIndex < GetNumElements(); ++ElementIndex)
 	{
-		UMaterialInterface* Interface = GetMaterial(ElementIndex);
+		UMaterialInterface* Interface = GetMaterial(StaticMesh->LODModels(0).Elements(ElementIndex).MaterialIndex);
 		UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
 		if (!Material || Material->LightingModel != MLM_Unlit)
 		{
@@ -400,7 +397,11 @@ void UStaticMeshComponent::GetUsedMaterials(TArray<UMaterialInterface*>& OutMate
 			const TArray<FStaticMeshElement>& Elements = StaticMesh->LODModels(LODIndex).Elements;
 			for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
 			{
+#if UE3_RETAIL_TD
+				OutMaterials.AddItem(GetMaterial(Elements(ElementIndex).MaterialIndex, LODIndex));
+#else
 				OutMaterials.AddItem(GetMaterial(ElementIndex, LODIndex));
+#endif
 			}
 		}
 	}
