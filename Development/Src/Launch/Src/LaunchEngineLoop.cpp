@@ -1554,6 +1554,7 @@ void appUpdateTimeAndHandleMaxTickRate()
 			SCOPE_CYCLE_COUNTER(STAT_GameIdleTime);
 
 #if !FLASH
+#if !UE3_RETAIL_TD
 			if (GSystemSettings.bAllowPerFrameSleep)
 			{
 				if (GIsHighPrecisionThreadingEnabled)
@@ -1561,7 +1562,9 @@ void appUpdateTimeAndHandleMaxTickRate()
 					appSleep( WaitTime );
 				}
 				else
+#endif
 				{
+					// The retail client always waits for its configured tick rate.
 					// Sleep if we're waiting more than 5 ms. We set the scheduler granularity to 1 ms
 					// at startup on PC. We reserve 2 ms of slack time which we will wait for by giving
 					// up our timeslice.
@@ -1576,12 +1579,13 @@ void appUpdateTimeAndHandleMaxTickRate()
 						appSleep( 0 );
 					}
 				}
+#if !UE3_RETAIL_TD
 			}
 			else if (GSystemSettings.bAllowPerFrameYield)
 			{
 				appSleep( 0 );
 			}
-
+#endif
 #endif
 			GCurrentTime = appSeconds();
 		}
