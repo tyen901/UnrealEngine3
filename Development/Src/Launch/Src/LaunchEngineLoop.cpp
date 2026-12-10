@@ -995,7 +995,7 @@ void UE3::Launch::AppendNativeStartupPackages(TArray<FString>& Names, UBOOL bSee
 void GetNonNativeStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename=NULL, UBOOL bIsCreatingHashes=FALSE)
 {
 #if defined(UE3_RETAIL_TD)
-	if (!GIsEditor && !GIsUCC)
+	if (!GIsEditor && !GIsUCC && GUseSeekFreeLoading)
 	{
 		PackageNames.AddItem(TEXT("Startup"));
 	}
