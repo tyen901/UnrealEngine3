@@ -506,6 +506,9 @@ struct FT3DArchetypeDefaults::FState
 					P->CopySingleValue(Dest, From, Object, Object, &Graph);
 			}
 		}
+		// Property copies retain component template pointers. Resolve those through the
+		// same graph that maps the signed, often differently named, actor children.
+		Object->InstanceComponentTemplates(&Graph);
 		Visiting.RemoveKey(Object);
 		Done.Add(Object);
 		return TRUE;

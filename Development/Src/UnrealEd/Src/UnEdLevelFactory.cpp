@@ -178,6 +178,7 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	UBOOL bWorldInfoRecord = FALSE;
 	INT ActorIndex = 0;
 	TMap<AActor*, FString> ActorProperties;
+	TMap<AActor*, FString> LocalActorTemplates;
 	FString MapObjects, WorldObjects, LevelObjects, ModelPath;
 	TArray<FString> SequenceOrder, ComponentOrder, WorldReferenceOrder;
 	TArray<UE3::MapText::FBakedData> Baked, Native;
@@ -271,21 +272,27 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 			Parse(Str, TEXT("NAME="), ActorName);
 
 			AActor* Archetype = NULL;
-			FString ArchetypeName;
+			FString ArchetypeName, LocalTemplate;
 			if (Parse(Str, TEXT("Archetype="), ArchetypeName))
 			{
 				TArray<FString> Refs;
 				ArchetypeName.ParseIntoArray(&Refs, TEXT("'"), TRUE);
-				if (Refs.Num() == 2)
+				UClass* Type = Refs.Num() == 2 ? FindObject<UClass>(ANY_PACKAGE, *Refs(0)) : NULL;
+				if (Type && Type->IsChildOf(AActor::StaticClass()) && ActorClass->IsChildOf(Type))
 				{
-					if (UClass* ArchetypeClass = FindObject<UClass>(ANY_PACKAGE, *Refs(0)))
+					Archetype = Cast<AActor>(UObject::StaticFindObject(Type, ANY_PACKAGE, *Refs(1)));
+					if (!Archetype && !bPaste)
 					{
-						if (ArchetypeClass->IsChildOf(AActor::StaticClass()))
-							Archetype = Cast<AActor>(UObject::StaticFindObject(ArchetypeClass, ANY_PACKAGE, *Refs(1)));
+						if (Refs(1).StartsWith(GWorld->GetOutermost()->GetName() + TEXT(".")))
+							LocalTemplate = Refs(1);
 						else
-							Warn->Logf(NAME_Warning, TEXT("Invalid archetype specified in subobject definition '%s': %s is not a child of Actor"),
-								Str, *Refs(0));
+							Archetype = Cast<AActor>(UObject::StaticLoadObject(Type, NULL, *Refs(1), NULL, LOAD_NoWarn | LOAD_NoRedirects, NULL));
 					}
+				}
+				if (!Archetype && !LocalTemplate.Len() && !bPaste)
+				{
+					Warn->Logf(NAME_Error, TEXT("Unresolved actor archetype %s for %s"), *ArchetypeName, *ActorName.ToString());
+					return NULL;
 				}
 			}
 
@@ -346,7 +353,11 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 					ActorClass->GetDefaultActor()->Rotation, Archetype, TRUE, FALSE);
 			}
 			if (Actor)
+			{
 				ActorProperties.Set(Actor, *PropertyText);
+				if (LocalTemplate.Len())
+					LocalActorTemplates.Set(Actor, LocalTemplate);
+			}
 			else if (!bPaste)
 			{
 				Warn->Logf(NAME_Error, TEXT("Could not spawn T3D actor %s"), *ActorName.ToString());
@@ -390,9 +401,21 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				!ImportT3DHierarchy(Level, *LevelObjects, Pass, Warn, &Imported))
 				return NULL;
 			if (Pass == T3D_Allocate)
+			{
 				for (TMap<AActor*, FString>::TIterator It(ActorProperties); It; ++It)
 					if (!ImportT3DHierarchy(It.Key(), *It.Value(), Pass, Warn))
 						return NULL;
+				for (TMap<AActor*, FString>::TIterator It(LocalActorTemplates); It; ++It)
+				{
+					AActor* Template = FindObject<AActor>(ANY_PACKAGE, *It.Value());
+					if (!Template || !It.Key()->IsA(Template->GetClass()))
+					{
+						Warn->Logf(NAME_Error, TEXT("Unresolved local actor archetype %s"), *It.Value());
+						return NULL;
+					}
+					It.Key()->SetArchetype(Template);
+				}
+			}
 		}
 		GWorld->ExtraReferencedObjects.Empty(WorldReferenceOrder.Num());
 		for (INT I = 0; I < WorldReferenceOrder.Num(); ++I)
