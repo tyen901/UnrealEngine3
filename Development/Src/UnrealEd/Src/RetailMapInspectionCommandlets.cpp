@@ -174,9 +174,37 @@ INT CheckPlacedSections(const FString& MapFile, const FString& Manifest)
 		if (F(7) != TEXT("-"))
 		{
 			const FName Name(*F(7), FNAME_Find);
-			UTexture* Texture = NULL;
-			const UBOOL Found = Instance && Name != NAME_None && Instance->GetTextureParameterValue(Name, Texture);
-			Require(Found && MatchesPlacedReference(Texture, UTexture::StaticClass(), F(8)), TEXT("instance texture parameter"), F(8), Texture);
+			const UMaterialInstanceConstant* Constant = Cast<UMaterialInstanceConstant>(Material);
+			const FTextureParameterValue* Override = NULL;
+			if (Constant && Name != NAME_None)
+			{
+				for (INT Index = 0; Index < Constant->TextureParameterValues.Num(); ++Index)
+				{
+					if (Constant->TextureParameterValues(Index).ParameterName == Name)
+					{
+						Override = &Constant->TextureParameterValues(Index);
+						break;
+					}
+				}
+			}
+			UTexture* Local = Override ? Override->ParameterValue : NULL;
+			Require(Override && MatchesPlacedReference(Local, UTexture::StaticClass(), F(8)),
+				TEXT("authored instance texture override"), F(8), Local);
+			UTexture* Effective = NULL;
+			const UBOOL Resolved = Instance && Name != NAME_None && Instance->GetTextureParameterValue(Name, Effective);
+			if (F(8) != TEXT("-"))
+			{
+				Require(Resolved && Effective == Local, TEXT("effective instance texture parameter"), F(8), Effective);
+			}
+			else
+			{
+				// Null is a serialized override row, but native lookup then asks the authored parent.
+				UTexture* Inherited = NULL;
+				const UBOOL ParentResolved = Parent && Name != NAME_None && Parent->GetTextureParameterValue(Name, Inherited);
+				Require(Resolved == ParentResolved && Effective == Inherited &&
+					(!Inherited || !Inherited->IsTemplate()), TEXT("inherited texture parameter"),
+					Inherited ? Inherited->GetPathName() : FString(TEXT("-")), Effective);
+			}
 		}
 		else if (F(8) != TEXT("-"))
 		{
