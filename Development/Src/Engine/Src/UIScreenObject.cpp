@@ -857,8 +857,15 @@ void UUIScreenObject::RebuildKeyboardNavigation()
 
 UBOOL UUIScreenObject::SetEnabled(UBOOL bEnabled, INT PlayerIndex)
 {
-	return ActivateStateByClass(bEnabled ? UUIState_Enabled::StaticClass() : UUIState_Disabled::StaticClass(),
-		PlayerIndex);
+	UClass* Enabled = UUIState_Enabled::StaticClass();
+	UClass* Disabled = UUIState_Disabled::StaticClass();
+	// The entering Disabled state uses the old Enabled position to release focus and pressed states.
+	if (!ActivateStateByClass(bEnabled ? Enabled : Disabled, PlayerIndex))
+	{
+		return FALSE;
+	}
+	DeactivateStateByClass(bEnabled ? Disabled : Enabled, PlayerIndex);
+	return TRUE;
 }
 
 UBOOL UUIScreenObject::ConditionalPropagateEnabledState(INT PlayerIndex, UBOOL bForce)
