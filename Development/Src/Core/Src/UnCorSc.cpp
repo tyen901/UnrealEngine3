@@ -1947,7 +1947,14 @@ void UObject::execDelegateFunction( FFrame& Stack, RESULT_DECL )
 		CallFunction( Stack, Result, FindFunctionChecked(Delegate->FunctionName) );
 	}
 	// if we are calling a delegate function (not a delegate property), invoke the default implementation
-	else if (DelegateProperty->SourceDelegate == NULL)
+	else if (DelegateProperty->SourceDelegate == NULL
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		// A retail local delegate may invoke the encoded default declared on this object.
+		|| (bLocalProp && (DelegateProperty->SourceDelegate->FunctionFlags & FUNC_Defined) &&
+			DelegateProperty->SourceDelegate->GetFName() == DelegateName &&
+			IsA(DelegateProperty->SourceDelegate->GetOwnerClass()))
+#endif
+	)
 	{
 		// default to the original default delegate
 		CallFunction( Stack, Result, FindFunctionChecked(DelegateName) );
