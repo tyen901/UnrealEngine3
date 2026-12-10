@@ -7,6 +7,7 @@
 #include "../Inc/SavePackageHelper.h"
 #include "FFeedbackContextAnsi.h"
 #include "ShaderCache.h"
+#include "RetailAuthoringShaders.h"
 #include "../Inc/PackageHelperFunctions.h"
 
 namespace UE3::RetailEditor
@@ -44,6 +45,8 @@ INT CheckPlacedSections(const FString& MapFile, const FString& Manifest)
 		warnf(NAME_Error, TEXT("Placed section preflight cannot read %s"), *Manifest);
 		return 1;
 	}
+	// The placed references need native objects, not compiled GPU permutations.
+	FScopedAuthoringMaterialResources SerializedResources(FALSE);
 	UPackage* Package = UObject::LoadPackage(NULL, *MapFile, LOAD_None);
 	UWorld* World = Package ? FindObject<UWorld>(Package, TEXT("TheWorld")) : NULL;
 	ULevel* Level = World ? World->PersistentLevel : NULL;
