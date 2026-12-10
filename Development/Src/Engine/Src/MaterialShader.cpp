@@ -710,6 +710,10 @@ void FMaterialPixelShaderParameters::BindRetail(const FShaderParameterMap& Param
 
 void FMaterialPixelShaderParameters::Bind(const FShaderParameterMap& ParameterMap)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// The retail material translator emits Texture2D_n / UniformScalar_n, not the stock pixel-prefixed groups.
+	BindRetail(ParameterMap);
+#else
 	FMaterialShaderParameters::Bind(ParameterMap, SF_Pixel);
 
 	// Bind uniform cube texture parameters.
@@ -747,6 +751,7 @@ void FMaterialPixelShaderParameters::Bind(const FShaderParameterMap& ParameterMa
 
 	AlphaSampleTextureParameter.Bind(ParameterMap,TEXT("AlphaSampleTexture"),TRUE);
 	FluidDetailNormalTextureParameter.Bind(ParameterMap,TEXT("FluidDetailNormalTexture"),TRUE);
+#endif
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP

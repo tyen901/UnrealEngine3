@@ -11,6 +11,8 @@
 
 IMPLEMENT_CLASS(UShaderCache);
 
+UBOOL GSerializingLocalShaderCache = FALSE;
+
 #if UE3_RETAIL_NATIVE_LOOKUP
 namespace UE3::RetailEngine
 {
@@ -23,11 +25,31 @@ UClass* StaticClassShaderCache()
 static void SerializeShaderRecords(const TMap<FGuid,FShader*>& InShaders,FArchive& Ar,
 	const TMap<FShaderType*,DWORD>* SourceCRCs);
 
+static UBOOL UsesVersionedRetailPixelBindings(FShaderType* Type)
+{
+	return Type->GetFrequency() == SF_Pixel && (Type->GetMaterialShaderType() || Type->GetMeshMaterialShaderType());
+}
+
+static DWORD RetailPixelBindingCRC(FShaderType* Type, DWORD SourceCRC)
+{
+	// Locally compiled material pixels previously serialized an empty stock binding table.
+	// Keep the retail reference CRC and unrelated shader classes unchanged.
+	const DWORD MaterialPixelBindingVersion = 1;
+	return UsesVersionedRetailPixelBindings(Type) ?
+		appMemCrc(&MaterialPixelBindingVersion, sizeof(MaterialPixelBindingVersion), SourceCRC) : SourceCRC;
+}
+
 template<typename Type>
 static UBOOL HasOutdatedRetailShaderSource(Type* ShaderType,const TMap<Type*,DWORD>& SourceCRCs)
 {
 	const DWORD* SavedCRC = SourceCRCs.Find(ShaderType);
-	return SavedCRC && *SavedCRC != UE3::RetailShaderArchive::GetShaderFileCRC(ShaderType->GetShaderFilename());
+	const DWORD SourceCRC = UE3::RetailShaderArchive::GetShaderFileCRC(ShaderType->GetShaderFilename());
+	if constexpr (std::is_same_v<Type,FShaderType>)
+	{
+		if (GSerializingLocalShaderCache && UsesVersionedRetailPixelBindings(ShaderType))
+			return !SavedCRC || *SavedCRC != RetailPixelBindingCRC(ShaderType, SourceCRC);
+	}
+	return SavedCRC && *SavedCRC != SourceCRC;
 }
 
 template<typename Type>
@@ -63,8 +85,6 @@ UShaderCache* GShaderCaches[SC_NumShaderCacheTypes][SP_NumPlatforms];
 /** The global shader caches for global shaders. */
 FShaderCache* GGlobalShaderCaches[SP_NumPlatforms];
 #endif
-
-UBOOL GSerializingLocalShaderCache = FALSE;
 
 /** Array of compressed shader caches.  This can only be read from / written to on the rendering thread. */
 TArray<const FCompressedShaderCodeCache*> GCompressedShaderCaches[SP_NumPlatforms];
@@ -486,7 +506,7 @@ void UShaderCache::RecordShaderTypeCRC(EShaderPlatform Platform,FShaderType* Typ
 {
 	if (UShaderCache* Cache = GShaderCaches[SC_Local][Platform])
 	{
-		Cache->ShaderTypeCRCs.Set(Type,CRC);
+		Cache->ShaderTypeCRCs.Set(Type,RetailPixelBindingCRC(Type,CRC));
 	}
 }
 
