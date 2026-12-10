@@ -479,6 +479,24 @@ struct FT3DArchetypeDefaults::FState
 		}
 	}
 
+	static void InheritProperties(UObject* Object, UObject* Template, const TSet<FDefinedProperty>* Defined,
+		FObjectInstancingGraph* Graph)
+	{
+		for (UProperty* P = Object->GetClass()->PropertyLink; P; P = P->PropertyLinkNext)
+		{
+			if (P->GetOwnerClass() == UObject::StaticClass() || P->HasAnyPropertyFlags(CPF_Native|CPF_Transient|CPF_Deprecated|CPF_ArchetypeProperty))
+				continue;
+			for (INT Index = 0; Index < P->ArrayDim; ++Index)
+			{
+				if (Defined && Defined->Contains(FDefinedProperty{P, Index})) continue;
+				BYTE* Dest = (BYTE*)Object + P->Offset + Index * P->ElementSize;
+				BYTE* From = (BYTE*)Template + P->Offset + Index * P->ElementSize;
+				if (!P->Identical(Dest, From))
+					P->CopySingleValue(Dest, From, Object, Object, Graph);
+			}
+		}
+	}
+
 	UBOOL Resolve(UObject* Object, FFeedbackContext* Warn)
 	{
 		const TSet<FDefinedProperty>* Defined = Tags.Find(Object);
@@ -493,19 +511,7 @@ struct FT3DArchetypeDefaults::FState
 		if (!Resolve(Template, Warn)) return FALSE;
 		FObjectInstancingGraph Graph(Object, Template);
 		MapChildren(Object, Template, Graph);
-		for (UProperty* P = Object->GetClass()->PropertyLink; P; P = P->PropertyLinkNext)
-		{
-			if (P->GetOwnerClass() == UObject::StaticClass() || P->HasAnyPropertyFlags(CPF_Native|CPF_Transient|CPF_Deprecated|CPF_ArchetypeProperty))
-				continue;
-			for (INT Index = 0; Index < P->ArrayDim; ++Index)
-			{
-				if (Defined->Contains(FDefinedProperty{P, Index})) continue;
-				BYTE* Dest = (BYTE*)Object + P->Offset + Index * P->ElementSize;
-				BYTE* From = (BYTE*)Template + P->Offset + Index * P->ElementSize;
-				if (!P->Identical(Dest, From))
-					P->CopySingleValue(Dest, From, Object, Object, &Graph);
-			}
-		}
+		InheritProperties(Object, Template, Defined, &Graph);
 		// Property copies retain component template pointers. Resolve those through the
 		// same graph that maps the signed, often differently named, actor children.
 		Object->InstanceComponentTemplates(&Graph);
@@ -597,10 +603,10 @@ static UBOOL ReadObjectPropertyLine(const TCHAR*& Text, FString& Line)
 		if (*Text == '\n') ++Text;
 		if (GT3DPass == T3D_Allocate)
 		{
-			// Only declarations participate in the allocation pass, not property or bulk text.
+			// Read declarations and native-record ownership, never property or bulk data.
 			const TCHAR* Header = Start;
 			if (!GetBEGIN(&Header, TEXT("Object")) && !GetEND(&Header, TEXT("Object")) &&
-				!GetEND(&Header, TEXT("TopLevelPackage")))
+				!GetEND(&Header, TEXT("TopLevelPackage")) && !GetBEGIN(&Header, TEXT("NativeData")))
 				continue;
 		}
 		FString Value(Length, Start);
@@ -730,6 +736,19 @@ static const TCHAR* ImportProperties(
 			continue;
 		
 #if UE3_RETAIL_TD
+		if (GT3DPass == T3D_Allocate && GetBEGIN(&Str, TEXT("NativeData")))
+		{
+			// A previously saved mesh can have stale overrides. Start from the actual class
+			// template before the apply pass sets any tags and restores the native body
+			// (including BodySetup and LODInfo). Scope-only declarations do not own a body.
+			if (SubobjectOuter && SubobjectOuter->IsA(UStaticMesh::StaticClass()))
+			{
+				UObject* Template = SubobjectOuter->GetArchetype();
+				if (Template && Template->HasAnyFlags(RF_ClassDefaultObject))
+					FT3DArchetypeDefaults::FState::InheritProperties(SubobjectOuter, Template, NULL, NULL);
+			}
+			continue;
+		}
 		if (GT3DPass == T3D_Apply && GetBEGIN(&Str, TEXT("NativeData")))
 		{
 			UE3::MapText::FBakedData Body;
