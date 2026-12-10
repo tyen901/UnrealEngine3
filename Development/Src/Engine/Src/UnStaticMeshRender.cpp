@@ -153,14 +153,28 @@ FStaticMeshSceneProxy::FLODInfo::FLODInfo(const UStaticMeshComponent* InComponen
 
 	const TArray<FStaticMeshElement>& Elements = Component->StaticMesh->LODModels(LODIndex).Elements;
 	Materials.Reserve(Elements.Num());
+	static const FString TraceMesh = []() {
+		FString Selection;
+		Parse(appCmdLine(), TEXT("RetailTraceMesh="), Selection, FALSE);
+		return Selection;
+	}();
+	const FString TracePath = TraceMesh.Len() ? Component->GetPathName() : FString();
+	const UBOOL bTraceMesh = TraceMesh.Len() && TracePath.InStr(*TraceMesh, FALSE, TRUE) != INDEX_NONE;
 	for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
 	{
 		UMaterialInterface* Material = Component->GetMaterial(Elements(ElementIndex).MaterialIndex, LODIndex);
-		if (!Material || (bHasStaticLighting && !Material->CheckMaterialUsage(MATUSAGE_StaticLighting)))
+		const TCHAR* Fallback = !Material ? TEXT("missing-section-material") :
+			(bHasStaticLighting && !Material->CheckMaterialUsage(MATUSAGE_StaticLighting)) ? TEXT("static-lighting-usage") : NULL;
+		if (bTraceMesh)
 		{
-			Material = GEngine->DefaultMaterial;
+			const FLightMapInteraction LightMap = GetLightMapInteraction();
+			debugf(TEXT("RetailTraceMesh: %s mesh=%s lod=%d section=%d triangles=%d material=%s selected=%s fallback=%s lightmap=%d authoredDirectional=%d"),
+				*TracePath, *Component->StaticMesh->GetPathName(), LODIndex, ElementIndex, Elements(ElementIndex).NumTriangles,
+				Material ? *Material->GetPathName() : TEXT("None"),
+				Fallback ? *GEngine->DefaultMaterial->GetPathName() : *Material->GetPathName(), Fallback ? Fallback : TEXT("none"),
+				INT(LightMap.GetType()), LightMap.GetType() == LMIT_Texture && LightMap.AllowsDirectionalLightmaps());
 		}
-		Materials.AddItem(Material);
+		Materials.AddItem(Fallback ? GEngine->DefaultMaterial : Material);
 	}
 }
 

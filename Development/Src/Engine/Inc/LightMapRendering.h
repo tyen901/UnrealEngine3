@@ -322,16 +322,45 @@ public:
 		void SetLightMapTextures(
 			FShader* PixelShader,
 			const UTexture2D* const * LightMapTextures,
-			UINT NumLightmapTextures) const
+			UINT NumLightmapTextures
+#if UE3_RETAIL_NATIVE_LOOKUP
+			, const FMaterialRenderProxy* MaterialRenderProxy
+#endif
+			) const
 		{
 #if UE3_RETAIL_NATIVE_LOOKUP
+			static const FString TraceLightMap = []() {
+				FString Selection;
+				Parse(appCmdLine(), TEXT("RetailTraceLightmap="), Selection, FALSE);
+				return Selection;
+			}();
 			FVector4 LightMapResolutions[NUM_DIRECTIONAL_LIGHTMAP_COEF];
 			for(UINT CoefficientIndex = 0;CoefficientIndex < NumLightmapTextures;CoefficientIndex++)
 			{
 				const UTexture2D* Texture = LightMapTextures[CoefficientIndex];
 				const FTexture* Resource = Texture->Resource;
+				const UBOOL bInitialized = Resource->IsInitialized();
+				if (TraceLightMap.Len())
+				{
+					const FString Path = Texture->GetPathName();
+					if (Path.InStr(*TraceLightMap, FALSE, TRUE) != INDEX_NONE)
+					{
+						const TCHAR* Reason = !LightMapTexturesParameter.IsBound() ? TEXT("unbound") :
+							bInitialized ? TEXT("authored") : TEXT("white-uninitialized");
+						const FString Line = FString::Printf(TEXT("RetailTraceLightmap: %s material=%s policy=%s slot=%u size=%dx%d selected=%s"),
+							*Path, *MaterialRenderProxy->GetMaterial()->GetFriendlyName(),
+							NumLightmapTextures == NUM_DIRECTIONAL_LIGHTMAP_COEF ? TEXT("directional") : TEXT("simple"),
+							CoefficientIndex, Texture->SizeX, Texture->SizeY, Reason);
+						static TSet<FString> Seen;
+						if (!Seen.Contains(Line))
+						{
+							Seen.Add(Line);
+							debugf(TEXT("%s"), *Line);
+						}
+					}
+				}
 				SetTextureParameter(PixelShader->GetPixelShader(),LightMapTexturesParameter,
-					Resource->IsInitialized() ? Resource : GWhiteTexture,CoefficientIndex);
+					bInitialized ? Resource : GWhiteTexture,CoefficientIndex);
 				const FLOAT SizeX = Texture->SizeX;
 				const FLOAT SizeY = Texture->SizeY;
 				LightMapResolutions[CoefficientIndex] = FVector4(SizeX,SizeY,1.0f / SizeX,1.0f / SizeY);
@@ -538,7 +567,7 @@ public:
 		VertexFactory->Set();
 		if (PixelShaderParameters)
 		{
-			PixelShaderParameters->SetLightMapTextures(PixelShader,Textures,NumLightMapCoefficients);
+			PixelShaderParameters->SetLightMapTextures(PixelShader,Textures,NumLightMapCoefficients,MaterialRenderProxy);
 		}
 	}
 
