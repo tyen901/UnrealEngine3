@@ -123,7 +123,8 @@ void USkelControlLimb::CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshCo
 		{
 			BoneAxisDirection = -BoneAxisDirection;
 		}
-		if (BoneAxisDirection == JointAxisDirection || (BoneAxisDirection | JointAxisDirection) >= 0.1f)
+		if (BoneAxisDirection.IsNearlyZero() || BoneAxisDirection == JointAxisDirection ||
+			(BoneAxisDirection | JointAxisDirection) >= 0.1f)
 		{
 			return Previous;
 		}
