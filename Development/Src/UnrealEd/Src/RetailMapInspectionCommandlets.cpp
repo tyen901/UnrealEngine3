@@ -1,6 +1,8 @@
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
 #include "UnTerrain.h"
+#include "EngineMaterialClasses.h"
+#include "EngineMeshClasses.h"
 #include "EngineSequenceClassesProfile.h"
 #include "../Inc/SavePackageHelper.h"
 #include "FFeedbackContextAnsi.h"
@@ -24,6 +26,188 @@ static_assert(sizeof(UPerformTerrainMaterialDumpCommandlet) == 0x7c);
 
 namespace
 {
+// This path checks serialized placement intent before world initialization. AllComponents
+// and bAttached are transient and can only be asserted after normal world attachment.
+UBOOL MatchesPlacedReference(const UObject* Object, UClass* Type, const FString& Expected)
+{
+	if (Expected == TEXT("-"))
+		return Object == NULL;
+	return Object && Object->IsA(Type) && !Object->IsTemplate() &&
+		!appStricmp(*Object->GetPathName().Replace(TEXT(":"), TEXT(".")), *Expected);
+}
+
+INT CheckPlacedSections(const FString& MapFile, const FString& Manifest)
+{
+	FString Text;
+	if (!appLoadFileToString(Text, *Manifest))
+	{
+		warnf(NAME_Error, TEXT("Placed section preflight cannot read %s"), *Manifest);
+		return 1;
+	}
+	UPackage* Package = UObject::LoadPackage(NULL, *MapFile, LOAD_None);
+	UWorld* World = Package ? FindObject<UWorld>(Package, TEXT("TheWorld")) : NULL;
+	ULevel* Level = World ? World->PersistentLevel : NULL;
+	if (!Level)
+	{
+		warnf(NAME_Error, TEXT("Placed section preflight cannot open the persistent level in %s"), *MapFile);
+		return 1;
+	}
+
+	TArray<FString> Rows;
+	Text.ParseIntoArray(&Rows, TEXT("\n"), TRUE);
+	INT Checked = 0;
+	UBOOL Passed = TRUE;
+	for (INT RowIndex = 0; RowIndex < Rows.Num(); ++RowIndex)
+	{
+		TArray<FString> F;
+		Rows(RowIndex).Replace(TEXT("\r"), TEXT("")).ParseIntoArray(&F, TEXT("\t"), FALSE);
+		if (F.Num() == 3 && F(0) == TEXT("level"))
+		{
+			const UBOOL Matches = MatchesPlacedReference(Level, ULevel::StaticClass(), F(1)) &&
+				MatchesPlacedReference(World, UWorld::StaticClass(), F(2)) &&
+				Level->GetOuter() == World;
+			if (!Matches)
+			{
+				warnf(NAME_Error, TEXT("Placed section preflight level identity mismatch: %s / %s"), *F(1), *F(2));
+				Passed = FALSE;
+			}
+			++Checked;
+			continue;
+		}
+		if (F.Num() == 4 && F(0) == TEXT("stream"))
+		{
+			const AWorldInfo* Info = Level->GetWorldInfo();
+			const FString Name = F(1).Mid(F(1).InStr(TEXT("."), TRUE) + 1);
+			ULevelStreaming* Stream = FindObject<ULevelStreaming>(World, *Name);
+			const UBOOL Matches = MatchesPlacedReference(Stream, ULevelStreaming::StaticClass(), F(1)) &&
+				Info && Info->StreamingLevels.ContainsItem(Stream) &&
+				!appStricmp(*Stream->GetClass()->GetPathName(), *F(2)) &&
+				!appStricmp(*Stream->PackageName.ToString(), *F(3));
+			if (!Matches)
+			{
+				warnf(NAME_Error, TEXT("Placed section preflight stream %s does not bind class %s to %s in WorldInfo"),
+					*F(1), *F(2), *F(3));
+				Passed = FALSE;
+			}
+			++Checked;
+			continue;
+		}
+		if (F.Num() == 3 && F(0) == TEXT("actor"))
+		{
+			const FString Name = F(1).Mid(F(1).InStr(TEXT("."), TRUE) + 1);
+			AActor* Actor = FindObject<AActor>(Level, *Name);
+			const UBOOL Matches = MatchesPlacedReference(Actor, AActor::StaticClass(), F(1)) &&
+				Actor->GetOuter() == Level && Level->Actors.ContainsItem(Actor) &&
+				!appStricmp(*Actor->GetClass()->GetPathName(), *F(2));
+			if (!Matches)
+			{
+				warnf(NAME_Error, TEXT("Placed section preflight actor %s expected %s in owning level; got %s"),
+					*F(1), *F(2), Actor ? *Actor->GetFullName() : TEXT("None"));
+				Passed = FALSE;
+			}
+			++Checked;
+			continue;
+		}
+		if (F.Num() != 14)
+		{
+			warnf(NAME_Error, TEXT("Placed section preflight row %d must contain 14 tab-separated fields"), RowIndex + 1);
+			return 1;
+		}
+		const UBOOL HasSection = F(4) != TEXT("-");
+		const TCHAR* Cursor = *F(4);
+		while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9')) ++Cursor;
+		if (HasSection && (!F(4).Len() || F(4).Len() > 5 || *Cursor))
+		{
+			warnf(NAME_Error, TEXT("Placed section preflight row %d has an invalid LOD0 section"), RowIndex + 1);
+			return 1;
+		}
+		const INT Section = HasSection ? appAtoi(*F(4)) : INDEX_NONE;
+		const FString ActorName = F(0).Mid(F(0).InStr(TEXT("."), TRUE) + 1);
+		const FString ComponentName = F(1).Mid(F(1).InStr(TEXT("."), TRUE) + 1);
+		AStaticMeshActor* Actor = FindObject<AStaticMeshActor>(Level, *ActorName);
+		UStaticMeshComponent* Component = Actor ? FindObject<UStaticMeshComponent>(Actor, *ComponentName) : NULL;
+		auto Require = [&](UBOOL Test, const TCHAR* Edge, const FString& Expected, const UObject* Actual)
+		{
+			if (!Test)
+			{
+				warnf(NAME_Error, TEXT("Placed section preflight %s LOD0 section %d: %s expected %s; got %s"),
+					*F(0), Section, Edge, *Expected, Actual ? *Actual->GetFullName() : TEXT("None"));
+				Passed = FALSE;
+			}
+			return Test;
+		};
+		if (!Require(MatchesPlacedReference(Actor, AStaticMeshActor::StaticClass(), F(0)) &&
+			Actor->GetOuter() == Level && Level->Actors.ContainsItem(Actor), TEXT("level actor"), F(0), Actor))
+			continue;
+		if (!Require(MatchesPlacedReference(Component, UStaticMeshComponent::StaticClass(), F(1)) &&
+			Component->GetOuter() == Actor, TEXT("component identity"), F(1), Component))
+			continue;
+		Require(Actor->StaticMeshComponent == Component, TEXT("primary render component"), F(1), Actor->StaticMeshComponent);
+		Require(Actor->Components.ContainsItem(Component), TEXT("owned Components membership"), F(1), NULL);
+		Require(MatchesPlacedReference(Actor->CollisionComponent, UPrimitiveComponent::StaticClass(), F(2)) &&
+			(!Actor->CollisionComponent || (Actor->CollisionComponent->GetOuter() == Actor &&
+				Actor->Components.ContainsItem(Actor->CollisionComponent))),
+			TEXT("owned collision component"), F(2), Actor->CollisionComponent);
+		UStaticMesh* Mesh = Component->StaticMesh;
+		if (!Require(MatchesPlacedReference(Mesh, UStaticMesh::StaticClass(), F(3)), TEXT("mesh binding"), F(3), Mesh))
+			continue;
+		UMaterialInterface* Material = NULL;
+		if (HasSection)
+		{
+			if (!Require(Mesh && Mesh->LODModels.Num() && Mesh->LODModels(0).Elements.IsValidIndex(Section),
+				TEXT("section bounds"), F(4), Mesh))
+				continue;
+			const FStaticMeshElement& Element = Mesh->LODModels(0).Elements(Section);
+			const UBOOL EmptySection = Element.NumTriangles == 0;
+			Require(!EmptySection || F(5) == TEXT("-"), TEXT("nonempty authored material section"), F(5), Mesh);
+			if (!EmptySection)
+				Material = Component->GetMaterial(Element.MaterialIndex, 0);
+		}
+		Require(MatchesPlacedReference(Material, UMaterialInterface::StaticClass(), F(5)), TEXT("section material"), F(5), Material);
+
+		UMaterialInstance* Instance = Cast<UMaterialInstance>(Material);
+		UMaterialInterface* Parent = Instance ? Instance->Parent : NULL;
+		Require(MatchesPlacedReference(Parent, UMaterialInterface::StaticClass(), F(6)), TEXT("material instance parent"), F(6), Parent);
+		if (F(7) != TEXT("-"))
+		{
+			const FName Name(*F(7), FNAME_Find);
+			UTexture* Texture = NULL;
+			const UBOOL Found = Instance && Name != NAME_None && Instance->GetTextureParameterValue(Name, Texture);
+			Require(Found && MatchesPlacedReference(Texture, UTexture::StaticClass(), F(8)), TEXT("instance texture parameter"), F(8), Texture);
+		}
+		else if (F(8) != TEXT("-"))
+		{
+			Require(FALSE, TEXT("missing texture parameter name"), F(8), NULL);
+		}
+
+		const FLightMap* Map = Component->LODData.Num() ? Component->LODData(0).LightMap.GetReference() : NULL;
+		const FLightMap2D* Baked = Map ? Map->GetLightMap2D() : NULL;
+		if (F(9) == TEXT("texture2D"))
+		{
+			Require(Baked != NULL, TEXT("baked lightmap type"), F(9), Component);
+			for (INT Slot = 0; Baked && Slot < NUM_STORED_LIGHTMAP_COEF; ++Slot)
+			{
+				const UTexture2D* Texture = Baked->GetTexture(Slot);
+				Require(MatchesPlacedReference(Texture, ULightMapTexture2D::StaticClass(), F(10 + Slot)) &&
+					(!Texture || (Texture->SizeX > 0 && Texture->SizeY > 0 && Texture->Mips.Num() &&
+						Texture->Mips(0).Data.GetBulkDataSize() > 0)),
+					*FString::Printf(TEXT("baked lightmap slot %d"), Slot), F(10 + Slot), Texture);
+			}
+		}
+		else if (F(9) == TEXT("vertex"))
+		{
+			const FLightMap1D* VertexMap = Map ? Map->GetLightMap1D() : NULL;
+			Require(VertexMap && VertexMap->NumSamples() > 0, TEXT("vertex lightmap samples"), F(9), Component);
+		}
+		else
+			Require(F(9) == TEXT("-") && !Map, TEXT("baked lightmap type"), F(9), Component);
+		++Checked;
+	}
+	warnf(TEXT("Placed section preflight %s: %d/%d contract rows checked, no world initialized"),
+		Passed && Checked ? TEXT("passed") : TEXT("failed"), Checked, Rows.Num());
+	return Passed && Checked ? 0 : 1;
+}
+
 void FindMapFiles(const TArray<FString>& Tokens, TArray<FFilename>& Maps)
 {
 	const FString Wildcard = Tokens.Num() ? Tokens(0) : FString(TEXT("*.")) + FURL::DefaultMapExt;
@@ -235,6 +419,16 @@ INT UPerformMapCheckCommandlet::Main(const FString& Params)
 {
 	TArray<FString> Tokens, Switches;
 	ParseCommandLine(*Params, Tokens, Switches);
+	FString PlacementManifest;
+	if (Parse(*Params, TEXT("PlacedSections="), PlacementManifest, FALSE))
+	{
+		if (Tokens.Num() != 1)
+		{
+			warnf(NAME_Error, TEXT("Usage: PerformMapCheck <map-file> -PlacedSections=<manifest>"));
+			return 1;
+		}
+		return CheckPlacedSections(Tokens(0), PlacementManifest);
+	}
 	TArray<FFilename> Maps;
 	FindMapFiles(Tokens, Maps);
 
