@@ -434,8 +434,11 @@ static_assert(sizeof(UMaterialExpressionLensFlareOcclusion) == 0x58);
 
 INT UMaterialExpressionLensFlareOcclusion::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
-	// Use the new, common OcclusionPercentage function
+#if UE3_RETAIL_TD
+	return Compiler->LensFlareOcclusion();
+#else
 	return Compiler->OcclusionPercentage();
+#endif
 }
 
 INT UMaterialExpressionLensFlareOcclusion::GetWidth() const
