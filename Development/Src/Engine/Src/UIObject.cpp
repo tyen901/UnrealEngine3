@@ -1,8 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIComponent.h"
 #include "UIContextMenu.h"
-#include "UIImage.h"
-#include "UILabel.h"
 #include "UIObject.h"
 #include "UIScene.h"
 #include "EngineUIPrivateClasses.h"
@@ -115,16 +113,17 @@ FName GetStylePropertyTag(FName ResolverTag, const UProperty* Property)
 	return DisplayName.Len() ? FName(*DisplayName) : Property->GetFName();
 }
 
-void CollectStyleProperties(UUIObject& Widget, FName StyleResolverTag, UProperty* SourceProperty,
+void CollectStyleProperties(UObject& Object, FName StyleResolverTag, UProperty* SourceProperty,
 	FStylePropertyMap& OutStyles)
 {
 	static const FName StyleStructName(TEXT("UIStyleReference"));
 	static const FName PrimaryStyleName(TEXT("PrimaryStyle"));
 	IUIStyleResolver* Resolver = static_cast<IUIStyleResolver*>(
-		Widget.GetInterfaceAddress(UUIStyleResolver::StaticClass()));
+		Object.GetInterfaceAddress(UUIStyleResolver::StaticClass()));
+	const UUIObject* Widget = Cast<UUIObject>(&Object);
 	const FName ResolverTag = Resolver ? Resolver->GetStyleResolverTag() : NAME_None;
 	const FName SourceTag = GetStylePropertyTag(StyleResolverTag, SourceProperty);
-	for (TFieldIterator<UProperty> Field(Widget.GetClass()); Field; ++Field)
+	for (TFieldIterator<UProperty> Field(Object.GetClass()); Field; ++Field)
 	{
 		UProperty* Property = *Field;
 		if (Property->HasAnyPropertyFlags(CPF_Native | CPF_Deprecated))
@@ -134,7 +133,7 @@ void CollectStyleProperties(UUIObject& Widget, FName StyleResolverTag, UProperty
 		UArrayProperty* ArrayProperty = Cast<UArrayProperty>(Property);
 		UStructProperty* StyleProperty = Cast<UStructProperty>(ArrayProperty ? ArrayProperty->Inner : Property);
 		if (!StyleProperty || StyleProperty->Struct->GetFName() != StyleStructName ||
-			(!Widget.bSupportsPrimaryStyle && StyleProperty->GetFName() == PrimaryStyleName))
+			(Widget && !Widget->bSupportsPrimaryStyle && StyleProperty->GetFName() == PrimaryStyleName))
 		{
 			continue;
 		}
@@ -145,7 +144,7 @@ void CollectStyleProperties(UUIObject& Widget, FName StyleResolverTag, UProperty
 
 		const FName Key = ResolverTag != NAME_None ? ResolverTag
 			: (StyleResolverTag != NAME_None ? StyleResolverTag : StyleProperty->GetFName());
-		BYTE* Value = reinterpret_cast<BYTE*>(&Widget) + Property->Offset;
+		BYTE* Value = reinterpret_cast<BYTE*>(&Object) + Property->Offset;
 		INT StyleCount = StyleProperty->ArrayDim;
 		if (ArrayProperty)
 		{
@@ -225,6 +224,46 @@ UUIStyle* FUIStyleReference::GetResolvedStyle(UUISkin* Skin, UBOOL& bChanged)
 UBOOL UUIObject::HasManagedStyle() const
 {
 	return (PrivateFlags & PRIVATE_ManagedStyle) != 0;
+}
+
+UBOOL UUIObject::SetWidgetStyle(UUIStyle* Style, FName ResolverTag, INT StyleIndex)
+{
+	if (Style && !Style->StyleID.IsValid())
+		return FALSE;
+
+	const UBOOL bManaged = HasManagedStyle();
+	UBOOL bChanged = FALSE;
+	for (INT ObjectIndex = INDEX_NONE; ObjectIndex < StyleSubscribers.Num(); ++ObjectIndex)
+	{
+		UObject* Source = ObjectIndex == INDEX_NONE ? this : StyleSubscribers(ObjectIndex).GetObject();
+		if (!Source)
+			continue;
+		FStylePropertyMap Properties;
+		CollectStyleProperties(*Source, NAME_None, NULL, Properties);
+		TArray<FUIStyleReference*> References;
+		Properties.MultiFind(ResolverTag, References);
+		for (INT Index = References.Num() - 1; Index >= 0; --Index)
+		{
+			if (StyleIndex != INDEX_NONE && References.Num() - 1 - Index != StyleIndex)
+				continue;
+			FUIStyleReference& Ref = *References(Index);
+			if (Style && !IsCompatibleStyle(Style, Ref.RequiredStyleClass))
+				continue;
+			// A managed style belongs to the parent. Cache its resolved object but not its ID.
+			if (!Style && !Ref.AssignedStyleID.IsValid())
+				continue;
+			const FGuid Id = Style && !bManaged && !Ref.IsDefaultStyle(Style) ? Style->StyleID : FGuid(0, 0, 0, 0);
+			if (Ref.ResolvedStyle != Style || Ref.AssignedStyleID != Id)
+			{
+				if (Style && !bManaged)
+					Source->Modify();
+				Ref.ResolvedStyle = Style;
+				Ref.AssignedStyleID = Id;
+				bChanged = TRUE;
+			}
+		}
+	}
+	return bChanged;
 }
 
 UBOOL UUIObject::ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty)
@@ -1348,56 +1387,12 @@ void UUIObject::execSetWidgetStyleByName(FFrame& Stack, RESULT_DECL)
 	P_GET_NAME(StyleName);
 	P_FINISH;
 	UUIScene* Scene = GetScene();
-	*static_cast<UBOOL*>(Result) = FALSE;
 	UUISkin* Skin = Scene && Scene->SceneClient ? Scene->SceneClient->ActiveSkin : NULL;
 	UUIStyle* Style = Skin ? Skin->FindStyle(StyleName) : NULL;
-	FUIStyleReference* Reference = NULL;
-	if (Style && Style->StyleID.IsValid())
-	{
-		if (StyleResolverTag == FName(TEXT("Image Style")))
-		{
-			UUIComp_DrawImage* ImageComponent = NULL;
-			if (UUIImage* Image = Cast<UUIImage>(this))
-			{
-				ImageComponent = Image->ImageComponent;
-			}
-			else if (UUILabel* Label = Cast<UUILabel>(this))
-			{
-				ImageComponent = Label->LabelBackground;
-			}
-			else
-			{
-				for (UClass* Class = GetClass(); Class; Class = Class->GetSuperClass())
-				{
-					if (Class->GetFName() == FName(TEXT("UIPanel")))
-					{
-						if (UObjectProperty* Property = FindField<UObjectProperty>(Class, TEXT("BackgroundImageComponent")))
-						{
-							ImageComponent = Cast<UUIComp_DrawImage>(*reinterpret_cast<UObject**>(
-								reinterpret_cast<BYTE*>(this) + Property->Offset));
-						}
-						break;
-					}
-				}
-			}
-			Reference = ImageComponent ? &ImageComponent->ImageStyle : NULL;
-		}
-		else if (StyleResolverTag == FName(TEXT("String Style")))
-		{
-			if (UUILabel* Label = Cast<UUILabel>(this))
-			{
-				Reference = Label->StringRenderComponent ? &Label->StringRenderComponent->StringStyle : NULL;
-			}
-		}
-	}
-	if (Reference && IsCompatibleStyle(Style, Reference->RequiredStyleClass)
-		&& Reference->ResolvedStyle != Style)
-	{
-		Reference->AssignedStyleID = Style->StyleID;
-		Reference->ResolvedStyle = NULL;
+	const UBOOL bChanged = Style && SetWidgetStyle(Style, StyleResolverTag);
+	if (bChanged)
 		RequestSceneUpdate(FALSE, FALSE, FALSE, TRUE);
-		*static_cast<UBOOL*>(Result) = TRUE;
-	}
+	*static_cast<UBOOL*>(Result) = bChanged;
 }
 
 void UUIObject::execTickAnim(FFrame& Stack, RESULT_DECL)

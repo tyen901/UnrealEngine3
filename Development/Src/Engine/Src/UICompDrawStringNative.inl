@@ -55,6 +55,11 @@ DECLARE_FUNCTION(UUIComp_DrawString::execEnableSubregion)
 	P_GET_BYTE(Orientation);
 	P_GET_UBOOL_OPTX(bShouldEnable, TRUE);
 	P_FINISH;
+	EnableSubregion(static_cast<EUIOrientation>(Orientation), bShouldEnable);
+}
+
+void UUIComp_DrawString::EnableSubregion(EUIOrientation Orientation, UBOOL bShouldEnable)
+{
 	if (ClampRegion[Orientation].bSubregionEnabled != !!bShouldEnable)
 	{
 		ClampRegion[Orientation].bSubregionEnabled = bShouldEnable;

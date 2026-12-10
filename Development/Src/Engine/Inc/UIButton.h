@@ -20,7 +20,7 @@ public:
 
 	DECLARE_CLASS(UUIButton, UUIObject, CLASS_Placeable | CLASS_HasComponents | CLASS_HasInstancedProps, Engine)
 
-protected:
+public:
 	void InitializeWidgetComponents() override;
 };
 

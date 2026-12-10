@@ -145,6 +145,7 @@ public:
 	DECLARE_FUNCTION(execSetSubregionAlignment);
 	DECLARE_FUNCTION(execSetSubregionOffset);
 	DECLARE_FUNCTION(execSetSubregionSize);
+	void EnableSubregion(EUIOrientation Orientation, UBOOL bShouldEnable);
 	DECLARE_FUNCTION(execEnableSubregion);
 	DECLARE_FUNCTION(execGetSubregionAlignment);
 	DECLARE_FUNCTION(execGetSubregionOffset);
