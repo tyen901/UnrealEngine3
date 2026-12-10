@@ -90,6 +90,7 @@ extern HWND GGameWindow;
 
 /** Whether the game is using the startup window procedure */
 extern UBOOL GGameWindowUsingStartupWindowProc;
+extern UBOOL GRenderGameOffscreen;
 
 /** Width of the primary monitor, in pixels. */
 extern INT GPrimaryMonitorWidth;
@@ -1471,6 +1472,7 @@ void appPlatformPostInit()
 {
 	if ( GIsGame )
 	{
+		GRenderGameOffscreen = ParseParam(appCmdLine(), TEXT("RenderOffscreen"));
 		// Register the window class
 		FString WindowClassName = FString(GPackage) + TEXT("Unreal") + TEXT("UWindowsClient");
 		WNDCLASSEXW Cls;
@@ -1500,7 +1502,7 @@ void appPlatformPostInit()
 			// Create a minimized game window
 			DWORD WindowStyle, WindowStyleEx;
 			WindowStyle = WS_OVERLAPPED | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_BORDER | WS_CAPTION;
-			WindowStyleEx = WS_EX_APPWINDOW;
+			WindowStyleEx = GRenderGameOffscreen ? WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW : WS_EX_APPWINDOW;
 
 			// Obtain width and height of primary monitor.
 			INT ScreenWidth  = GPrimaryMonitorWidth;
@@ -1521,7 +1523,10 @@ void appPlatformPostInit()
 			// Create the window
 			GGameWindow = CreateWindowEx( WindowStyleEx, *WindowClassName, *Name, WindowStyle, WindowPosX, WindowPosY, WindowWidth, WindowHeight, NULL, NULL, hInstance, NULL );
 			verify( GGameWindow );
-			ShowWindow( GGameWindow, SW_SHOWMINIMIZED );
+			if (!GRenderGameOffscreen)
+			{
+				ShowWindow( GGameWindow, SW_SHOWMINIMIZED );
+			}
 		}
 	}
 }
@@ -1635,7 +1640,7 @@ void appShowGameWindow()
 		Placement.length					= sizeof(WINDOWPLACEMENT);
 		GetWindowPlacement(GGameWindow, &Placement);
 		Placement.flags						= 0;
-		Placement.showCmd					= SW_SHOWNORMAL;	// Restores the minimized window (SW_SHOW won't do that)
+		Placement.showCmd					= GRenderGameOffscreen ? SW_HIDE : SW_SHOWNORMAL;	// Restores the minimized window (SW_SHOW won't do that)
 		Placement.rcNormalPosition.left		= PosX;
 		Placement.rcNormalPosition.right	= PosX + GGameWindowWidth;
 		Placement.rcNormalPosition.top		= PosY;

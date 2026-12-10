@@ -24,6 +24,7 @@ FWinTab* GWinTab = NULL;
  * The old method was using the delta time since the mouse was last moved, which could be many many seconds.
  */
 UBOOL GUseNewMouseInput = TRUE;
+extern UBOOL GRenderGameOffscreen;
 
 
 /**
@@ -365,6 +366,22 @@ void UWindowsClient::Init( UEngine* InEngine )
 		appSoundNodeRemoveBulkData();
 	}
 
+	// Pre-create 4 joysticks for XInput controllers.
+	for ( INT JoystickIndex=0; JoystickIndex < JOYSTICK_NUM_XINPUT_CONTROLLERS; ++JoystickIndex )
+	{
+		FJoystickInfo *JoystickInfo = new(Joysticks) FJoystickInfo;
+		appMemzero( JoystickInfo, sizeof(*JoystickInfo) );
+		JoystickInfo->ControllerId = JoystickIndex;
+		JoystickInfo->JoystickType = JOYSTICK_X360;
+		JoystickInfo->bIsConnected = !GRenderGameOffscreen;
+	}
+
+	// An offscreen viewport receives only application input, never desktop input.
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
+
 	// Save the current sticky/toggle/filter key settings so they can be restored them later
 	// If there are .ini settings, use them instead of the current system settings.
 	// NOTE: Whenever we exit and restore these settings gracefully, the .ini settings are removed.
@@ -424,16 +441,6 @@ void UWindowsClient::Init( UEngine* InEngine )
  	Property.dwData				= DIPROPAXISMODE_REL;
 	verify( SUCCEEDED( DirectInput8Mouse->SetProperty(DIPROP_AXISMODE,&Property.diph) ) );
 
-	// Pre-create 4 joysticks for XInput controllers.
-	for ( INT JoystickIndex=0; JoystickIndex < 4; ++JoystickIndex )
-	{
-		FJoystickInfo *JoystickInfo = new(Joysticks) FJoystickInfo;
-		appMemzero( JoystickInfo, sizeof(*JoystickInfo) );
-		JoystickInfo->ControllerId = JoystickIndex;
-		JoystickInfo->JoystickType = JOYSTICK_X360;
-		JoystickInfo->bIsConnected = TRUE;
-	}
-
 	DirectInput8->EnumDevices( DI8DEVCLASS_GAMECTRL, EnumJoystickChangesCallback, NULL, DIEDFL_ATTACHEDONLY );
 
 	// Check if we launched from inside a Remote Desktop session.
@@ -492,6 +499,12 @@ void UWindowsClient::FinishDestroy()
 		}
 		Viewports.Empty();
 
+		if (GRenderGameOffscreen)
+		{
+			Super::FinishDestroy();
+			return;
+		}
+
 		// Stop capture.
 		SetCapture( NULL );
 		ClipCursor( NULL );
@@ -533,6 +546,11 @@ void UWindowsClient::FinishDestroy()
 //
 void UWindowsClient::ShutdownAfterError()
 {
+	if (GRenderGameOffscreen)
+	{
+		Super::ShutdownAfterError();
+		return;
+	}
 	debugf( NAME_Exit, TEXT("Executing UWindowsClient::ShutdownAfterError") );
 
 	SetCapture( NULL );
@@ -588,6 +606,10 @@ void UWindowsClient::Tick( FLOAT DeltaTime )
  */
 void UWindowsClient::ProcessInput( FLOAT DeltaTime )
 {
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
 	SCOPE_CYCLE_COUNTER(STAT_InputTime);
 
 #if USE_NEW_MOUSECAPTURE

@@ -43,6 +43,7 @@ UBOOL GShouldEnqueueModifierStateUpdates = FALSE;
 
 /** Settings for the game Window */
 HWND GGameWindow = NULL;
+UBOOL GRenderGameOffscreen = FALSE;
 UBOOL GGameWindowUsingStartupWindowProc = FALSE;	// Whether the game is using the startup window procedure
 UBOOL GUseGameWindowUponResize = TRUE;				// Whether FWindowsViewport::Resize should use GGameWindow rather than create a new window
 DWORD GGameWindowStyle = 0;
@@ -186,16 +187,23 @@ FWindowsViewport::FWindowsViewport(UWindowsClient* InClient,FViewportClient* InV
 	// Creates the viewport window.
 	Resize(InSizeX,InSizeY,InFullscreen,InPosX,InPosY);
 
-	// Set as active window.
-	::SetActiveWindow(Window);
-
-	// Set initial key state.
-	for(UINT KeyIndex = 0;KeyIndex < 256;KeyIndex++)
+	if (!GRenderGameOffscreen)
 	{
-		if ( Client->KeyMapVirtualToName.HasKey(KeyIndex) )
+		// Set as active window.
+		::SetActiveWindow(Window);
+
+		// Set initial key state.
+		for(UINT KeyIndex = 0;KeyIndex < 256;KeyIndex++)
 		{
-			KeyStates[KeyIndex] = ::GetKeyState(KeyIndex) & 0x8000;
+			if ( Client->KeyMapVirtualToName.HasKey(KeyIndex) )
+			{
+				KeyStates[KeyIndex] = ::GetKeyState(KeyIndex) & 0x8000;
+			}
 		}
+	}
+	else
+	{
+		appMemzero(KeyStates, sizeof(KeyStates));
 	}
 
 #if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
@@ -282,7 +290,7 @@ FWindowsViewport::~FWindowsViewport()
 
 void FWindowsViewport::Destroy()
 {
-	if (Window != NULL)
+	if (!GRenderGameOffscreen && Window != NULL)
 	{
 		RECT ClipRect;
 		UBOOL bClipRectValid = (::GetClipCursor( &ClipRect ) != 0);
@@ -319,6 +327,10 @@ void FWindowsViewport::Destroy()
 //
 void FWindowsViewport::Resize(UINT NewSizeX,UINT NewSizeY,UBOOL NewFullscreen,INT InPosX, INT InPosY)
 {
+	if (GRenderGameOffscreen)
+	{
+		NewFullscreen = FALSE;
+	}
 	UBOOL bSaveResolutionSettings = TRUE;
 
 	if( bPerformingSize )
@@ -380,7 +392,7 @@ void FWindowsViewport::Resize(UINT NewSizeX,UINT NewSizeY,UBOOL NewFullscreen,IN
 
 	// Adjust window size based on the styles
 	RECT WindowMargins;
-	UBOOL	bShowWindow		= TRUE;
+	UBOOL	bShowWindow		= !GRenderGameOffscreen;
 	INT		WindowPosX		= InPosX;
 	INT		WindowPosY		= InPosY;
 	INT		WindowWidth		= NewSizeX;
@@ -529,7 +541,7 @@ void FWindowsViewport::Resize(UINT NewSizeX,UINT NewSizeY,UBOOL NewFullscreen,IN
 		else
 		{
 			// Create the window
-			Window = CreateWindowEx( WS_EX_APPWINDOW, *Client->WindowClassName, *Name, WindowStyle, WindowPosX, WindowPosY, WindowWidth, WindowHeight, ParentWindow, NULL, hInstance, this );
+			Window = CreateWindowEx( GRenderGameOffscreen ? WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW : WS_EX_APPWINDOW, *Client->WindowClassName, *Name, WindowStyle, WindowPosX, WindowPosY, WindowWidth, WindowHeight, ParentWindow, NULL, hInstance, this );
 		}
 		verify( Window );
 	}
@@ -619,6 +631,7 @@ void FWindowsViewport::UpdateWindow( UBOOL NewFullscreen, DWORD WindowStyle, INT
 	// contain extra bits, such as WS_CLIPSIBLINGS. At least this check will catch the four cases above.
 	// Also, SWP_NOSENDCHANGING must not be set.
 	UINT Flags = /*SWP_NOSENDCHANGING |*/ SWP_NOZORDER;
+	if (GRenderGameOffscreen) Flags |= SWP_NOACTIVATE;
 	if ( (CurrentWindowStyle & WindowStyle) != WindowStyle )
 	{
 		SetWindowLong(Window, GWL_STYLE, WindowStyle);
@@ -746,6 +759,10 @@ UBOOL FWindowsViewport::IsCursorVisible( ) const
 
 void FWindowsViewport::ShowCursor( UBOOL bVisible)
 {
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
 	UBOOL bIsCursorVisible = IsCursorVisible();
 	if ( bVisible && !bIsCursorVisible )
 	{
@@ -771,6 +788,10 @@ void FWindowsViewport::ShowCursor( UBOOL bVisible)
 
 void FWindowsViewport::CaptureMouse( UBOOL bCapture )
 {
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
 	HWND CaptureWindow = ::GetCapture();
 	UBOOL bIsMouseCaptured = (CaptureWindow == Window);
 	bCapturingMouseInput = bCapture;
@@ -788,6 +809,10 @@ void FWindowsViewport::CaptureMouse( UBOOL bCapture )
 
 void FWindowsViewport::UpdateMouseLock( UBOOL bEnforceMouseLockRequestedFlag )
 {
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
 	// If we're the foreground window, let us decide whether the system cursor should be visible or not.
 	UBOOL bIsForeground = (::GetForegroundWindow() == Window);
 	UBOOL bIsSystemCursorVisible;
@@ -880,6 +905,10 @@ void FWindowsViewport::UpdateMouseLock( UBOOL bEnforceMouseLockRequestedFlag )
 
 UBOOL FWindowsViewport::UpdateMouseCursor( UBOOL bSetCursor )
 {
+	if (GRenderGameOffscreen)
+	{
+		return FALSE;
+	}
 #if !defined(UE3_RETAIL_TD)
 	if (!IsFakeMobileTouchesEnabled())
 #endif
@@ -1019,6 +1048,10 @@ UBOOL FWindowsViewport::KeyState(FName Key) const
 //
 INT FWindowsViewport::GetMouseX()
 {
+	if (GRenderGameOffscreen)
+	{
+		return -1;
+	}
 	POINT P;
 	::GetCursorPos( &P );
 	::ScreenToClient( Window, &P );
@@ -1030,6 +1063,10 @@ INT FWindowsViewport::GetMouseX()
 //
 INT FWindowsViewport::GetMouseY()
 {
+	if (GRenderGameOffscreen)
+	{
+		return -1;
+	}
 	POINT P;
 	::GetCursorPos( &P );
 	::ScreenToClient( Window, &P );
@@ -1038,6 +1075,11 @@ INT FWindowsViewport::GetMouseY()
 
 void FWindowsViewport::GetMousePos( FIntPoint& MousePosition )
 {
+	if (GRenderGameOffscreen)
+	{
+		MousePosition = FIntPoint(-1,-1);
+		return;
+	}
 	POINT P;
 	::GetCursorPos( &P );
 	::ScreenToClient( Window, &P );
@@ -1047,6 +1089,10 @@ void FWindowsViewport::GetMousePos( FIntPoint& MousePosition )
 
 void FWindowsViewport::SetMouse(INT x, INT y)
 {
+	if (GRenderGameOffscreen)
+	{
+		return;
+	}
 	PreCaptureMousePos.x = x;
 	PreCaptureMousePos.y = y;
 	::ClientToScreen(Window, &PreCaptureMousePos);
@@ -1456,6 +1502,10 @@ void UWindowsClient::ProcessDeferredMessages()
 //
 LONG FWindowsViewport::ViewportWndProc( UINT Message, WPARAM wParam, LPARAM lParam )
 {
+	if (GRenderGameOffscreen)
+	{
+		return DefWindowProc(Window, Message, wParam, lParam);
+	}
 	// Process any enqueued UpdateModifierState requests.
 	if ( bUpdateModifierStateEnqueued )
 	{
