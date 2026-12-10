@@ -3428,7 +3428,10 @@ UBOOL FScriptCompiler::CompileFieldExpr
 	// unless we're compiling the right side of an assignment
 	// (which allows us to assign delegate function bodies to other delegates or delegate properties - useful since delegate properties can't invoke the default implementation when set to None)
 	if ( FieldFunction != NULL && FieldFunction->HasAnyFunctionFlags(FUNC_Delegate)
-	&&	(RequiredType.Type != CPT_Delegate || RequiredType.ReferenceType != CPRT_AssignmentReference) && !PeekSymbol(TEXT("(")) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	&&	(RequiredType.Type != CPT_Delegate || RequiredType.ReferenceType != CPRT_AssignmentReference)
+#endif
+	&&	!PeekSymbol(TEXT("(")) )
 	{
 		Field = FindField( CastChecked<UStruct>(Field->GetOuter()), *FString::Printf(TEXT("__%s__Delegate"), *Field->GetName()), TRUE, UField::StaticClass(), NULL );
 		FieldFunction = NULL;
