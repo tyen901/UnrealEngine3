@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
+#if UE3_RETAIL_TD
+#include "RetailAuthoringShaders.h"
+#endif
 
 IMPLEMENT_CLASS(UMaterialExpression);
 IMPLEMENT_CLASS(UMaterialExpressionParameter);
@@ -414,7 +417,12 @@ void UMaterialExpressionParameter::PostEditImport()
 	Super::PostEditImport();
 #endif
 
+#if UE3_RETAIL_TD
+	// Archive reconstruction retains authored parameter identities; editor paste still creates new ones.
+	ConditionallyGenerateGUID(!GAuthoringMaterialResources);
+#else
 	ConditionallyGenerateGUID(TRUE);
+#endif
 }
 
 /**

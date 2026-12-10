@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
+#if UE3_RETAIL_TD
+#include "RetailAuthoringShaders.h"
+#endif
 
 #if WITH_SUBSTANCE_AIR && !UE3_RETAIL_TD
 namespace SubstanceAir
@@ -367,7 +370,12 @@ void UMaterialExpressionTextureSampleParameter::PostEditImport()
 	Super::PostEditImport();
 #endif
 
+#if UE3_RETAIL_TD
+	// Archive reconstruction retains authored parameter identities; editor paste still creates new ones.
+	ConditionallyGenerateGUID(!GAuthoringMaterialResources);
+#else
 	ConditionallyGenerateGUID(TRUE);
+#endif
 }
 
 void UMaterialExpressionTextureSampleParameter::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
@@ -902,7 +910,12 @@ void UMaterialExpressionFontSampleParameter::PostEditImport()
 {
 	Super::PostEditImport();
 
+#if UE3_RETAIL_TD
+	// Archive reconstruction retains authored parameter identities; editor paste still creates new ones.
+	ConditionallyGenerateGUID(!GAuthoringMaterialResources);
+#else
 	ConditionallyGenerateGUID(TRUE);
+#endif
 }
 
 #if !UE3_RETAIL_TD
