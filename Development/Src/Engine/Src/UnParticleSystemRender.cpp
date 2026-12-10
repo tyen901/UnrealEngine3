@@ -2124,7 +2124,7 @@ void FDynamicMeshEmitterData::Init(const FParticleMeshEmitterInstance& Instance,
 
 	if (!LODInfo.Num())
 	{
-		LODInfo.Add(1);
+		new (LODInfo) FLODInfo();
 	}
 	TArray<UMaterialInterface*>& Materials = LODInfo(0).Materials;
 	const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
