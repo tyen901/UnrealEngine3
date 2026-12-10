@@ -5,5 +5,5 @@ class UIDataStore_Remote extends UIDataStore
 
 defaultproperties
 {
-	Tag='RemoteData'
+	Tag="RemoteData"
 }

@@ -16,7 +16,6 @@
 #include "../Inc/UnFbxAssetExport.h"
 #include "EngineAnimClasses.h"
 UBOOL HasT3DSourcePayload(UObject* Object);
-UBOOL IsT3DMapLightIdentity(UProperty* Property);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassModelFactory();
@@ -453,6 +452,86 @@ namespace UE3::RetailEditor
 static TArray<UObject*>* GT3DImported = NULL;
 #if UE3_RETAIL_TD
 static const TCHAR* GT3DTextEnd = NULL;
+
+// Cooked property tags are deltas. Declaring the object identities alone cannot
+// populate an instance from an archetype that has not received its tags yet.
+struct FT3DArchetypeDefaults::FState
+{
+	TMap<UObject*, TSet<FDefinedProperty> > Tags;
+	TMultiMap<UObject*, UObject*> Children;
+	TSet<UObject*> Visiting, Done;
+
+	void MapChildren(UObject* Object, UObject* Template, FObjectInstancingGraph& Graph)
+	{
+		TArray<UObject*> Nested;
+		Children.MultiFind(Object, Nested);
+		for (INT I = 0; I < Nested.Num(); ++I)
+		{
+			UObject* Child = Nested(I);
+			UObject* Source = Child->GetArchetype();
+			if (Source && Source->IsIn(Template))
+			{
+				Graph.AddObjectPair(Child, Source);
+				if (UComponent* Component = Cast<UComponent>(Child))
+					Graph.AddComponentPair(CastChecked<UComponent>(Source), Component);
+			}
+			MapChildren(Child, Template, Graph);
+		}
+	}
+
+	UBOOL Resolve(UObject* Object, FFeedbackContext* Warn)
+	{
+		const TSet<FDefinedProperty>* Defined = Tags.Find(Object);
+		if (!Defined || Done.Contains(Object)) return TRUE;
+		if (Visiting.Contains(Object))
+		{
+			Warn->Logf(NAME_Error, TEXT("Archetype cycle at %s"), *Object->GetPathName());
+			return FALSE;
+		}
+		Visiting.Add(Object);
+		UObject* Template = Object->GetArchetype();
+		if (!Resolve(Template, Warn)) return FALSE;
+		FObjectInstancingGraph Graph(Object, Template);
+		MapChildren(Object, Template, Graph);
+		for (UProperty* P = Object->GetClass()->PropertyLink; P; P = P->PropertyLinkNext)
+		{
+			if (P->GetOwnerClass() == UObject::StaticClass() || P->HasAnyPropertyFlags(CPF_Native|CPF_Transient|CPF_Deprecated|CPF_ArchetypeProperty))
+				continue;
+			for (INT Index = 0; Index < P->ArrayDim; ++Index)
+			{
+				if (Defined->Contains(FDefinedProperty{P, Index})) continue;
+				BYTE* Dest = (BYTE*)Object + P->Offset + Index * P->ElementSize;
+				BYTE* From = (BYTE*)Template + P->Offset + Index * P->ElementSize;
+				if (!P->Identical(Dest, From))
+					P->CopySingleValue(Dest, From, Object, Object, &Graph);
+			}
+		}
+		Visiting.RemoveKey(Object);
+		Done.Add(Object);
+		return TRUE;
+	}
+};
+static FT3DArchetypeDefaults::FState* GT3DDefaults = NULL;
+
+FT3DArchetypeDefaults::FT3DArchetypeDefaults()
+{
+	check(!GT3DDefaults);
+	GT3DDefaults = new FState;
+}
+
+FT3DArchetypeDefaults::~FT3DArchetypeDefaults()
+{
+	delete GT3DDefaults;
+	GT3DDefaults = NULL;
+}
+
+UBOOL FT3DArchetypeDefaults::Resolve(FFeedbackContext* Warn)
+{
+	for (TMap<UObject*,TSet<FDefinedProperty> >::TIterator It(GT3DDefaults->Tags); It; ++It)
+		if (!GT3DDefaults->Resolve(It.Key(), Warn)) return FALSE;
+	return TRUE;
+}
+
 
 namespace
 {
@@ -1424,8 +1503,10 @@ static const TCHAR* ImportProperties(
 					;
 				QWORD ExcludedFlags = CPF_NoImport | CPF_DuplicateTransient;
 #if UE3_RETAIL_TD
-				if (GIsImportingT3D && GT3DPass == T3D_Apply && IsT3DMapLightIdentity(Property))
-					ExcludedFlags = CPF_NoImport;
+				// Copy/paste flags must not discard fields actually serialized in the
+				// retail package (widget child arrays and map identities, for example).
+				if (GIsImportingT3D && GT3DPass == T3D_Apply && !Property->HasAnyPropertyFlags(CPF_Transient | CPF_Deprecated))
+					ExcludedFlags = 0;
 #endif
 				if (!GIsUCCMake && ((bIsNativeProperty && !bAllowSerializeText) || Property->HasAnyPropertyFlags(ExcludedFlags)))
 				{
@@ -1910,6 +1991,22 @@ static const TCHAR* ImportProperties(
 	// the editable top level; the LOD setting is relative to that level.
 	if (GT3DPass == T3D_Apply && DestData == reinterpret_cast<BYTE*>(SubobjectOuter))
 	{
+		// Edited raw keys and a serialized retail track stream are different inputs.
+		// Only a declaration of the editable raw tracks should run a compressor.
+		if (UAnimSequence* Sequence = Cast<UAnimSequence>(SubobjectOuter))
+		{
+			static UProperty* RawTracks = FindFieldChecked<UArrayProperty>(UAnimSequence::StaticClass(), TEXT("RawAnimData"));
+			for (TSet<FDefinedProperty>::TConstIterator It(DefinedProperties); It; ++It)
+				if ((*It).Property == RawTracks)
+				{
+					if (!Sequence->RebuildCompressedRawTracks())
+					{
+						Warn->Logf(NAME_Error, TEXT("Invalid editable tracks on %s"), *Sequence->GetPathName());
+						return NULL;
+					}
+					break;
+				}
+		}
 		// ParentSequence is noimport: its persisted inverse belongs to the authoring
 		// of SequenceObjects, not to a later repair when opening the level.
 		if (USequence* Sequence = Cast<USequence>(SubobjectOuter))
@@ -1970,6 +2067,22 @@ static const TCHAR* ImportProperties(
 			{
 				Warn->Logf(NAME_Error, TEXT("Incomplete material permutation on %s"), *Instance->GetPathName());
 				return NULL;
+			}
+		}
+		if (GT3DDefaults && (BYTE*)SubobjectOuter == DestData && SubobjectOuter->GetClass() == ObjectStruct)
+		{
+			GT3DDefaults->Children.AddUnique(SubobjectOuter->GetOuter(), SubobjectOuter);
+			UObject* Template = SubobjectOuter->GetArchetype();
+			if (Template && !Template->HasAnyFlags(RF_ClassDefaultObject))
+			{
+				TSet<FDefinedProperty>& Tags = GT3DDefaults->Tags.FindOrAdd(SubobjectOuter);
+				for (TSet<FDefinedProperty>::TConstIterator It(DefinedProperties); It; ++It)
+				{
+					FDefinedProperty Field = *It;
+					if (Field.Index == INDEX_NONE || Cast<UArrayProperty>(Field.Property))
+						Field.Index = 0;
+					Tags.Add(Field);
+				}
 			}
 		}
 		FinishInterchangeFont(Cast<UFont>(SubobjectOuter));

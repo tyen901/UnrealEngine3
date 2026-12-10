@@ -848,8 +848,8 @@ void UAnimSequence::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 	if (!IsTemplate())
 	{
 #if UE3_RETAIL_TD
-		if (GIsImportingT3D && !RebuildCompressedRawTracks())
-			warnf(NAME_Error, TEXT("Invalid animation tracks in T3D for %s"), *GetPathName());
+		if (PropertyChangedEvent.Property == FindFieldChecked<UArrayProperty>(StaticClass(), TEXT("RawAnimData")) && !RebuildCompressedRawTracks())
+			warnf(NAME_Error, TEXT("Invalid editable animation tracks on %s"), *GetPathName());
 #elif !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FixUpBadAnimNotifiers();
 #endif

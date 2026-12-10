@@ -154,7 +154,7 @@ final public event SetAutoSizePadding(
 
 defaultproperties
 {
-	StyleResolverTag='String Style'
+	StyleResolverTag="String Style"
 	StringClass=class'UIString'
 	ClampRegion(1)=(ClampRegionSize=(Value=1,ScaleType=UIEXTENTEVAL_PercentSelf,Orientation=UIORIENT_Vertical),ClampRegionOffset=(ScaleType=UIEXTENTEVAL_PercentSelf,Orientation=UIORIENT_Vertical),ClampRegionAlignment=UIALIGN_Default)
 	StringStyle=(DefaultStyleTag=DefaultComboStyle,RequiredStyleClass=class'UIStyle_Combo')

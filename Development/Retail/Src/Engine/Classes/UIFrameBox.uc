@@ -49,55 +49,55 @@ defaultproperties
 	bSupportsPrimaryStyle=False
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateTopLeft
-		StyleResolverTag='Top Left Style'
+		StyleResolverTag="Top Left Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(0)=TemplateTopLeft
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateTop
-		StyleResolverTag='Top Style'
+		StyleResolverTag="Top Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(1)=TemplateTop
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateTopRight
-		StyleResolverTag='Top Right Style'
+		StyleResolverTag="Top Right Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(2)=TemplateTopRight
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateCenterLeft
-		StyleResolverTag='Center Left Style'
+		StyleResolverTag="Center Left Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(3)=TemplateCenterLeft
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateCenter
-		StyleResolverTag='Center Style'
+		StyleResolverTag="Center Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(4)=TemplateCenter
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateCenterRight
-		StyleResolverTag='Center Right Style'
+		StyleResolverTag="Center Right Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(5)=TemplateCenterRight
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateBottomLeft
-		StyleResolverTag='Bottom Left Style'
+		StyleResolverTag="Bottom Left Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(6)=TemplateBottomLeft
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateBottom
-		StyleResolverTag='Bottom Style'
+		StyleResolverTag="Bottom Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(7)=TemplateBottom
 
 	Begin Object Class=UIComp_DrawImage Name=TemplateBottomRight
-		StyleResolverTag='Bottom Right Style'
+		StyleResolverTag="Bottom Right Style"
 		ImageStyle=(DefaultStyleTag=PanelBackground)
 	End Object
 	BackgroundImageComponent(8)=TemplateBottomRight

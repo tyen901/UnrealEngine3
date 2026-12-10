@@ -49,7 +49,7 @@ defaultproperties
 {
 	CaptionDataSource=(RequiredFieldType=DATATYPE_Property,MarkupString="Button Text",BindingIndex=INDEX_NONE)
 	Begin Object Class=UIComp_DrawString Name=LabelStringRenderer
-		StyleResolverTag='Caption Style'
+		StyleResolverTag="Caption Style"
 		StringStyle=(DefaultStyleTag=DefaultLabelButtonStyle)
 	End Object
 	StringRenderComponent=LabelStringRenderer

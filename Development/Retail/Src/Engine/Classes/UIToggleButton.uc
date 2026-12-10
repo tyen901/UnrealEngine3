@@ -32,13 +32,13 @@ defaultproperties
 	ValueDataSource=(RequiredFieldType=DATATYPE_Property,BindingIndex=INDEX_NONE)
 
 	Begin Object Class=UIComp_DrawString Name=CheckedLabelStringRenderer
-		StyleResolverTag='Caption Style (Checked)'
+		StyleResolverTag="Caption Style (Checked)"
 		StringStyle=(DefaultStyleTag=DefaultToggleButtonStyle)
 	End Object
 	CheckedStringRenderComponent=CheckedLabelStringRenderer
 
 	Begin Object Class=UIComp_DrawImage Name=CheckedBackgroundImageTemplate
-		StyleResolverTag='Background Image Style (Checked)'
+		StyleResolverTag="Background Image Style (Checked)"
 		ImageStyle=(DefaultStyleTag=DefaultToggleButtonBackgroundStyle)
 	End Object
 	CheckedBackgroundImageComponent=CheckedBackgroundImageTemplate

@@ -173,6 +173,17 @@ const TCHAR* ImportDefaultProperties(
 	);
 
 
+#if UE3_RETAIL_TD
+class FT3DArchetypeDefaults
+{
+public:
+	struct FState;
+	FT3DArchetypeDefaults();
+	~FT3DArchetypeDefaults();
+	static UBOOL Resolve(FFeedbackContext* Warn);
+};
+#endif
+
 enum ET3DObjectPass { T3D_Normal, T3D_Allocate, T3D_Apply };
 UBOOL ImportT3DHierarchy(UObject* Owner, const TCHAR* Text, ET3DObjectPass Pass,
 	FFeedbackContext* Warn, TArray<UObject*>* Imported = NULL);

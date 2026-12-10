@@ -194,6 +194,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 			!ImportT3DHierarchy(Pkg, Body, T3D_Apply, GWarn, &Imported)) return FALSE;
 	}
 	Declared.Append(Imported);
+	if (!FT3DArchetypeDefaults::Resolve(GWarn)) return FALSE;
 	if (Imported.Num() && !FinalizeObjects(Imported))
 		return FALSE;
 	for (INT I = 0; I < Cubes.Num(); ++I)
@@ -208,6 +209,7 @@ UBOOL ImportMap(TArray<FPackageImport>& Jobs)
 
 INT UBatchImportCommandlet::Main(const FString& Params)
 {
+	FT3DArchetypeDefaults ArchetypeDefaults;
 	FScopedAuthoringMaterialResources AuthorResources(ParseParam(*Params, TEXT("UseRetailMaterialResources")));
 	TArray<FPackageImport> Jobs;
 	const TCHAR* Arg = *Params;
@@ -312,7 +314,7 @@ INT UBatchImportCommandlet::Main(const FString& Params)
 		}
 	}
 	Text.Empty();
-	if (!FinalizeObjects(Imported) || Errors != GWarn->Errors.Num())
+	if (!FT3DArchetypeDefaults::Resolve(GWarn) || !FinalizeObjects(Imported) || Errors != GWarn->Errors.Num())
 		return 1;
 	// The exchange declarations, not the flags of objects from an older
 	// version of this destination, are the authoritative asset roots. Save

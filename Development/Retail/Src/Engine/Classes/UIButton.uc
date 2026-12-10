@@ -16,7 +16,7 @@ final public function SetImage(Surface NewImage)
 defaultproperties
 {
 	Begin Object Class=UIComp_DrawImage Name=BackgroundImageTemplate
-		StyleResolverTag='Background Image Style'
+		StyleResolverTag="Background Image Style"
 		ImageStyle=(DefaultStyleTag=ButtonBackground)
 	End Object
 	BackgroundImageComponent=BackgroundImageTemplate

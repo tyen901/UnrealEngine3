@@ -33,6 +33,6 @@ native final function bool NotifyResolveStyle(
 
 defaultproperties
 {
-	StyleResolverTag='Image Style'
+	StyleResolverTag="Image Style"
 	ImageStyle=(DefaultStyleTag=DefaultImageStyle,RequiredStyleClass=class'UIStyle_Image')
 }

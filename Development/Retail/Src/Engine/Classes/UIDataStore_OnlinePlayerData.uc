@@ -151,5 +151,5 @@ event bool SaveProfileData()
 defaultproperties
 {
 	PlayerNick="PlayerNickNameHere"
-	Tag='OnlinePlayerData'
+	Tag="OnlinePlayerData"
 }

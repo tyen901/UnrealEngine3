@@ -4,6 +4,6 @@ class UIComp_DrawCaption extends UIComp_DrawString within UIObject
 
 defaultproperties
 {
-	StyleResolverTag='Caption Style'
+	StyleResolverTag="Caption Style"
 	TextStyleCustomization=(ClipMode=CLIP_Normal,bOverrideClipMode=true)
 }

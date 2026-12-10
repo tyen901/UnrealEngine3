@@ -56,7 +56,7 @@ defaultproperties
 	ClickedCue=None
 
 	Begin Object Class=UIComp_DrawImage Name=CheckedImageTemplate
-		StyleResolverTag='Check Style'
+		StyleResolverTag="Check Style"
 		ImageStyle=(DefaultStyleTag=DefaultCheckbox)
 	End Object
 	CheckedImageComponent=CheckedImageTemplate

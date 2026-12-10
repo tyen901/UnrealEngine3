@@ -129,6 +129,6 @@ event bool SaveProfileData()
 
 defaultproperties
 {
-	ProviderName='ProfileData'
+	ProviderName="ProfileData"
 	WriteAccessType=ACCESS_WriteAll
 }
