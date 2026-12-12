@@ -854,7 +854,7 @@ QWORD FAsyncIOSystemBase::QueueIORequest(
 	void* Dest, 
 	ECompressionFlags CompressionFlags, 
 	FThreadSafeCounter* Counter,
-	EAsyncIOPriority Priority )
+	EAsyncIOPriority Priority, FArchive* PinnedSource )
 {
 	FScopeLock ScopeLock( CriticalSection );
 	check( Offset != INDEX_NONE );
@@ -871,6 +871,7 @@ QWORD FAsyncIOSystemBase::QueueIORequest(
 	IORequest.CompressionFlags			= CompressionFlags;
 	IORequest.Counter					= Counter;
 	IORequest.Priority					= Priority;
+	IORequest.PinnedSource              = PinnedSource;
 
 	if (GbLogAsyncLoading == TRUE)
 	{
@@ -1017,6 +1018,24 @@ void FAsyncIOSystemBase::FulfillCompressedRead( const FAsyncIORequest& IORequest
 		LogIORequest(TEXT("FulfillCompressedRead"), IORequest);
 	}
 
+	// A linker that supplied the compression table also supplies its original archive.
+	// This request is processed by the same IO thread and decompressor as named reads.
+	auto Read = [&](INT Offset, INT Size, void* Dest)
+	{
+		if (FArchive* Source = IORequest.PinnedSource)
+		{
+			if (Offset != INDEX_NONE)
+				Source->Seek(Offset);
+			Source->Serialize(Dest, Size);
+			if (Source->IsError())
+				appHandleIOFailure(*IORequest.FileName);
+		}
+		else
+		{
+			InternalRead(FileHandle, Offset, Size, Dest);
+		}
+	};
+
 	// Initialize variables.
 	FAsyncUncompress*		Uncompressor			= NULL;
 	BYTE*					UncompressedBuffer		= (BYTE*) IORequest.Dest;
@@ -1030,7 +1049,7 @@ void FAsyncIOSystemBase::FulfillCompressedRead( const FAsyncIORequest& IORequest
 	INT						HeaderData[2];
 	INT						HeaderSize = sizeof(HeaderData);
 
-	InternalRead(FileHandle, IORequest.Offset, HeaderSize, HeaderData);
+	Read(IORequest.Offset, HeaderSize, HeaderData);
 	RETURN_IF_EXIT_REQUESTED;
 
 	// if the magic bytes don't match, then we are byteswapped (or corrupted)
@@ -1073,7 +1092,7 @@ void FAsyncIOSystemBase::FulfillCompressedRead( const FAsyncIORequest& IORequest
 	void*					CompressedBuffer[2]		= { 0, 0 };
 	
 	// Read table of compression chunks after seeking to offset (after the initial header data)
-	InternalRead( FileHandle, IORequest.Offset + HeaderSize, ChunkInfoSize, CompressionChunks );
+	Read(IORequest.Offset + HeaderSize, ChunkInfoSize, CompressionChunks );
 	RETURN_IF_EXIT_REQUESTED;
 
 	// Handle byte swapping. This is required for opening a cooked file on the PC.
@@ -1158,7 +1177,7 @@ void FAsyncIOSystemBase::FulfillCompressedRead( const FAsyncIORequest& IORequest
 	CompressedBuffer[1] = PlatformAllocateIOBuffer( MaxCompressedSize + Padding );
 
 	// Initial read request.
-	InternalRead( FileHandle, INDEX_NONE, CompressionChunks[CurrentChunkIndex].CompressedSize, CompressedBuffer[CurrentBufferIndex] );
+	Read(INDEX_NONE, CompressionChunks[CurrentChunkIndex].CompressedSize, CompressedBuffer[CurrentBufferIndex] );
 	RETURN_IF_EXIT_REQUESTED;
 
 	// Loop till we're done decompressing all data.
@@ -1191,7 +1210,7 @@ void FAsyncIOSystemBase::FulfillCompressedRead( const FAsyncIORequest& IORequest
 			// Swap compression buffers to read into.
 			CurrentBufferIndex = 1 - CurrentBufferIndex;
 			// Read more data.
-			InternalRead( FileHandle, INDEX_NONE, CompressionChunks[CurrentChunkIndex].CompressedSize, CompressedBuffer[CurrentBufferIndex] );
+			Read(INDEX_NONE, CompressionChunks[CurrentChunkIndex].CompressedSize, CompressedBuffer[CurrentBufferIndex] );
 			RETURN_IF_EXIT_REQUESTED;
 		}
 		// We were already done reading the last time around so we are done processing now.
@@ -1310,11 +1329,11 @@ QWORD FAsyncIOSystemBase::LoadCompressedData(
 	void* Dest, 
 	ECompressionFlags CompressionFlags, 
 	FThreadSafeCounter* Counter,
-	EAsyncIOPriority Priority )
+	EAsyncIOPriority Priority, FArchive* PinnedSource )
 {
 	QWORD TheRequestIndex;
 	{
-		TheRequestIndex = QueueIORequest( FileName, Offset, Size, UncompressedSize, Dest, CompressionFlags, Counter, Priority );
+		TheRequestIndex = QueueIORequest( FileName, Offset, Size, UncompressedSize, Dest, CompressionFlags, Counter, Priority, PinnedSource );
 	}
 #if BLOCK_ON_ASYNCIO
 	BlockTillAllRequestsFinished(); 
@@ -1515,7 +1534,7 @@ DWORD FAsyncIOSystemBase::Run()
 				{
 					// Early outs avoid unnecessary work and string copies with implicit allocator churn.
 					FAsyncIORequest& OutstandingRequest = OutstandingRequests(RequestIndex);
-					if( OutstandingRequest.bHasAlreadyRequestedHandleToBeCached == FALSE
+					if( !OutstandingRequest.PinnedSource && OutstandingRequest.bHasAlreadyRequestedHandleToBeCached == FALSE
 					&&	OutstandingRequest.bIsDestroyHandleRequest == FALSE 
 					&&	FindCachedFileHandle( OutstandingRequest.FileName ) == NULL )
 					{
@@ -1574,8 +1593,8 @@ DWORD FAsyncIOSystemBase::Run()
 			{
 				// Retrieve cached handle or create it if it wasn't cached. We purposefully don't look at currently
 				// set value as it might be stale by now.
-				FAsyncIOHandle FileHandle = GetCachedFileHandle( IORequest.FileName );
-				if( PlatformIsHandleValid(FileHandle) )
+				FAsyncIOHandle FileHandle = IORequest.PinnedSource ? FAsyncIOHandle() : GetCachedFileHandle(IORequest.FileName);
+				if (IORequest.PinnedSource || PlatformIsHandleValid(FileHandle))
 				{
 					if( IORequest.UncompressedSize )
 					{
@@ -1635,7 +1654,7 @@ void FAsyncIOSystemBase::ServiceRequestsSynchronously()
 			{
 				// Early outs avoid unnecessary work and string copies with implicit allocator churn.
 				FAsyncIORequest& OutstandingRequest = OutstandingRequests(RequestIndex);
-				if( OutstandingRequest.bHasAlreadyRequestedHandleToBeCached == FALSE
+				if( !OutstandingRequest.PinnedSource && OutstandingRequest.bHasAlreadyRequestedHandleToBeCached == FALSE
 				&&	OutstandingRequest.bIsDestroyHandleRequest == FALSE 
 				&&	FindCachedFileHandle( OutstandingRequest.FileName ) == NULL )
 				{
@@ -1689,8 +1708,8 @@ void FAsyncIOSystemBase::ServiceRequestsSynchronously()
 			{
 				// Retrieve cached handle or create it if it wasn't cached. We purposefully don't look at currently
 				// set value as it might be stale by now.
-				FAsyncIOHandle FileHandle = GetCachedFileHandle( IORequest.FileName );
-				if( PlatformIsHandleValid(FileHandle) )
+				FAsyncIOHandle FileHandle = IORequest.PinnedSource ? FAsyncIOHandle() : GetCachedFileHandle(IORequest.FileName);
+				if (IORequest.PinnedSource || PlatformIsHandleValid(FileHandle))
 				{
 					if( IORequest.UncompressedSize )
 					{
@@ -1788,8 +1807,9 @@ void FAsyncIOSystemBase::FlushHandles()
 /**
  * Constructor, initializing all member variables.
  */
-FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
-:	FileName					( InFileName	)
+FArchiveAsync::FArchiveAsync( const TCHAR* InFileName, FArchive* InCompressedSource )
+:	CompressedSource            ( InCompressedSource )
+,	FileName					( InFileName	)
 ,	FileSize					( INDEX_NONE	)
 ,	UncompressedFileSize		( INDEX_NONE	)
 ,	CurrentPos					( 0				)
@@ -1813,7 +1833,7 @@ FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
 	check( PrecacheReadStatus[NEXT].GetValue() == 0 );
 
 	// Cache file size.
-	FileSize = GFileManager->FileSize( *FileName );
+	FileSize = CompressedSource ? CompressedSource->TotalSize() : GFileManager->FileSize(*FileName);
 	// Check whether file existed.
 	if( FileSize >= 0 )
 	{
@@ -1821,7 +1841,7 @@ FArchiveAsync::FArchiveAsync( const TCHAR* InFileName )
 		ArIsError	= FALSE;
 
 		// Retrieved uncompressed file size.
-		UncompressedFileSize = GFileManager->UncompressedFileSize( *FileName );
+		UncompressedFileSize = CompressedSource ? FileSize : GFileManager->UncompressedFileSize(*FileName);
 
 		// Package wasn't compressed so use regular file size.
 		if( UncompressedFileSize == INDEX_NONE )
@@ -1870,6 +1890,7 @@ FArchiveAsync::~FArchiveAsync()
 {
 	// Invalidate any precached data and free memory.
 	FlushCache();
+	delete CompressedSource;
 }
 
 /**
@@ -1995,10 +2016,6 @@ INT FArchiveAsync::FindCompressedChunkIndex( INT RequestOffset )
  */
 void FArchiveAsync::PrecacheCompressedChunk( INT ChunkIndex, INT BufferIndex )
 {
-	// Request generic async IO system.
-	FIOSystem* IO = GIOManager->GetIOSystem( IOSYSTEM_GenericAsync ); 
-	check(IO);
-
 	// Compressed chunk to request.
 	FCompressedChunk ChunkToRead = (*CompressedChunks)(ChunkIndex);
 
@@ -2013,6 +2030,8 @@ void FArchiveAsync::PrecacheCompressedChunk( INT ChunkIndex, INT BufferIndex )
 	PrecacheBuffer[BufferIndex]		= (BYTE*) appMalloc( PrecacheEndPos[BufferIndex] - PrecacheStartPos[BufferIndex] );
 	INC_DWORD_STAT_BY(STAT_StreamingAllocSize, PrecacheEndPos[BufferIndex] - PrecacheStartPos[BufferIndex]);
 
+	FIOSystem* IO = GIOManager->GetIOSystem(IOSYSTEM_GenericAsync);
+	check(IO);
 	// Increment read status, request load and make sure that request was possible (e.g. filename was valid).
 	check( PrecacheReadStatus[BufferIndex].GetValue() == 0 );
 	PrecacheReadStatus[BufferIndex].Increment();
@@ -2024,7 +2043,7 @@ void FArchiveAsync::PrecacheCompressedChunk( INT ChunkIndex, INT BufferIndex )
 							PrecacheBuffer[BufferIndex], 
 							CompressionFlags, 
 							&PrecacheReadStatus[BufferIndex],
-							AIOP_Normal);
+							AIOP_Normal, CompressedSource);
 	check(RequestId);
 }
 

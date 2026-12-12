@@ -644,14 +644,25 @@ UBOOL FFileManagerWindows::IsReadOnly( const TCHAR* Filename )
 
 UBOOL FFileManagerWindows::Move( const TCHAR* Dest, const TCHAR* Src, UBOOL Replace, UBOOL EvenIfReadOnly, UBOOL Attributes )
 {
-	// we can only write to user directory, but source may be user or install (try user first)
-	UBOOL ReturnValue = InternalMove( *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest)), *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Src)), Replace, EvenIfReadOnly, Attributes );
-	if (ReturnValue == FALSE)
+	const FString FullSrc = ConvertToAbsolutePath(Src);
+	const FString UserSrc = ConvertAbsolutePathToUserPath(*FullSrc);
+	const FString UserDest = ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest));
+	if (InternalMove(*UserDest, *UserSrc, Replace, EvenIfReadOnly, Attributes))
 	{
-		ReturnValue = InternalMove( *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest)), *ConvertToAbsolutePath(Src), Replace, EvenIfReadOnly, Attributes );
+		return TRUE;
 	}
-
-	return ReturnValue;
+	// Consult the install tree only when the source did not exist in the user tree.
+	DWORD Error = GetLastError();
+	if ((Error == ERROR_FILE_NOT_FOUND || Error == ERROR_PATH_NOT_FOUND) && UserSrc != FullSrc)
+	{
+		if (InternalMove(*UserDest, *FullSrc, Replace, EvenIfReadOnly, Attributes))
+		{
+			return TRUE;
+		}
+		Error = GetLastError();
+	}
+	warnf(NAME_Error, TEXT("Cannot move '%s' to '%s' (Win32 error %u)"), Src, Dest, Error);
+	return FALSE;
 }
 
 UBOOL FFileManagerWindows::MakeDirectory( const TCHAR* Path, UBOOL Tree )
@@ -753,7 +764,7 @@ FArchive* FFileManagerWindows::InternalCreateFileReader( const TCHAR* Filename, 
 	SCOPED_FILE_IO_READ_OPEN_STATS( StatsHandle );
 
 	DWORD  Access    = GENERIC_READ;
-	DWORD  WinFlags  = FILE_SHARE_READ;
+	DWORD  WinFlags  = FILE_SHARE_READ | ((Flags & FILEREAD_AllowReplacement) ? FILE_SHARE_DELETE : 0);
 	DWORD  Create    = OPEN_EXISTING;
 	HANDLE Handle    = CreateFileW( Filename, Access, WinFlags, NULL, Create, FILE_ATTRIBUTE_NORMAL, NULL );
 	if( Handle==INVALID_HANDLE_VALUE )
@@ -901,55 +912,52 @@ UBOOL FFileManagerWindows::InternalIsReadOnly( const TCHAR* Filename )
 UBOOL FFileManagerWindows::InternalMove( const TCHAR* Dest, const TCHAR* Src, UBOOL Replace, UBOOL EvenIfReadOnly, UBOOL Attributes )
 {
 	MakeDirectory(*FFilename(Dest).GetPath(), TRUE);
-	INT DeleteResult = DeleteFile(Dest);
-	DWORD error = 0;
-	// Retry on failure, unless the file wasn't there anyway.
-	if(DeleteResult == 0 && ( error = GetLastError() ) != ERROR_FILE_NOT_FOUND )
+	if (!Replace)
 	{
-		// If the delete failed, throw a warning but retry before we throw an error
-		warnf( NAME_Warning, TEXT("DeleteFile was unable to delete '%s', retrying... (GetLastE-r-r-o-r: %d)"), Dest, error );
-
-		// Wait just a little bit (i.e. a totally arbitrary amount)...
-		Sleep(500);
-
-		// Try again
-		DeleteResult = DeleteFile(Dest);
-		if(DeleteResult == 0)
-		{
-			error = GetLastError();
-			warnf( NAME_Error, TEXT("Error deleting file '%s' (GetLastError: %d)"), Dest, error );
-			return FALSE;
-		}
-		else
-		{
-			warnf( NAME_Warning, TEXT("DeleteFile recovered during retry!") );
-		}		
+		return MoveFileW(Src, Dest) != 0;
 	}
-	
-	INT MoveResult = MoveFile(Src,Dest);
-	if(MoveResult == 0)
+	// A completed sibling temp replaces the directory entry, never the contents
+	// of an existing reader's handle. Failure must leave the destination intact.
+#if defined(FILE_RENAME_FLAG_POSIX_SEMANTICS)
+	HANDLE Source = CreateFileW(Src, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+	if (Source == INVALID_HANDLE_VALUE)
 	{
-		// If the move failed, throw a warning but retry before we throw an error
-		DWORD error = GetLastError();
-		warnf( NAME_Warning, TEXT("MoveFileExW was unable to move '%s' to '%s', retrying... (GetLastE-r-r-o-r: %d)"), Src, Dest, error );
-
-		// Wait just a little bit (i.e. a totally arbitrary amount)...
-		Sleep(500);
-
-		// Try again
-		MoveResult = MoveFile(Src,Dest);
-		if(MoveResult == 0)
-		{
-			error = GetLastError();
-			warnf( NAME_Error, TEXT("Error moving file '%s' to '%s' (GetLastError: %d)"), Src, Dest, error );
-			return FALSE;
-		}
-		else
-		{
-			warnf( NAME_Warning, TEXT("MoveFileExW recovered during retry!") );
-		}
+		return FALSE;
 	}
-	return (MoveResult != 0);
+	const DWORD Capacity = GetFullPathNameW(Dest, 0, NULL, NULL);
+	TArray<WCHAR> FullDest;
+	FullDest.AddZeroed(Capacity);
+	const DWORD NameLength = Capacity ? GetFullPathNameW(Dest, Capacity, FullDest.GetData(), NULL) : 0;
+	if (!NameLength || NameLength >= Capacity)
+	{
+		const DWORD Error = NameLength ? ERROR_INSUFFICIENT_BUFFER : GetLastError();
+		CloseHandle(Source);
+		SetLastError(Error);
+		return FALSE;
+	}
+	const DWORD NameBytes = NameLength * sizeof(WCHAR);
+	TArray<BYTE> Storage;
+	Storage.AddZeroed(sizeof(FILE_RENAME_INFO) + NameBytes);
+	FILE_RENAME_INFO* Rename = (FILE_RENAME_INFO*)Storage.GetData();
+	Rename->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+	Rename->FileNameLength = NameBytes;
+	appMemcpy(Rename->FileName, FullDest.GetData(), NameBytes);
+	const BOOL Moved = SetFileInformationByHandle(Source, FileRenameInfoEx, Rename, Storage.Num());
+	const DWORD Error = Moved ? ERROR_SUCCESS : GetLastError();
+	CloseHandle(Source);
+	if (Moved)
+	{
+		return TRUE;
+	}
+	if (Error != ERROR_INVALID_PARAMETER && Error != ERROR_INVALID_FUNCTION && Error != ERROR_NOT_SUPPORTED)
+	{
+		SetLastError(Error);
+		return FALSE;
+	}
+#endif
+	// Filesystems lacking FileRenameInfoEx can still replace a quiescent target.
+	return MoveFileExW(Src, Dest, MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
 UBOOL FFileManagerWindows::InternalMakeDirectory( const TCHAR* Path, UBOOL Tree )

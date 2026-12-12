@@ -1254,7 +1254,7 @@ UBOOL ULinkerLoad::CreateLoader()
 		else if ((LoadFlags & LOAD_MemoryReader) || !bIsSeekFree)
 		{
 			// Create file reader used for serialization.
-			FArchive* FileReader = GFileManager->CreateFileReader( *Filename, 0, GError );
+			FArchive* FileReader = GFileManager->CreateFileReader( *Filename, FILEREAD_AllowReplacement, GError );
 			if( !FileReader )
 			{
 				appThrowf( *FString::Printf(LocalizeSecure(LocalizeError(TEXT("OpenFailed"),TEXT("Core")), *Filename, *GFileManager->GetCurrentDirectory())) );
@@ -1403,10 +1403,9 @@ UBOOL ULinkerLoad::SerializePackageFileSummary()
 				// so we need to propage this information from the old loader to the new one.
 				UBOOL	bHasForcedByteSwapping	= Loader->ForceByteSwapping();
 
-				// Delete existing loader...
-				delete Loader;
-				// ... and create new one using FArchiveAsync as it supports package compression.
-				Loader = new FArchiveAsync( *Filename );
+				// Read compressed chunks from the very archive whose summary supplied
+				// these offsets. A later open by filename can see another generation.
+				Loader = new FArchiveAsync(*Filename, Loader);
 				check( !Loader->IsError() );
 
 				// update the OriginalLoader pointer

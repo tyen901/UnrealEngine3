@@ -142,7 +142,7 @@ struct FIOSystem
 		void* Dest, 
 		ECompressionFlags CompressionFlags, 
 		FThreadSafeCounter* Counter,
-		EAsyncIOPriority Priority ) = 0;
+		EAsyncIOPriority Priority, FArchive* PinnedSource = NULL ) = 0;
 
 	/**
 	 * Removes N outstanding requests from the queue and returns how many were canceled. We can't cancel
@@ -271,7 +271,7 @@ struct FAsyncIOSystemBase : public FIOSystem, FRunnable
 		void* Dest, 
 		ECompressionFlags CompressionFlags, 
 		FThreadSafeCounter* Counter,
-		EAsyncIOPriority Priority );
+		EAsyncIOPriority Priority, FArchive* PinnedSource = NULL );
 
 	/**
 	 * Removes N outstanding requests from the queue and returns how many were canceled. We can't cancel
@@ -382,6 +382,8 @@ protected:
 		BITFIELD			bHasAlreadyRequestedHandleToBeCached : 1;
 
 		/** Constructor, initializing all member variables. */
+		FArchive* PinnedSource; // Owned by the archive until its pending-read counters drain.
+
 		FAsyncIORequest()
 		:	RequestIndex(0)
 		,	FileSortKey(INDEX_NONE)
@@ -393,6 +395,8 @@ protected:
 		,	Counter(NULL)
 		,	Priority(AIOP_MIN)
 		,	bIsDestroyHandleRequest(FALSE)
+		,	bHasAlreadyRequestedHandleToBeCached(FALSE)
+		,	PinnedSource(NULL)
 		{}
 
 		/**
@@ -574,7 +578,7 @@ protected:
 		void* Dest, 
 		ECompressionFlags CompressionFlags, 
 		FThreadSafeCounter* Counter,
-		EAsyncIOPriority Priority );
+		EAsyncIOPriority Priority, FArchive* PinnedSource = NULL );
 	
 #if FLASH	
 	/**
