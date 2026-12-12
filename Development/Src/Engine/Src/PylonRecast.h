@@ -1,17 +1,11 @@
 #pragma once
 
-#include <array>
 #include <span>
 #include <vector>
 
 namespace UE3::Navigation
 {
 struct FPoint
-{
-	float X, Y, Z;
-};
-
-struct FExportedVertex
 {
 	float X, Y, Z;
 };
@@ -50,8 +44,8 @@ struct FDrop
 
 struct FBuildInput
 {
-	std::span<const FExportedVertex> Vertices;
-	std::span<const std::array<int, 3>> Triangles;
+	std::span<const float> Vertices;
+	std::span<const int> Indices;
 	std::span<const FExclusion> Exclusions;
 	std::span<const FPoint> Seeds;
 	FPoint SeedExtent;

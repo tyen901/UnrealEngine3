@@ -8877,26 +8877,22 @@ UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVe
 		// used for snapping nearby vertices to edges: at least 3x CellSize
 		RecastEdgeSnapExtent = FVector(CellSize * 3.2f);
 	
-		if (GeomFaces.Num() % 3 != 0)
+		using namespace UE3::Navigation;
+		std::vector<float> Vertices;
+		const size_t VertexCount = static_cast<size_t>(GeomVerts.Num());
+		if (VertexCount > Vertices.max_size() / 3)
 		{
 			return FALSE;
 		}
-
-		using namespace UE3::Navigation;
-		std::vector<FExportedVertex> Vertices;
-		Vertices.reserve(GeomVerts.Num());
+		Vertices.reserve(VertexCount * 3);
 		for (INT Index = 0; Index < GeomVerts.Num(); ++Index)
 		{
 			const FVector& V = GeomVerts(Index);
-			Vertices.push_back({V.X, V.Y, V.Z});
+			Vertices.push_back(V.X);
+			Vertices.push_back(V.Y);
+			Vertices.push_back(V.Z);
 		}
-
-		std::vector<std::array<int, 3>> Triangles;
-		Triangles.reserve(GeomFaces.Num() / 3);
-		for (INT Index = 0; Index < GeomFaces.Num(); Index += 3)
-		{
-			Triangles.push_back({GeomFaces(Index), GeomFaces(Index + 1), GeomFaces(Index + 2)});
-		}
+		const std::span<const int> Indices(GeomFaces.GetTypedData(), GeomFaces.Num());
 
 		std::vector<FExclusion> Exclusions;
 		Exclusions.reserve(Inputs.Exclusions.size());
@@ -8910,7 +8906,7 @@ UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVe
 		constexpr INT RecastMaxVerticesPerPolygon = 6;
 		const FBuildSettings Settings{CellSize, CellHeight, AgentHeight, MaxAgentHeight,
 			AgentMaxSlope, AgentMaxClimb, Scout->NavMeshGen_MaxDropHeight, ExactVoxelContours, RecastMaxVerticesPerPolygon};
-		const FBuildInput Input{Vertices, Triangles, Exclusions, Inputs.Seeds, Inputs.SeedExtent, VoxelBoundsFilter, this};
+		const FBuildInput Input{Vertices, Indices, Exclusions, Inputs.Seeds, Inputs.SeedExtent, VoxelBoundsFilter, this};
 
 		FBuildOutput Output;
 		if (!BuildPylonMesh(Settings, Input, Output))

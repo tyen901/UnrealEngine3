@@ -325,23 +325,21 @@ bool ValidInput(const FBuildSettings& Settings, const FBuildInput& Input)
 		Settings.MaxSlope < 0 || Settings.MaxSlope >= 90 || Settings.ContourError < 0 ||
 		Settings.MaxVerticesPerPolygon < 3 || !Finite(Input.SeedExtent) ||
 		Input.SeedExtent.X < 0 || Input.SeedExtent.Y < 0 || Input.SeedExtent.Z < 0 ||
-		Input.Vertices.empty() || Input.Triangles.empty() ||
-		Input.Vertices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() / 3) ||
-		Input.Triangles.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() / 3))
+		Input.Vertices.empty() || Input.Indices.empty() || Input.Vertices.size() % 3 != 0 || Input.Indices.size() % 3 != 0 ||
+		Input.Vertices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+		Input.Indices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
 	{
 		return false;
 	}
-	for (const auto& Triangle : Input.Triangles)
+	const auto VertexCount = Input.Vertices.size() / 3;
+	for (int Index : Input.Indices)
 	{
-		for (int Index : Triangle)
+		if (Index < 0 || static_cast<std::size_t>(Index) >= VertexCount)
 		{
-			if (Index < 0 || static_cast<std::size_t>(Index) >= Input.Vertices.size())
-			{
-				return false;
-			}
+			return false;
 		}
 	}
-	return std::all_of(Input.Vertices.begin(), Input.Vertices.end(), Finite) &&
+	return std::all_of(Input.Vertices.begin(), Input.Vertices.end(), [](float Coordinate) { return std::isfinite(Coordinate); }) &&
 		std::all_of(Input.Seeds.begin(), Input.Seeds.end(), Finite);
 }
 }
@@ -355,20 +353,10 @@ bool BuildPylonMesh(const FBuildSettings& Settings, const FBuildInput& Input, FB
 	}
 
 	rcContext Context(false);
-	std::vector<float> Vertices;
-	Vertices.reserve(Input.Vertices.size() * 3);
-	for (const auto& Vertex : Input.Vertices)
-	{
-		Vertices.insert(Vertices.end(), {Vertex.X, Vertex.Y, Vertex.Z});
-	}
-	std::vector<int> Triangles;
-	Triangles.reserve(Input.Triangles.size() * 3);
-	for (const auto& Triangle : Input.Triangles)
-	{
-		Triangles.insert(Triangles.end(), Triangle.begin(), Triangle.end());
-	}
-	const int VertexCount = static_cast<int>(Input.Vertices.size());
-	const int TriangleCount = static_cast<int>(Input.Triangles.size());
+	const float* Vertices = Input.Vertices.data();
+	const int* Indices = Input.Indices.data();
+	const int VertexCount = static_cast<int>(Input.Vertices.size() / 3);
+	const int TriangleCount = static_cast<int>(Input.Indices.size() / 3);
 	if (Settings.AgentHeight / Settings.CellHeight >= RC_SPAN_MAX_HEIGHT
 		|| Settings.MaxStep / Settings.CellHeight >= RC_SPAN_MAX_HEIGHT)
 	{
@@ -378,7 +366,7 @@ bool BuildPylonMesh(const FBuildSettings& Settings, const FBuildInput& Input, FB
 	const int WalkableClimb = static_cast<int>(std::floor(Settings.MaxStep / Settings.CellHeight));
 
 	float Min[3], Max[3];
-	rcCalcBounds(Vertices.data(), VertexCount, Min, Max);
+	rcCalcBounds(Vertices, VertexCount, Min, Max);
 	// Leave room for the floor voxel and agent clearance when the highest surface is flat.
 	Min[1] -= Settings.CellHeight;
 	Max[1] += Settings.MaxClearance + Settings.CellHeight;
@@ -402,8 +390,8 @@ bool BuildPylonMesh(const FBuildSettings& Settings, const FBuildInput& Input, FB
 		return false;
 	}
 	std::vector<unsigned char> Areas(TriangleCount, RC_NULL_AREA);
-	rcMarkWalkableTriangles(&Context, Settings.MaxSlope, Vertices.data(), VertexCount, Triangles.data(), TriangleCount, Areas.data());
-	if (!rcRasterizeTriangles(&Context, Vertices.data(), VertexCount, Triangles.data(), Areas.data(), TriangleCount,
+	rcMarkWalkableTriangles(&Context, Settings.MaxSlope, Vertices, VertexCount, Indices, TriangleCount, Areas.data());
+	if (!rcRasterizeTriangles(&Context, Vertices, VertexCount, Indices, Areas.data(), TriangleCount,
 		*Heightfield, WalkableClimb))
 	{
 		return false;
