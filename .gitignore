@@ -22,5 +22,10 @@
 /Engine/Content/Engine_MI_Shaders.upk
 /Engine/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
+/UnrealEdGame/Content/GameAssetDatabase.journal
+/UnrealEdGame/Content/GameAssetDatabase_backup.journal
+/ExampleGame/Content/GameAssetDatabase.checkpoint
+/ExampleGame/Content/GameAssetDatabase.journal
+/ExampleGame/Content/GameAssetDatabase_backup.journal
 /ExampleGame/Config/Example*.ini
 /Engine/Shaders/Binaries/**/*.bin
