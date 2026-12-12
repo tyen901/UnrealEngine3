@@ -3281,14 +3281,9 @@ static DOUBLE GetScriptDirectoryAgeInSeconds( const FString& PackageScriptDirect
 	return PackageDirectoryAgeInSeconds;
 }
 
-static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
+static UBOOL IsScriptManifestOutOfDate(const FString& ManifestFile, DOUBLE ManifestAgeInSeconds)
 {
 	UBOOL bFoundOutOfDateManifest = FALSE;
-
-	const DOUBLE SourceAgeInSeconds	= GetScriptDirectoryAgeInSeconds(ScriptPackagePath);
-
-	const FString ManifestFile			= appScriptManifestFile();
-	const DOUBLE ManifestAgeInSeconds	= GFileManager->GetFileAgeSeconds(*ManifestFile);
 
 	//if a manifest never existed before
 	if( ManifestAgeInSeconds <= 0 )
@@ -3300,17 +3295,6 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 		}
 		bFoundOutOfDateManifest = TRUE;
 	}
-	//if the manifest is older than the script packages
-	else if ( SourceAgeInSeconds < ManifestAgeInSeconds )
-	{
-		// The source script file is newer than the compiled script package.
-		if(  !GIsUCCMake )
-		{
-			warnf( NAME_Error, TEXT("Manifest is out of date!") );
-		}
-		bFoundOutOfDateManifest = TRUE;
-	}
-	
 	if (!bFoundOutOfDateManifest)
 	{
 		//file exists, so let's crack it open and make sure it has the proper version information
@@ -3334,7 +3318,7 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPackageNames,
 											   const FString& ScriptSourcePath,
 											   const FString& ScriptPackagePath,
-											   UBOOL bIsShippingPackage)
+											   DOUBLE ManifestAgeInSeconds)
 {
 	UBOOL bFoundOutOfDatePackage = FALSE;
 
@@ -3354,6 +3338,11 @@ static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPack
 		if( GIsBuildMachine )
 		{
 			warnf( TEXT( "Checking script package: %s (age %.1fs)" ), *PackageFile, PackageAgeInSeconds );
+		}
+
+		if (ManifestAgeInSeconds >= 0.0 && PackageAgeInSeconds >= 0.0 && PackageAgeInSeconds < ManifestAgeInSeconds)
+		{
+			bFoundOutOfDatePackage = TRUE;
 		}
 
 		// The script source file.
@@ -3408,6 +3397,7 @@ extern void StripUnusedPackagesFromList(TArray<FString>& PackageList, const FStr
 UBOOL AreScriptPackagesOutOfDate()
 {
 	UBOOL bResult = FALSE;
+	DOUBLE ManifestAgeInSeconds = -1.0;
 
 #if !SHIPPING_PC_GAME || UDK
 	// If running in 'user mode', don't look to compile shipping script.
@@ -3428,14 +3418,15 @@ UBOOL AreScriptPackagesOutOfDate()
 
 		// Don't need to check SeekFreePCPaths here because this code won't be run in user-mode.
 		const FString ScriptPackagePath = appScriptOutputDir();
-		bResult |= AreScriptPackagesOutOfDate_Worker( ShippingScriptPackageNames, ShippingScriptSourcePath, ScriptPackagePath, TRUE );
+		const FString ManifestFile = appScriptManifestFile();
+		ManifestAgeInSeconds = GFileManager->GetFileAgeSeconds(*ManifestFile);
+		bResult |= AreScriptPackagesOutOfDate_Worker(ShippingScriptPackageNames, ShippingScriptSourcePath, ScriptPackagePath, ManifestAgeInSeconds);
 
 		// get the list of extra mod packages from the .ini (for UDK)
 		TArray<FString> ModEditPackages;
 		GConfig->GetArray(TEXT("UnrealEd.EditorEngine"), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
-		bResult |= AreScriptPackagesOutOfDate_Worker( ModEditPackages, ShippingScriptSourcePath, ScriptPackagePath, TRUE );
-
-		bResult |= IsScriptManifestOutOfDate_Worker( ScriptPackagePath );
+		bResult |= AreScriptPackagesOutOfDate_Worker(ModEditPackages, ShippingScriptSourcePath, ScriptPackagePath, ManifestAgeInSeconds);
+		bResult |= IsScriptManifestOutOfDate(ManifestFile, ManifestAgeInSeconds);
 	}
 #endif
 	// Look for uncompiled mod script.
@@ -3458,7 +3449,7 @@ UBOOL AreScriptPackagesOutOfDate()
 			FString ModOutputDir;
 			if( GConfig->GetString( TEXT("ModPackages"), TEXT("ModOutputDir"), ModOutputDir, GEditorIni ) )
 			{
-				bResult |= AreScriptPackagesOutOfDate_Worker( ModScriptPackageNames, ModScriptSourcePath, ModOutputDir, FALSE );
+				bResult |= AreScriptPackagesOutOfDate_Worker(ModScriptPackageNames, ModScriptSourcePath, ModOutputDir, ManifestAgeInSeconds);
 			}
 		}
 	}
