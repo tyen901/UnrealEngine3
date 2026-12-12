@@ -6,6 +6,7 @@
 #include "UnrealEd.h"
 #include "Factories.h"
 #if UE3_GENERIC_EDITOR
+#include "EngineAudioDeviceClasses.h"
 #include "EngineSoundClasses.h"
 #endif
 
@@ -3575,6 +3576,7 @@ UBOOL PrepareStockMaterialPackage(const FString& ContentDir)
 		FName(TEXT("M_ES_Phong_Opaque_Master_01")), DefaultAssetFlags);
 	Material->BlendMode = BLEND_Opaque;
 	Material->LightingModel = MLM_Phong;
+	Material->bUsedWithStaticLighting = TRUE;
 	Material->DiffuseColor.Expression = MakeMaterialTexture(Material, Diffuse, TEXT("Diffuse"));
 	Material->Normal.Expression = MakeMaterialTexture(Material, Normal, TEXT("Normal"));
 	Material->SpecularColor.Expression = MakeMaterialTexture(Material, Reflection, TEXT("Reflection"));
