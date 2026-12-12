@@ -75,69 +75,38 @@ public:
 	 */
 	UBOOL CompressFile( const TCHAR* SrcFilename, const TCHAR* DstFilename, ULinkerSave* SrcLinker )
 	{
-		FFilename TmpFilename = FFilename( DstFilename ).GetPath() * ( FFilename( DstFilename ).GetBaseFilename() + TEXT( "_SaveCompressed.tmp" ));
-
-		// Create file reader and writer...
-		FArchive* FileReader = GFileManager->CreateFileReader( SrcFilename );
-		FArchive* FileWriter = GFileManager->CreateFileWriter( *TmpFilename );
-		// ... and abort if either operation wasn't successful.
-		if( !FileReader || !FileWriter )
-		{
-			// Delete potentially created reader or writer.
-			delete FileReader;
-			delete FileWriter;
-			// Delete temporary file.
-			GFileManager->Delete( *TmpFilename );
-			// Failure.
+		FArchive* Reader = GFileManager->CreateFileReader(SrcFilename);
+		if (!Reader)
 			return FALSE;
-		}
 
-		CompressArchive(FileReader,FileWriter,SrcLinker);
-
-		// Tear down file reader and write. This will flush the writer first.
-		delete FileReader;
-		delete FileWriter;
-
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-		return bMoveSucceded;
+		const UBOOL bSaved = CompressFile(*Reader, DstFilename, SrcLinker);
+		delete Reader;
+		return bSaved;
 	}
-	/**
-	 * Compresses the passed in src file and writes it to destination. The file comes from the "Saver" in the ULinker
-	 *
-	 * @param	DstFilename		Output name of compressed file, cannot be the same as SrcFilename
-	 * @param	SrcLinker		ULinkerSave object used to save src file
-	 *
-	 * @return TRUE if sucessful, FALSE otherwise
-	 */
+
 	UBOOL CompressFile( const TCHAR* DstFilename, ULinkerSave* SrcLinker )
 	{
-		FFilename TmpFilename = FFilename( DstFilename ).GetPath() * ( FFilename( DstFilename ).GetBaseFilename() + TEXT( "_SaveCompressed.tmp" ));
-		// Create file reader and writer...
-		FMemoryReader Reader(*(FBufferArchive*)(SrcLinker->Saver),TRUE);
-		FArchive* FileReader = &Reader;
-		FArchive* FileWriter = GFileManager->CreateFileWriter( *TmpFilename );
-		// ... and abort if either operation wasn't successful.
-		if( !FileReader || !FileWriter )
-		{
-			// Delete potentially created reader or writer.
-			delete FileWriter;
-			// Delete temporary file.
-			GFileManager->Delete( *TmpFilename );
-			// Failure.
-			return FALSE;
-		}
-
-
-		CompressArchive(FileReader,FileWriter,SrcLinker);
-
-		// Tear down file writer. This will flush the writer first.
-		delete FileWriter;
-
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-		return bMoveSucceded;
+		FMemoryReader Reader(*(FBufferArchive*)SrcLinker->Saver, TRUE);
+		return CompressFile(Reader, DstFilename, SrcLinker);
 	}
+
+	UBOOL CompressFile( FArchive& Reader, const TCHAR* DstFilename, ULinkerSave* SrcLinker )
+	{
+		const FString Temp = FString(DstFilename) + TEXT(".compressing");
+		FArchive* Writer = GFileManager->CreateFileWriter(*Temp);
+		if (!Writer)
+			return FALSE;
+
+		const UBOOL bCompressed = CompressArchive(&Reader, Writer, SrcLinker);
+		const UBOOL bClosed = Writer->Close() && !Writer->IsError();
+		delete Writer;
+
+		const UBOOL bSaved = bCompressed && bClosed && GFileManager->Move(DstFilename, *Temp);
+		if (!bSaved)
+			GFileManager->Delete(*Temp);
+		return bSaved;
+	}
+
 	/**
 	 * Compresses the passed in src archive and writes it to destination archive.
 	 *
@@ -147,12 +116,14 @@ public:
 	 *
 	 * @return TRUE if sucessful, FALSE otherwise
 	 */
-	void CompressArchive( FArchive* FileReader, FArchive* FileWriter, ULinkerSave* SrcLinker )
+	UBOOL CompressArchive( FArchive* FileReader, FArchive* FileWriter, ULinkerSave* SrcLinker )
 	{
 
 		// Read package file summary from source file.
 		FPackageFileSummary FileSummary;
 		(*FileReader) << FileSummary;
+		if (FileReader->IsError())
+			return FALSE;
 
 		// Propagate byte swapping.
 		FileWriter->SetByteSwapping( SrcLinker->ForceByteSwapping() );
@@ -205,7 +176,12 @@ public:
 			check( Chunk.UncompressedOffset == FileReader->Tell() );
 
 			// Read src/ uncompressed data.
-			FileReader->Serialize( SrcBuffer, Chunk.UncompressedSize );
+			FileReader->Serialize(SrcBuffer, Chunk.UncompressedSize);
+			if (FileReader->IsError())
+			{
+				appFree(SrcBuffer);
+				return FALSE;
+			}
 
 			// Keep track of offset.
 			Chunk.CompressedOffset	= FileWriter->Tell();
@@ -215,16 +191,18 @@ public:
 			Chunk.CompressedSize	= FileWriter->Tell() - Chunk.CompressedOffset;		
 		}
 
-		// Verify that we've compressed everything.
-		check( FileReader->AtEnd() );
+		if (!FileReader->AtEnd() || FileWriter->IsError())
+		{
+			appFree(SrcBuffer);
+			return FALSE;
+		}
 
 		// Serialize file summary again - this time CompressedChunks array is going to contain compressed size and offsets.
 		FileWriter->Seek( 0 );
 		(*FileWriter) << FileSummary;
 
-		// Free intermediate buffers.
-		appFree( SrcBuffer );
-
+		appFree(SrcBuffer);
+		return !FileWriter->IsError();
 	}
 
 	/**
@@ -238,50 +216,71 @@ public:
 	 */
 	UBOOL FullyCompressFile( const TCHAR* SrcFilename, const TCHAR* DstFilename, UBOOL bForceByteSwapping )
 	{
-		FFilename TmpFilename = FFilename( DstFilename ).GetPath() * TEXT( "SaveCompressed.tmp" );
+		const FString Temp = FString(DstFilename) + TEXT(".compressing");
+		const FString SizeFile = FString(DstFilename) + TEXT(".uncompressed_size");
+		const FString TempSize = Temp + TEXT(".size");
+		const FString OldSize = Temp + TEXT(".previous-size");
 
-		// Create file reader and writer...
-		FArchive* FileReader = GFileManager->CreateFileReader( SrcFilename );
-		FArchive* FileWriter = GFileManager->CreateFileWriter( *TmpFilename );
-
-		// ... and abort if either operation wasn't successful.
-		if( !FileReader || !FileWriter )
+		FArchive* Reader = GFileManager->CreateFileReader(SrcFilename);
+		if (!Reader)
+			return FALSE;
+		const INT FileSize = Reader->TotalSize();
+		FArchive* Writer = FileSize > 0 ? GFileManager->CreateFileWriter(*Temp) : NULL;
+		if (!Writer)
 		{
-			// Delete potentially created reader or writer.
-			delete FileReader;
-			delete FileWriter;
-			// Delete temporary file.
-			GFileManager->Delete( *TmpFilename );
-			// Failure.
+			delete Reader;
 			return FALSE;
 		}
 
-		// read in source file
-		const INT FileSize = FileReader->TotalSize();
-		
-		// Force byte swapping if needed
-		FileWriter->SetByteSwapping(bForceByteSwapping);
-		
-		// write it out compressed (passing in the FileReader so that the writer can read in small chunks to avoid 
-		// single huge allocation of the entire source package size)
-		FileWriter->SerializeCompressed(FileReader, FileSize, GBaseCompressionMethod, TRUE);
-		
-		delete FileReader;
-		delete FileWriter;
-		
-		// make the 
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-
-		// if the move succeeded, create a .uncompressed_size file in the cooked directory so that the 
-		// cooker frontend can create the table of contents
-		if (bMoveSucceded)
+		Writer->SetByteSwapping(bForceByteSwapping);
+		Writer->SerializeCompressed(Reader, FileSize, GBaseCompressionMethod, TRUE);
+		const UBOOL bRead = !Reader->IsError();
+		const UBOOL bClosed = Writer->Close() && !Writer->IsError();
+		delete Writer;
+		delete Reader;
+		if (!bRead || !bClosed)
 		{
-			// write out the size of the original file to the string
-			FString SizeString = FString::Printf(TEXT("%d%s"), FileSize, LINE_TERMINATOR);
-			appSaveStringToFile(SizeString, *(FString(DstFilename) + TEXT(".uncompressed_size")));
+			GFileManager->Delete(*Temp);
+			return FALSE;
 		}
-		return bMoveSucceded;
+
+		FArchive* SizeWriter = GFileManager->CreateFileWriter(*TempSize);
+		UBOOL bSizeWritten = FALSE;
+		if (SizeWriter)
+		{
+			const FString SizeString = FString::Printf(TEXT("%d%s"), FileSize, LINE_TERMINATOR);
+			FTCHARToANSI Text(*SizeString);
+			SizeWriter->Serialize((void*)Text.Get(), Text.Length());
+			bSizeWritten = SizeWriter->Close() && !SizeWriter->IsError();
+			delete SizeWriter;
+		}
+
+		const UBOOL bHadSize = GFileManager->FileSize(*SizeFile) >= 0;
+		const UBOOL bPreservedSize = bSizeWritten &&
+			(!bHadSize || GFileManager->Copy(*OldSize, *SizeFile) == COPY_OK);
+		const UBOOL bSizePublished = bPreservedSize && GFileManager->Move(*SizeFile, *TempSize);
+		const UBOOL bSaved = bSizePublished && GFileManager->Move(DstFilename, *Temp);
+		if (!bSaved)
+		{
+			if (bSizePublished)
+			{
+				const UBOOL bRestoredSize = bHadSize ?
+					GFileManager->Move(*SizeFile, *OldSize) : GFileManager->Delete(*SizeFile);
+				if (!bRestoredSize)
+					warnf(NAME_Error, TEXT("Could not restore previous package size metadata '%s'."), *SizeFile);
+			}
+			else if (bHadSize && bPreservedSize)
+			{
+				GFileManager->Delete(*OldSize);
+			}
+			GFileManager->Delete(*Temp);
+			GFileManager->Delete(*TempSize);
+		}
+		else if (bHadSize)
+		{
+			GFileManager->Delete(*OldSize);
+		}
+		return bSaved;
 	}
 
 private:
@@ -3115,13 +3114,13 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			}
 
 			// Make sure to clean up any stale .uncompressed_size files.
-			if( !(InOuter->PackageFlags & PKG_StoreFullyCompressed) )
+			if (Success && !(InOuter->PackageFlags & PKG_StoreFullyCompressed))
 			{
 				GFileManager->Delete( *(NewPath + TEXT(".uncompressed_size")) );
 			}
 		
 			// ECC align files if we're cooking for console (mobile devices don't have optical media)
-			if( (InOuter->PackageFlags & PKG_Cooked) 
+			if (Success && (InOuter->PackageFlags & PKG_Cooked)
 				&& (GCookingTarget & UE3::PLATFORM_Console) 
 				&& !(GCookingTarget & UE3::PLATFORM_Mobile) )
 			{
