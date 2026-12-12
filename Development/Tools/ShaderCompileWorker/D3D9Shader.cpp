@@ -4,6 +4,8 @@
 
 #include "ShaderCompileWorker.h"
 #include "D3D9ShaderBytecode.h"
+#include <d3dcompiler.h>
+#include <d3dx9shader.h>
 
 const BYTE D3D9ShaderCompileWorkerInputVersion = 0;
 const BYTE D3D9ShaderCompileWorkerOutputVersion = 1;
@@ -65,6 +67,45 @@ private:
 	string IncludePath;
 };
 
+static HRESULT ReflectShaderConstants(ID3DBlob& ByteCode, vector<FD3D9ConstantDesc>& Constants)
+{
+	ID3DXConstantTable* Table = NULL;
+	HRESULT Result = D3DXGetShaderConstantTableEx(static_cast<const DWORD*>(ByteCode.GetBufferPointer()),
+		D3DXCONSTTABLE_LARGEADDRESSAWARE, &Table);
+	if (FAILED(Result))
+		return Result;
+
+	D3DXCONSTANTTABLE_DESC TableDesc;
+	Result = Table->GetDesc(&TableDesc);
+	if (SUCCEEDED(Result))
+	{
+		Constants.reserve(TableDesc.Constants);
+		for (UINT Index = 0; Index < TableDesc.Constants; ++Index)
+		{
+			D3DXCONSTANT_DESC Desc;
+			UINT Count = 1;
+			Result = Table->GetConstantDesc(Table->GetConstant(NULL, Index), &Desc, &Count);
+			if (FAILED(Result))
+				break;
+
+			FD3D9ConstantDesc Constant = {};
+			const size_t NameLength = strlen(Desc.Name);
+			if (NameLength >= sizeof(Constant.Name))
+			{
+				Result = D3DXERR_INVALIDDATA;
+				break;
+			}
+			memcpy(Constant.Name, Desc.Name, NameLength + 1);
+			Constant.bIsSampler = Desc.RegisterSet == D3DXRS_SAMPLER;
+			Constant.RegisterIndex = Desc.RegisterIndex;
+			Constant.RegisterCount = Desc.RegisterCount;
+			Constants.push_back(Constant);
+		}
+	}
+	Table->Release();
+	return Result;
+}
+
 bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT& Offset, vector<BYTE>& OutputData)
 {
 	CHECKF(InputVersion == D3D9ShaderCompileWorkerInputVersion, TEXT("Wrong job version for D3D9 shader"));
@@ -122,12 +163,22 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 
 	vector<FD3D9ConstantDesc> Constants;
 	ID3DBlob* DisassemblyBuffer = NULL;
-	HRESULT hr = CompileD3D9ShaderBytecode(SourceFile.c_str(), SourceFile.size(), &Macros.front(),
-		&IncludeEnvironment, FunctionName.c_str(), ShaderProfile.c_str(), CompileFlags, &Constants,
-		[](void* Context, const FD3D9ConstantDesc& Constant)
+	HRESULT hr = D3DCompile(SourceFile.c_str(), SourceFile.size(), NULL, &Macros.front(),
+		&IncludeEnvironment, FunctionName.c_str(), ShaderProfile.c_str(), CompileFlags, 0, &ShaderByteCode, &Errors);
+	const char* FailedOperation = NULL;
+	if (SUCCEEDED(hr))
+	{
+		hr = ReflectShaderConstants(*ShaderByteCode, Constants);
+		if (FAILED(hr))
+			FailedOperation = "reflect constants in";
+		else
 		{
-			static_cast<vector<FD3D9ConstantDesc>*>(Context)->push_back(Constant);
-		}, &ShaderByteCode, &Errors, &DisassemblyBuffer);
+			hr = D3DDisassemble(ShaderByteCode->GetBufferPointer(), ShaderByteCode->GetBufferSize(),
+				0, NULL, &DisassemblyBuffer);
+			if (FAILED(hr))
+				FailedOperation = "disassemble";
+		}
+	}
 
 	for (UINT MacroIndex = 0; MacroIndex < Macros.size(); MacroIndex++)
 	{
@@ -137,8 +188,16 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 
 	const EWorkerJobType JobType = WJT_D3D9Shader;
 	const UINT ByteCodeLength = SUCCEEDED(hr) ? ShaderByteCode->GetBufferSize() : 0;
-	const UINT ErrorStringLength = Errors == NULL ? 0 : Errors->GetBufferSize();
-	const UINT ConstantArrayLength = (UINT)(Constants.size() * sizeof(FD3D9ConstantDesc));
+	char WorkerError[128];
+	const void* ErrorText = Errors ? Errors->GetBufferPointer() : NULL;
+	UINT ErrorStringLength = Errors ? (UINT)Errors->GetBufferSize() : 0;
+	if (FailedOperation)
+	{
+		sprintf_s(WorkerError, "Could not %s compiled D3D9 shader bytecode (0x%08lX).", FailedOperation, (unsigned long)hr);
+		ErrorText = WorkerError;
+		ErrorStringLength = (UINT)strlen(WorkerError) + 1;
+	}
+	const UINT ConstantArrayLength = SUCCEEDED(hr) ? (UINT)(Constants.size() * sizeof(FD3D9ConstantDesc)) : 0;
 	const UINT DisassemblyLength = DisassemblyBuffer ? DisassemblyBuffer->GetBufferSize() : 0;
 
 	// Write the output for UE3
@@ -153,7 +212,7 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 	WriteValue(OutputData, ErrorStringLength);
 	if (ErrorStringLength > 0)
 	{
-		WriteArray(OutputData, Errors->GetBufferPointer(), ErrorStringLength);
+		WriteArray(OutputData, ErrorText, ErrorStringLength);
 	}
 
 	WriteValue(OutputData, ConstantArrayLength );

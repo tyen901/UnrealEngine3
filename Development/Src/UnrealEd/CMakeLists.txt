@@ -31,6 +31,8 @@ add_library(UE3NvTriStrip STATIC
     "${external}/nvTriStrip/Src/NvTriStripObjects.cpp")
 target_include_directories(UE3NvTriStrip PUBLIC "${external}/nvTriStrip/Inc")
 
+add_subdirectory(../../Tools/ShaderCompileWorker shader-worker)
+
 add_custom_target(UnrealEdDependencies)
 add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess UE3DirectShow UE3KissFFT UE3ConvexDecomposition UE3LZO UE3PylonRecast UE3SpeechSynthesis)
 add_library(UE3PylonRecast STATIC ../Engine/Src/PylonRecast.cpp)

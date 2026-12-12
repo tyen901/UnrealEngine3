@@ -23,18 +23,14 @@ set "build=%CD%\out\editor"
 set "UE3_EDITOR_DEPS=%build%\native-deps-%config%"
 "%cmake%" -S "Development\Src\UnrealEd" -B "%UE3_EDITOR_DEPS%" -G Ninja -DCMAKE_BUILD_TYPE=%config% -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
 if errorlevel 1 goto finish
-"%cmake%" --build "%UE3_EDITOR_DEPS%" --target UnrealEdDependencies
+"%cmake%" --build "%UE3_EDITOR_DEPS%" --target UnrealEdDependencies ShaderCompileWorker
 if errorlevel 1 goto finish
 
 if not exist "%UE3_EDITOR_DEPS%\resources\" mkdir "%UE3_EDITOR_DEPS%\resources"
 mc.exe -h "%UE3_EDITOR_DEPS%\resources" -r "%UE3_EDITOR_DEPS%\resources" "Development\Src\Launch\Resources\Messages.mc"
 if errorlevel 1 goto finish
 
-set "worker=%build%\shader-worker"
-"%cmake%" -S "Development\Tools\ShaderCompileWorker" -B "%worker%" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl
-if errorlevel 1 goto finish
-"%cmake%" --build "%worker%" --target ShaderCompileWorker
-if errorlevel 1 goto finish
+set "worker=%UE3_EDITOR_DEPS%\shader-worker"
 
 rem UBT finds Development/Src relative to its executable.
 set "ubt=%CD%\Development\Intermediate\UnrealBuildTool\Release"
