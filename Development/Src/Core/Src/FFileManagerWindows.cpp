@@ -940,7 +940,9 @@ UBOOL FFileManagerWindows::InternalMove( const TCHAR* Dest, const TCHAR* Src, UB
 	TArray<BYTE> Storage;
 	Storage.AddZeroed(sizeof(FILE_RENAME_INFO) + NameBytes);
 	FILE_RENAME_INFO* Rename = (FILE_RENAME_INFO*)Storage.GetData();
-	Rename->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+	const DWORD IgnoreReadOnlyAttribute = 0x00000040; // FILE_RENAME_IGNORE_READONLY_ATTRIBUTE from the WDK.
+	Rename->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS |
+		(EvenIfReadOnly ? IgnoreReadOnlyAttribute : 0);
 	Rename->FileNameLength = NameBytes;
 	appMemcpy(Rename->FileName, FullDest.GetData(), NameBytes);
 	const BOOL Moved = SetFileInformationByHandle(Source, FileRenameInfoEx, Rename, Storage.Num());
@@ -957,7 +959,22 @@ UBOOL FFileManagerWindows::InternalMove( const TCHAR* Dest, const TCHAR* Src, UB
 	}
 #endif
 	// Filesystems lacking FileRenameInfoEx can still replace a quiescent target.
-	return MoveFileExW(Src, Dest, MOVEFILE_REPLACE_EXISTING) != 0;
+	const DWORD OriginalAttributes = EvenIfReadOnly ? GetFileAttributesW(Dest) : INVALID_FILE_ATTRIBUTES;
+	const UBOOL bWasReadOnly = OriginalAttributes != INVALID_FILE_ATTRIBUTES && (OriginalAttributes & FILE_ATTRIBUTE_READONLY);
+	if (bWasReadOnly)
+	{
+		const DWORD WriteAttributes = OriginalAttributes & ~FILE_ATTRIBUTE_READONLY;
+		if (!SetFileAttributesW(Dest, WriteAttributes ? WriteAttributes : FILE_ATTRIBUTE_NORMAL))
+			return FALSE;
+	}
+	if (MoveFileExW(Src, Dest, MOVEFILE_REPLACE_EXISTING))
+		return TRUE;
+
+	const DWORD MoveError = GetLastError();
+	if (bWasReadOnly && !SetFileAttributesW(Dest, OriginalAttributes))
+		debugf(NAME_Error, TEXT("Could not restore attributes on '%s' (GetLastError: %u)"), Dest, GetLastError());
+	SetLastError(MoveError);
+	return FALSE;
 }
 
 UBOOL FFileManagerWindows::InternalMakeDirectory( const TCHAR* Path, UBOOL Tree )
