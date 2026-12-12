@@ -3566,13 +3566,22 @@ UMaterialExpressionTextureSampleParameter2D* MakeMaterialTexture(UMaterial* Mate
 	return Sample;
 }
 
-UPackage* LoadCurrentStockPackage(const FString& Path, DOUBLE GeneratorAge)
+DOUBLE StockPackageGeneratorAge()
+{
+	const FString Generator = FString(appBaseDir()) * FString::Printf(TEXT("%s.exe"), appExecutableName());
+	return GFileManager->GetFileAgeSeconds(*Generator);
+}
+
+UBOOL IsStockPackageCurrent(const FString& Path, DOUBLE GeneratorAge)
 {
 	const DOUBLE PackageAge = GFileManager->GetFileAgeSeconds(*Path);
-	if (GeneratorAge < 0.0 || PackageAge < 0.0 || PackageAge > GeneratorAge || GFileManager->FileSize(*Path) <= 0)
-		return NULL;
+	return GeneratorAge >= 0.0 && PackageAge >= 0.0 && PackageAge <= GeneratorAge && GFileManager->FileSize(*Path) > 0;
+}
 
-	return UObject::LoadPackage(NULL, *Path, LOAD_Quiet | LOAD_NoWarn);
+UPackage* LoadCurrentStockPackage(const FString& Path, DOUBLE GeneratorAge)
+{
+	return IsStockPackageCurrent(Path, GeneratorAge) ?
+		UObject::LoadPackage(NULL, *Path, LOAD_Quiet | LOAD_NoWarn) : NULL;
 }
 
 UBOOL PrepareStockMaterialPackage(const FString& ContentDir, DOUBLE GeneratorAge)
@@ -3659,6 +3668,13 @@ UBOOL PrepareStockAudioPackage(const FString& ContentDir, DOUBLE GeneratorAge)
 	return UObject::SavePackage(Package, NULL, RF_Standalone, *Path, GWarn);
 }
 }
+
+UBOOL PrepareStockEnginePackages()
+{
+	const FString ContentDir = appEngineDir() * TEXT("Content");
+	const DOUBLE GeneratorAge = StockPackageGeneratorAge();
+	return PrepareStockMaterialPackage(ContentDir, GeneratorAge) && PrepareStockAudioPackage(ContentDir, GeneratorAge);
+}
 #endif
 
 INT UMakeCommandlet::Main( const FString& Params )
@@ -3674,20 +3690,6 @@ INT UMakeCommandlet::Main( const FString& Params )
 	const UBOOL bIsRunningAsUser = TRUE;
 #else
 	const UBOOL bIsRunningAsUser = IsRunningAsUser();
-#endif
-
-#if UE3_GENERIC_EDITOR
-	if (!bIsRunningAsUser)
-	{
-		const FString ContentDir = appEngineDir() * TEXT("Content");
-		const FString Generator = FString(appBaseDir()) * FString::Printf(TEXT("%s.exe"), appExecutableName());
-		const DOUBLE GeneratorAge = GFileManager->GetFileAgeSeconds(*Generator);
-		if (!PrepareStockMaterialPackage(ContentDir, GeneratorAge) || !PrepareStockAudioPackage(ContentDir, GeneratorAge))
-		{
-			warnf(NAME_Error, TEXT("Could not write the default engine asset packages."));
-			return 1;
-		}
-	}
 #endif
 
 	UBOOL bHeaders = FALSE;
@@ -3766,7 +3768,16 @@ INT UMakeCommandlet::Main( const FString& Params )
 		bDeletePackage = TRUE;
 	}
 
-	if(!bDeletePackage && !AreScriptPackagesOutOfDate())
+#if UE3_GENERIC_EDITOR
+	const FString EngineContent = appEngineDir() * TEXT("Content");
+	const DOUBLE GeneratorAge = StockPackageGeneratorAge();
+	const UBOOL bRefreshStockPackages = !bHeaders && !bIsRunningAsUser &&
+		(!IsStockPackageCurrent(EngineContent * TEXT("Engine_MI_Shaders.upk"), GeneratorAge) ||
+		 !IsStockPackageCurrent(EngineContent * TEXT("SoundClassesAndModes.upk"), GeneratorAge));
+#else
+	const UBOOL bRefreshStockPackages = FALSE;
+#endif
+	if(!bDeletePackage && !bRefreshStockPackages && !AreScriptPackagesOutOfDate())
 	{
 		warnf(TEXT("No scripts need recompiling."));
 		GIsRequestingExit = TRUE;
@@ -3801,7 +3812,8 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 		// Check whether this package needs to be recompiled because a class is newer than the package.
 		//@warning: This won't detect changes to resources being compiled into packages.
-		UBOOL bFileExists = GFileManager->FileSize(*Filename) >= 0;
+		const UBOOL bRefreshEngine = bRefreshStockPackages && appStricmp(Pkg, TEXT("Engine")) == 0;
+		UBOOL bFileExists = !bRefreshEngine && GFileManager->FileSize(*Filename) >= 0;
 		if( bFileExists )
 		{
 			// Can't recompile shipping packages when running as user.
@@ -3904,7 +3916,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 		// disable loading of objects outside of this package (or more exactly, objects which aren't UFields, CDO, or templates)
 		GUglyHackFlags |= HACK_VerifyObjectReferencesOnly;
-		UPackage* Package = (bDeletePackage && (!bIsRunningAsUser || !bIsShippingPackage))
+		UPackage* Package = (bRefreshEngine || (bDeletePackage && (!bIsRunningAsUser || !bIsShippingPackage)))
 			? NULL 
 			: Cast<UPackage>(LoadPackage( NULL, *Filename, LOAD_NoWarn|LOAD_NoVerify ));
 		GUglyHackFlags &= ~HACK_VerifyObjectReferencesOnly;

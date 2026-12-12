@@ -13502,6 +13502,17 @@ UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBO
 				if ( !bHeaders )
 				{
 					Success = CompileStructDefaults( ScriptStructs, Compiler, BaseClass );
+#if UE3_GENERIC_EDITOR
+					if (Success && GIsUCCMake && GEditor->Bootstrapping && LimitOuter &&
+						LimitOuter->GetFName() == FName(TEXT("Engine")))
+					{
+						extern UBOOL PrepareStockEnginePackages();
+						// Native asset properties are linked now; Engine defaults can refer to the saved objects.
+						Success = PrepareStockEnginePackages();
+						if (!Success)
+							Warn->Log(NAME_Error, TEXT("Could not write the default engine asset packages."));
+					}
+#endif
 					Success = Success && Compiler.CompileClassDefaults( AllClasses, MakeSubclasses );
 				}
 			}
