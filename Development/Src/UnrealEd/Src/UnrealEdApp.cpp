@@ -1833,10 +1833,12 @@ void WxUnrealEdApp::Send(ECallbackEventType InType,const FString& InString, UObj
 {
 	switch (InType)
 	{
-		// save the shader cache when we save a package
 		case CALLBACK_PackageSaved:
 		{
-			SaveLocalShaderCaches();
+			if (!IsLocalShaderCachePackage(InObject))
+			{
+				SaveLocalShaderCaches();
+			}
 			break;
 		}
 	}
