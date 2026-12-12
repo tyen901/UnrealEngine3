@@ -5103,7 +5103,7 @@ void ULinkerLoad::MarkScriptSerializationEnd( const UObject* Obj )
 	ULinkerSave.
 ----------------------------------------------------------------------------*/
 
-ULinkerSave::ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bForceByteSwapping )
+ULinkerSave::ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bForceByteSwapping, FOutputDevice* Error )
 :	ULinker( InParent, InFilename )
 ,	Saver( NULL )
 ,	bIsNextObjectSerializePotentialCrossLevelRef( FALSE )
@@ -5112,7 +5112,7 @@ ULinkerSave::ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bFo
 
 #if !CONSOLE
 	// Create file saver.
-	Saver = GFileManager->CreateFileWriter( InFilename, 0, GThrow );
+	Saver = GFileManager->CreateFileWriter( InFilename, 0, Error );
 	if( !Saver )
 	{
 		appThrowf( *FString::Printf(LocalizeSecure(LocalizeError(TEXT("OpenFailed"),TEXT("Core")), InFilename, *GFileManager->GetCurrentDirectory())) );
