@@ -2096,12 +2096,14 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 
 #else
 	GUseSeekFreeLoading = ParseParam(CmdLine, TEXT("SEEKFREELOADING")) && !bHasEditorToken;
+#if GAMENAME != UNREALEDITOR
 	// If there is no game content folder, presume we're running cooked
 	FString ContentFolder = appGameDir() + TEXT( "Content" );
 	if( !appDirectoryExists( *ContentFolder ) )
 	{
 		GUseSeekFreeLoading = TRUE;
 	}
+#endif
 #endif
 
 	// PC Server mode is "lean and mean", does not support editor, and only runs with cooked data
