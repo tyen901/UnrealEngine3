@@ -6353,18 +6353,23 @@ static UBOOL appCompressMemoryLZO( ECompressionFlags Flags, void* CompressedBuff
 		Mode = lzokay::CompressionMode::Size;
 	}
 
-	// Encode into scratch so an undersized destination is untouched and can be retried.
-	const std::size_t ScratchSize = lzokay::compress_worst_size(UncompressedSize);
-	BYTE* Scratch = static_cast<BYTE*>(appMalloc(ScratchSize));
+	const std::size_t WorstSize = lzokay::compress_worst_size(UncompressedSize);
+	const std::size_t Capacity = static_cast<std::size_t>(CompressedSize);
+	// Preserve the caller's buffer and required-size result when it may be too small.
+	BYTE* Scratch = Capacity < WorstSize ? static_cast<BYTE*>(appMalloc(WorstSize)) : NULL;
+	BYTE* Destination = Scratch ? Scratch : static_cast<BYTE*>(CompressedBuffer);
 	std::size_t Written = 0;
 	const lzokay::EResult Result = lzokay::compress(static_cast<const BYTE*>(UncompressedBuffer),
-		UncompressedSize, Scratch, ScratchSize, Written, Mode);
-	const UBOOL bSucceeded = Result == lzokay::EResult::Success && Written <= static_cast<std::size_t>(CompressedSize);
-	if( bSucceeded )
+		UncompressedSize, Destination, Scratch ? WorstSize : Capacity, Written, Mode);
+	const UBOOL bSucceeded = Result == lzokay::EResult::Success && Written <= Capacity;
+	if( Scratch )
 	{
-		appMemcpy(CompressedBuffer, Scratch, Written);
+		if( bSucceeded )
+		{
+			appMemcpy(CompressedBuffer, Scratch, Written);
+		}
+		appFree(Scratch);
 	}
-	appFree(Scratch);
 	if( Result == lzokay::EResult::Success )
 	{
 		CompressedSize = static_cast<INT>(Written);
