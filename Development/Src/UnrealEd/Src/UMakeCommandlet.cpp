@@ -3834,7 +3834,13 @@ INT UMakeCommandlet::Main( const FString& Params )
 					UPackage* TempPackage = CreatePackage(NULL, NULL);
 					ULinkerLoad* Linker = GetPackageLinker(TempPackage, *Filename, LOAD_NoVerify, NULL, NULL);
 					EndLoad();
-					if (Linker != NULL && ((Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo) ? TRUE : FALSE) != bDebugMode)
+					if (!Linker)
+					{
+						warnf(NAME_Error, TEXT("Could not read existing script package %s"), *Filename);
+						Success = FALSE;
+						break;
+					}
+					if (((Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo) ? TRUE : FALSE) != bDebugMode)
 					{
 						if (Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo)
 						{
@@ -3851,10 +3857,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 						warnf(TEXT("Package %s has stripped source, recompiling"), Pkg);
 						bNeedsRecompile = TRUE;
 					}
-					if (Linker != NULL)
-					{
-						ResetLoaders(TempPackage);
-					}
+					ResetLoaders(TempPackage);
 				}
 
 				if (bNeedsRecompile)
@@ -3880,7 +3883,6 @@ INT UMakeCommandlet::Main( const FString& Params )
 				if ( !bDeletePackage )
 				{
 					DeleteAffectedPackages(PackageIndex, PackagesAndPaths.Num());
-					bDeletePackage = TRUE;
 				}
 
 				bDeletePackage = TRUE;
@@ -4093,7 +4095,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 			}
 			else
 			{// Remove strip source flag just to be careful
-				Package->ClearFlags( PKG_StrippedSource );
+				Package->PackageFlags &= ~PKG_StrippedSource;
 			}
 
 			if (!SavePackage(Package, NULL, RF_Standalone, *Filename, GWarn, Conform))
