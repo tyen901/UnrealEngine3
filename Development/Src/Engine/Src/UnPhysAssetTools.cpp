@@ -386,7 +386,8 @@ void UPhysicsAsset::WeldBodies(INT BaseBodyIndex, INT AddBodyIndex, USkeletalMes
 		}
 
 		// Update face data.
-		cElem->GenerateHullData();
+		if (!cElem->GenerateHullData())
+			Body1->AggGeom.ConvexElems.Remove(NewPrimIndex);
 	}
 
 	// We need to update the collision disable table to shift any pairs that included body2 to include body1 instead.

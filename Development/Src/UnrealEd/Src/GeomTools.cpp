@@ -105,7 +105,11 @@ void CreateVoronoiRegions( const FBox& StartBox, const TArray<FVector>& Points, 
 			}
 		}
 	}
-	InitChunk.GenerateHullData();
+	if (!InitChunk.GenerateHullData())
+	{
+		OutRegions.Empty();
+		return;
+	}
 
 	FMatrix PlaneBiasTM = FScaleMatrix(PlaneBias);
 

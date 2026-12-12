@@ -1103,7 +1103,8 @@ static void MergedStaticMesh_CombineCollision( URB_BodySetup* SrcBody, const FMa
 		{
 			DestVerts[VertexIndex] = Transform.TransformFVector( SrcVerts[VertexIndex] );
 		}
-		NewConvex.GenerateHullData();
+		if (!NewConvex.GenerateHullData())
+			DestGeometry.ConvexElems.Remove(NewConvexIndex);
 	}
 }
 
