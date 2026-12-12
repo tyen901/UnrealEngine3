@@ -3751,11 +3751,18 @@ INT UMakeCommandlet::Main( const FString& Params )
 		PackagesAndPaths.AddItem(FPackageShipInfo(*ModPackages(PackageIndex),FALSE));
 	}
 
-	// Store the script package directory and package list that are deletable.
-	const FString DeletePackagesDir = bIsRunningAsUser ? ModOutputDir : ShippingOutputDir;
-
-	// When compiling in 'user' mode, only mod packages can be deleted.
-	const TArray<FString>& DeletePackages = bIsRunningAsUser ? ModPackages : GEditor->EditPackages;
+	const auto DeleteAffectedPackages = [&](INT Start, INT End)
+	{
+		if (!bIsRunningAsUser && Start < FirstModPackageIndex)
+		{
+			DeleteEditPackages(ShippingOutputDir, GEditor->EditPackages, Start, Min(End, FirstModPackageIndex) - Start);
+		}
+		if (End > FirstModPackageIndex)
+		{
+			const INT ModStart = Max(Start, FirstModPackageIndex);
+			DeleteEditPackages(ModOutputDir, ModPackages, ModStart - FirstModPackageIndex, End - ModStart);
+		}
+	};
 
 	// indicates that we should delete the current package -
 	// used to ensure that dependent packages are always recompiled
@@ -3793,7 +3800,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 	if(bDeletePackage)
 	{
-		DeleteEditPackages( DeletePackagesDir, DeletePackages, 0 );
+		DeleteAffectedPackages(0, PackagesAndPaths.Num());
 	}
 
 	// Load classes for editing.
@@ -3862,24 +3869,8 @@ INT UMakeCommandlet::Main( const FString& Params )
 				if (bNeedsRecompile)
 				{
 					bFileExists = FALSE;
-					INT DeleteCount = INDEX_NONE;
-					if ( bNoDelete )
-					{
-						// in this case, we only want to delete one package
-						DeleteCount = 1;
-					}
-					else
-					{
-						bDeletePackage = TRUE;
-					}
-
-					// Delete package and all the ones following in EditPackages. This is required in certain cases so we rather play safe.
-					INT PackageIndexToDelete = PackageIndex;
-					if ( bIsRunningAsUser )
-					{
-						PackageIndexToDelete -= FirstModPackageIndex;
-					}
-					DeleteEditPackages(DeletePackagesDir,DeletePackages,PackageIndexToDelete,DeleteCount);
+					bDeletePackage = !bNoDelete;
+					DeleteAffectedPackages(PackageIndex, bNoDelete ? PackageIndex + 1 : PackagesAndPaths.Num());
 				}
 			}
 		}
@@ -3897,12 +3888,8 @@ INT UMakeCommandlet::Main( const FString& Params )
 				// dependent packages, do that now
 				if ( !bDeletePackage )
 				{
-					INT PackageIndexToDelete = PackageIndex;
-					if ( bIsRunningAsUser )
-					{
-						PackageIndexToDelete -= FirstModPackageIndex;
-					}
-					DeleteEditPackages(DeletePackagesDir,DeletePackages,PackageIndexToDelete);
+					DeleteAffectedPackages(PackageIndex, PackagesAndPaths.Num());
+					bDeletePackage = TRUE;
 				}
 
 				bDeletePackage = TRUE;
