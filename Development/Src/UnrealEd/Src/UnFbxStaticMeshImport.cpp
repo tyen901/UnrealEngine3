@@ -143,11 +143,8 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 			}
 		}
 	}
-	if (Asset.BodySetup == NULL)
-	{
-		Asset.BodySetup = ConstructObject<URB_BodySetup>(URB_BodySetup::StaticClass(), &Asset);
-	}
-	FKAggregateGeom& Agg = Asset.BodySetup->AggGeom;
+	URB_BodySetup* BodySetup = Asset.BodySetup ? Asset.BodySetup : ConstructObject<URB_BodySetup>(URB_BodySetup::StaticClass(), &Asset);
+	FKAggregateGeom& Agg = BodySetup->AggGeom;
 	const FString Name = MakeImportName(Node.name.data);
 	switch (Kind)
 	{
@@ -174,7 +171,7 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 				}
 			}
 		}
-		return TRUE;
+		break;
 	}
 	case ECollisionModel::Box:
 	{
@@ -206,7 +203,7 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 				}
 			}
 		}
-		return TRUE;
+		break;
 	}
 	case ECollisionModel::Sphere:
 	{
@@ -227,11 +224,13 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 				}
 			}
 		}
-		return TRUE;
+		break;
 	}
 	default:
 		return FALSE;
 	}
+	Asset.BodySetup = BodySetup;
+	return TRUE;
 }
 
 UBOOL ReadMaterialOrder(const FString& Name, INT& Order, INT& Start)
