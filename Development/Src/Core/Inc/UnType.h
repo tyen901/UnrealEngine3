@@ -1750,7 +1750,7 @@ T* FindFieldChecked( UStruct* Scope, FName FieldName )
 		do 
 		{
 			UStruct* OriginalScope = Scope;
-			for ( Scope; Scope; Scope = Cast<UStruct>(Scope->GetOuter()) )
+			for ( ; Scope; Scope = Cast<UStruct>(Scope->GetOuter()) )
 			{
 				for ( TFieldIterator<T> It(Scope); It; ++It )
 				{

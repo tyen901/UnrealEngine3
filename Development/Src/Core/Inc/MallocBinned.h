@@ -164,9 +164,9 @@ private:
 
 
 	// Implementation. 
-	void OutOfMemory()
+	void OutOfMemory(DWORD Requested, DWORD Reserved, const TCHAR* Allocation)
 	{
-		appErrorf( *LocalizeError("OutOfMemory", TEXT("Core")) );
+		appErrorf(TEXT("Out of memory: %s allocation of %u bytes (OS request %u bytes)"), Allocation, Requested, Reserved);
 	}
 
 	/** 
@@ -177,7 +177,7 @@ private:
 		FPoolInfo* Indirect = (FPoolInfo*)BinnedAllocFromOS(2048 * sizeof(FPoolInfo));
 		if( !Indirect )
 		{
-			OutOfMemory();
+			OutOfMemory(2048 * sizeof(FPoolInfo), 2048 * sizeof(FPoolInfo), TEXT("pool index"));
 		}
 		STAT(WasteCurrent += 2048 * sizeof(FPoolInfo));
 		return Indirect;
@@ -293,7 +293,7 @@ public:
 				Free = (FFreeMem*)BinnedAllocFromOS(Bytes);
 				if( !Free )
 				{
-					OutOfMemory();
+					OutOfMemory(Size, Bytes, TEXT("pooled"));
 				}
 
 				// Create pool in the indirect table.
@@ -353,7 +353,7 @@ public:
 
 			if( !Free )
 			{
-				OutOfMemory();
+				OutOfMemory(Size, AlignedSize, TEXT("large"));
 			}
 
 			checkSlow(!((SIZE_T)Free & 65535));
