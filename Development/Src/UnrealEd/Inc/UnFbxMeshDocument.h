@@ -99,8 +99,16 @@ public:
 			}
 			const int Layer = Channel - FirstUV;
 			ufbxw_mesh_set_uvs(Scene, Mesh, Layer, Buffer, UFBXW_ATTRIBUTE_MAPPING_VERTEX);
-			ufbxw_mesh_set_attribute_name(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, Layer,
-				UVChannel >= 0 || Channel == 1 ? "LightMapUV" : "DiffuseUV");
+			if (UVChannel >= 0 || Channel <= 1)
+			{
+				ufbxw_mesh_set_attribute_name(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, Layer,
+					UVChannel >= 0 || Channel == 1 ? "LightMapUV" : "DiffuseUV");
+			}
+			else
+			{
+				const FString Name = FString::Printf(TEXT("UVChannel_%d"), Channel + 1);
+				ufbxw_mesh_set_attribute_name(Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, Layer, TCHAR_TO_UTF8(*Name));
+			}
 		}
 		if (Src.HasColors())
 		{
