@@ -5951,6 +5951,21 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 		{
 			return Map_Load( Str, Ar );
 		}
+		else if (ParseCommand(&Str, TEXT("SAVE")))
+		{
+			FString Filename;
+			if (!Parse(Str, TEXT("FILE="), Filename) || Filename.IsEmpty())
+			{
+				Ar.Log(NAME_ExecWarning, *LocalizeUnrealEd(TEXT("MissingFilename")));
+				return FALSE;
+			}
+			if (!GWorld || !FEditorFileUtils::SaveMap(GWorld, FFilename(Filename), FALSE))
+			{
+				Ar.Logf(NAME_ExecWarning, TEXT("Could not save map to '%s'."), *Filename);
+				return FALSE;
+			}
+			return TRUE;
+		}
 		else if( ParseCommand( &Str, TEXT("IMPORT") ) )
 		{
 			return Map_Import( Str, Ar, TRUE );
