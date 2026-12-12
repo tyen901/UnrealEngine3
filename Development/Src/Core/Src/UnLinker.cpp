@@ -4684,6 +4684,8 @@ void ULinkerLoad::Detach( UBOOL bEnsureAllBulkDataIsLoaded )
 	NameMap.Empty();
 	ImportMap.Empty();
 	ExportMap.Empty();
+	DependsMap.Empty();
+	ExportGuidsAwaitingLookup.Empty();
 
 	//@script patcher
 	FunctionsToPatch.Empty();
@@ -5198,6 +5200,22 @@ void ULinkerSave::Detach()
 		delete Saver;
 	}
 	Saver = NULL;
+}
+
+void ULinkerSave::ReleaseSaveState()
+{
+	Detach();
+	ObjectIndices.Empty();
+	NameIndices.Empty();
+	NameMap.Empty();
+	ImportMap.Empty();
+	ExportMap.Empty();
+	DependsMap.Empty();
+	ExportGuidsAwaitingLookup.Empty();
+	Summary.Generations.Empty();
+	Summary.CompressedChunks.Empty();
+	Summary.AdditionalPackagesToCook.Empty();
+	LinkerRoot = NULL;
 }
 
 void ULinkerSave::BeginDestroy()
