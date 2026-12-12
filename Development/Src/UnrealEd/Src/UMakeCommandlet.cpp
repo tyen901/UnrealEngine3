@@ -3547,8 +3547,11 @@ UMaterialExpressionTextureSampleParameter2D* MakeMaterialTexture(UMaterial* Mate
 {
 	UMaterialExpressionTextureSampleParameter2D* Sample = ConstructObject<UMaterialExpressionTextureSampleParameter2D>(
 		UMaterialExpressionTextureSampleParameter2D::StaticClass(), Material);
+	Sample->Material = Material;
 	Sample->Texture = Texture;
 	Sample->ParameterName = FName(Name);
+	Sample->MaterialExpressionEditorX = -340;
+	Sample->MaterialExpressionEditorY = Material->Expressions.Num() * 150;
 	Material->Expressions.AddItem(Sample);
 	return Sample;
 }
