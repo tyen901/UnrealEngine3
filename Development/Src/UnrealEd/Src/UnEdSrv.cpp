@@ -301,9 +301,7 @@ UBOOL UEditorEngine::SafeExec( const TCHAR* InStr, FOutputDevice& Ar )
 
 		UObject* NewObject = NULL;
 
-		// Make sure the user isn't trying to create a class with a factory that doesn't
-		// advertise its supported type.
-		UClass* FactoryClass = Factory ? Factory->GetSupportedClass() : Class;
+		UClass* FactoryClass = Factory ? Factory->ResolveSupportedClass() : Class;
 		if ( FactoryClass )
 		{
 			NewObject = UFactory::StaticImportObject
