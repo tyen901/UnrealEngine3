@@ -4120,7 +4120,8 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 			if (!SavePackage(Package, NULL, RF_Standalone, *Filename, GWarn, Conform))
 			{
-				warnf(TEXT("Package saving failed."));
+				warnf(NAME_Error, TEXT("Could not save script package %s"), *DisplayFilename);
+				Success = FALSE;
 				break;
 			}
 		}
@@ -4145,19 +4146,16 @@ INT UMakeCommandlet::Main( const FString& Params )
 	}
 #endif
 
-	if (!bHeaders)
+	Success = Success && GWarn->Errors.Num() == 0;
+	if (Success && !bHeaders)
 	{
 		// if we successfully compiled scripts, perform any post-compilation steps
-		if (Success)
-		{
-			//build manifest might fail
-			Success = BuildManifest();
-		}
+		Success = BuildManifest();
 		if (Success)
 		{
 			GEditor->PostScriptCompile();
 		}
-		if (ParseParam(appCmdLine(),TEXT("LISTUNREFERENCED")))
+		if (Success && ParseParam(appCmdLine(),TEXT("LISTUNREFERENCED")))
 		{
 			warnf( TEXT("Checking for unreferenced functions...") );
 			INT UnrefCount = 0;
@@ -4226,7 +4224,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	GEditor = NULL;
 	GIsRequestingExit = TRUE;
 
-	return 0;
+	return Success ? 0 : 1;
 }
 
 /**
@@ -4248,14 +4246,14 @@ IMPLEMENT_COMPARE_CONSTREF( ClassManifestDesc, MakeCommandlet, { return appStric
  */
 UBOOL UMakeCommandlet::BuildManifest(void)
 {
-	FString ManifestFileName = appScriptManifestFile();
-	INT Flags = FILEWRITE_EvenIfReadOnly;
+	const FFilename ManifestFileName(appScriptManifestFile());
+	TCHAR TempManifest[MAX_SPRINTF];
+	appCreateTempFilename(*ManifestFileName.GetPath(), TEXT("ScriptManifest"), TEXT(".tmp"), TempManifest, ARRAY_COUNT(TempManifest));
 
-	// and create the actual archive
-	FArchive* ManifestFilePtr = GFileManager->CreateFileWriter(*ManifestFileName, Flags, GWarn);
+	FArchive* ManifestFilePtr = GFileManager->CreateFileWriter(TempManifest, 0, GWarn);
 	if (!ManifestFilePtr)
 	{
-		warnf( TEXT("Failed to open script manifest") );
+		warnf(NAME_Error, TEXT("Could not open script manifest for %s"), *ManifestFileName);
 		return FALSE;
 	}
 
@@ -4383,11 +4381,15 @@ UBOOL UMakeCommandlet::BuildManifest(void)
 		ManifestFilePtr->Serialize(ansiStr, idx);
 	}
 
-	// delete it
-	ManifestFilePtr->Flush();
+	const UBOOL bWritten = ManifestFilePtr->Close() && !ManifestFilePtr->IsError();
 	delete ManifestFilePtr;
 
-	//successfully created the manifest
+	if (!bWritten || !GFileManager->Move(*ManifestFileName, TempManifest, TRUE, TRUE))
+	{
+		GFileManager->Delete(TempManifest);
+		warnf(NAME_Error, TEXT("Could not save script manifest %s"), *ManifestFileName);
+		return FALSE;
+	}
 	return TRUE;
 }
 
