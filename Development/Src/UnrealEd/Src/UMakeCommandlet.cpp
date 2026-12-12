@@ -5,6 +5,9 @@
 
 #include "UnrealEd.h"
 #include "Factories.h"
+#if UE3_GENERIC_EDITOR
+#include "EngineSoundClasses.h"
+#endif
 
 // @todo: Put UnrealEd into the project settings
 
@@ -3501,6 +3504,110 @@ public:
 	UBOOL	bIsShippingPackage;
 };
 
+#if UE3_GENERIC_EDITOR
+namespace
+{
+const EObjectFlags DefaultAssetFlags = RF_Public | RF_Standalone;
+
+UTexture2D* MakeDefaultTexture(UPackage* Package, const TCHAR* Name, const FColor& Color, TextureGroup Group, UBOOL bNormal = FALSE, UBOOL bReflection = FALSE)
+{
+	const INT Size = bReflection ? 256 : 4;
+	UTexture2D* Texture = ConstructObject<UTexture2D>(UTexture2D::StaticClass(), Package, FName(Name), DefaultAssetFlags);
+	Texture->Init(Size, Size, PF_A8R8G8B8);
+	Texture->LODGroup = Group;
+	Texture->SRGB = !bNormal;
+	Texture->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
+
+	FTexture2DMipMap& Mip = Texture->Mips(0);
+	FColor* Pixels = static_cast<FColor*>(Mip.Data.Lock(LOCK_READ_WRITE));
+	for (INT Y = 0; Y < Size; ++Y)
+	{
+		for (INT X = 0; X < Size; ++X)
+		{
+			if (bReflection)
+			{
+				const FLOAT U = (2.0f * X + 1) / Size - 1.0f;
+				const FLOAT V = (2.0f * Y + 1) / Size - 1.0f;
+				const FLOAT Weight = Square(Max(0.0f, 1.0f - U * U - V * V));
+				Pixels[Y * Size + X] = FLinearColor(Weight, Weight, Weight, Weight).ToFColor(TRUE);
+			}
+			else
+			{
+				Pixels[Y * Size + X] = Color;
+			}
+		}
+	}
+	Texture->SetUncompressedSourceArt(Pixels, Size * Size * sizeof(FColor));
+	Mip.Data.Unlock();
+	Texture->PostEditChange();
+	return Texture;
+}
+
+UMaterialExpressionTextureSampleParameter2D* MakeMaterialTexture(UMaterial* Material, UTexture2D* Texture, const TCHAR* Name)
+{
+	UMaterialExpressionTextureSampleParameter2D* Sample = ConstructObject<UMaterialExpressionTextureSampleParameter2D>(
+		UMaterialExpressionTextureSampleParameter2D::StaticClass(), Material);
+	Sample->Texture = Texture;
+	Sample->ParameterName = FName(Name);
+	Material->Expressions.AddItem(Sample);
+	return Sample;
+}
+
+UBOOL PrepareStockMaterialPackage(const FString& ContentDir)
+{
+	const FString Path = ContentDir * TEXT("Engine_MI_Shaders.upk");
+	if (GFileManager->FileSize(*Path) >= 0)
+		return TRUE;
+
+	UPackage* Package = UObject::CreatePackage(NULL, TEXT("Engine_MI_Shaders"));
+	UPackage* Textures = UObject::CreatePackage(Package, TEXT("Textures"));
+	MakeDefaultTexture(Textures, TEXT("DefaultReflectionTexture_IBR"), FColor(255, 255, 255), TEXTUREGROUP_ImageBasedReflection, FALSE, TRUE);
+	UTexture2D* Diffuse = MakeDefaultTexture(Package, TEXT("T_Diffuse"), FColor(160, 160, 160), TEXTUREGROUP_World);
+	UTexture2D* Emissive = MakeDefaultTexture(Package, TEXT("T_Emissive"), FColor(0, 0, 0), TEXTUREGROUP_World);
+	UTexture2D* Normal = MakeDefaultTexture(Package, TEXT("T_Normal"), FColor(128, 128, 255), TEXTUREGROUP_WorldNormalMap, TRUE);
+	UTexture2D* Reflection = MakeDefaultTexture(Package, TEXT("T_Reflection"), FColor(64, 64, 64), TEXTUREGROUP_WorldSpecular);
+	MakeDefaultTexture(Package, TEXT("T_Base_Tile_Reflection"), FColor(64, 64, 64), TEXTUREGROUP_WorldSpecular);
+
+	UMaterial* Material = ConstructObject<UMaterial>(UMaterial::StaticClass(), Package,
+		FName(TEXT("M_ES_Phong_Opaque_Master_01")), DefaultAssetFlags);
+	Material->BlendMode = BLEND_Opaque;
+	Material->LightingModel = MLM_Phong;
+	Material->DiffuseColor.Expression = MakeMaterialTexture(Material, Diffuse, TEXT("Diffuse"));
+	Material->Normal.Expression = MakeMaterialTexture(Material, Normal, TEXT("Normal"));
+	Material->SpecularColor.Expression = MakeMaterialTexture(Material, Reflection, TEXT("Reflection"));
+	Material->SpecularPower.UseConstant = TRUE;
+	Material->SpecularPower.Constant = 32.0f;
+	Material->EmissiveColor.Expression = MakeMaterialTexture(Material, Emissive, TEXT("Emissive"));
+	Material->PostEditChange();
+	return UObject::SavePackage(Package, NULL, RF_Standalone, *Path, GWarn);
+}
+
+UBOOL PrepareStockAudioPackage(const FString& ContentDir)
+{
+	const FString Path = ContentDir * TEXT("SoundClassesAndModes.upk");
+	if (GFileManager->FileSize(*Path) >= 0)
+		return TRUE;
+
+	UPackage* Package = UObject::CreatePackage(NULL, TEXT("SoundClassesAndModes"));
+	USoundClass* Master = ConstructObject<USoundClass>(USoundClass::StaticClass(), Package, NAME_Master, DefaultAssetFlags);
+	Master->Properties.Volume = 1.0f;
+	Master->Properties.Pitch = 1.0f;
+	Master->Properties.bReverb = TRUE;
+
+	USoundMode* Mode = ConstructObject<USoundMode>(USoundMode::StaticClass(), Package, FName(TEXT("Default")), DefaultAssetFlags);
+	Mode->Duration = -1.0f;
+	Mode->FadeInTime = Mode->FadeOutTime = 0.2f;
+	FSoundClassAdjuster& Adjustment = Mode->SoundClassEffects(Mode->SoundClassEffects.AddZeroed());
+	Adjustment.SoundClass = NAME_Master;
+	Adjustment.VolumeAdjuster = 1.0f;
+	Adjustment.PitchAdjuster = 1.0f;
+	Adjustment.VoiceCenterChannelVolumeAdjuster = 1.0f;
+	Adjustment.bApplyToChildren = TRUE;
+	return UObject::SavePackage(Package, NULL, RF_Standalone, *Path, GWarn);
+}
+}
+#endif
+
 INT UMakeCommandlet::Main( const FString& Params )
 {
 #if !SUPPORT_NAME_FLAGS
@@ -3514,6 +3621,18 @@ INT UMakeCommandlet::Main( const FString& Params )
 	const UBOOL bIsRunningAsUser = TRUE;
 #else
 	const UBOOL bIsRunningAsUser = IsRunningAsUser();
+#endif
+
+#if UE3_GENERIC_EDITOR
+	if (!bIsRunningAsUser)
+	{
+		const FString ContentDir = appEngineDir() * TEXT("Content");
+		if (!PrepareStockMaterialPackage(ContentDir) || !PrepareStockAudioPackage(ContentDir))
+		{
+			warnf(NAME_Error, TEXT("Could not write the default engine asset packages."));
+			return 1;
+		}
+	}
 #endif
 
 	UBOOL bHeaders = FALSE;

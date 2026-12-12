@@ -21,7 +21,7 @@
 /UnrealEdGame/Content/GlobalShaderCache-*.bin
 /UnrealEdGame/Content/LocalShaderCache-*.upk
 /Engine/Content/Engine_MI_Shaders.upk
-/UnrealEdGame/Content/SoundClassesAndModes.upk
+/Engine/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
 /ExampleGame/Config/Example*.ini
 /ExampleGame/Cloud/
