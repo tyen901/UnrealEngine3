@@ -3518,6 +3518,14 @@ UTexture2D* MakeDefaultTexture(UPackage* Package, const TCHAR* Name, const FColo
 	Texture->LODGroup = Group;
 	Texture->SRGB = !bNormal;
 	Texture->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
+	if (bNormal)
+	{
+		const FLOAT NormalMapUnpackMin[4] = { -1.0f, -1.0f, -1.0f, 0.0f };
+		const FLOAT NormalMapUnpackMax[4] = {  1.0f,  1.0f,  1.0f, 1.0f };
+		appMemcpy(Texture->UnpackMin, NormalMapUnpackMin, sizeof(NormalMapUnpackMin));
+		appMemcpy(Texture->UnpackMax, NormalMapUnpackMax, sizeof(NormalMapUnpackMax));
+	}
+
 
 	FTexture2DMipMap& Mip = Texture->Mips(0);
 	FColor* Pixels = static_cast<FColor*>(Mip.Data.Lock(LOCK_READ_WRITE));
@@ -3551,6 +3559,7 @@ UMaterialExpressionTextureSampleParameter2D* MakeMaterialTexture(UMaterial* Mate
 	Sample->Material = Material;
 	Sample->Texture = Texture;
 	Sample->ParameterName = FName(Name);
+	Sample->ConditionallyGenerateGUID(TRUE);
 	Sample->MaterialExpressionEditorX = -340;
 	Sample->MaterialExpressionEditorY = Material->Expressions.Num() * 150;
 	Material->Expressions.AddItem(Sample);
