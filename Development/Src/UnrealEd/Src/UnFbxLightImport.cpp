@@ -1,129 +1,65 @@
-/*=============================================================================
-	Light actor creation from FBX data.
-=============================================================================*/
-
 #include "UnrealEd.h"
 
 #if WITH_FBX
 
-#include "Factories.h"
-#include "Engine.h"
-#include "EngineMaterialClasses.h"
+#include "UnFbxMatineeImport.h"
+#include "UnFbxSourceData.h"
 
-#include "UnFbxImporter.h"
-
-using namespace UnFbx;
-
-//-------------------------------------------------------------------------
-//
-//-------------------------------------------------------------------------
-ALight* CFbxImporter::CreateLight(FbxLight* Light)
+namespace UnFbx
 {
-	ALight* UnrealLight = NULL;
-	FString ActorName = ANSI_TO_TCHAR(MakeName(Light->GetName()));
-
-	// create the light actor
-	switch (Light->LightType.Get())
-	{
-	case FbxLight::ePOINT:
-		UnrealLight = Cast<ALight>(GWorld->SpawnActor(APointLight::StaticClass(),*ActorName));
-		break;
-	case FbxLight::eDIRECTIONAL:
-		UnrealLight = Cast<ALight>(GWorld->SpawnActor(ADirectionalLight::StaticClass(),*ActorName));
-		break;
-	case FbxLight::eSPOT:
-		UnrealLight = Cast<ALight>(GWorld->SpawnActor(ASpotLight::StaticClass(),*ActorName));
-		break;
-	}
-
-	if (UnrealLight)
-	{
-		FillLightComponent(Light,UnrealLight->LightComponent);	
-	}
-	
-	return UnrealLight;
-}
-
-UBOOL CFbxImporter::FillLightComponent(FbxLight* Light, ULightComponent* UnrealLightComponent)
+void ImportMatineeLight(const ufbx_light& Light, const ufbx_node& Node, ULightComponent& Component)
 {
-	FbxDouble3 Color = Light->Color.Get();
-	FColor UnrealColor( BYTE(255.0*Color[0]), BYTE(255.0*Color[1]), BYTE(255.0*Color[2]) );
-	UnrealLightComponent->LightColor = UnrealColor;
-
-	FbxDouble Intensity = Light->Intensity.Get();
-	UnrealLightComponent->Brightness = (FLOAT)Intensity/100.f;
-
-	UnrealLightComponent->CastShadows = Light->CastShadows.Get();
-
-	switch (Light->LightType.Get())
+	UPointLightComponent* Point = Cast<UPointLightComponent>(&Component);
+	USpotLightComponent* Spot = Cast<USpotLightComponent>(&Component);
+	switch (Light.type)
 	{
-	// point light properties
-	case FbxLight::ePOINT:
+	case UFBX_LIGHT_POINT:
+		if (!Point || Spot)
 		{
-			UPointLightComponent* PointLightComponent = Cast<UPointLightComponent>(UnrealLightComponent);
-			if (PointLightComponent)
-			{
-				FbxDouble DecayStart = Light->DecayStart.Get();
-				PointLightComponent->Radius = Converter.ConvertDist(DecayStart);
-
-				FbxLight::EDecayType Decay = Light->DecayType.Get();
-				if (Decay == FbxLight::eNONE)
-				{
-					PointLightComponent->Radius = FBXSDK_FLOAT_MAX;
-				}
-			}
-			else
-			{
-				warnf(NAME_Error,TEXT("FBX Light type 'Point' does not match unreal light component"));
-			}
+			warnf(NAME_Error, TEXT("FBX Light type 'Point' does not match Unreal light component"));
+			return;
 		}
 		break;
-	// spot light properties
-	case FbxLight::eSPOT:
+	case UFBX_LIGHT_SPOT:
+		if (!Spot)
 		{
-			USpotLightComponent* SpotLightComponent = Cast<USpotLightComponent>(UnrealLightComponent);
-			if (SpotLightComponent)
-			{
-				FbxDouble DecayStart = Light->DecayStart.Get();
-				SpotLightComponent->Radius = Converter.ConvertDist(DecayStart);
-				FbxLight::EDecayType Decay = Light->DecayType.Get();
-				if (Decay == FbxLight::eNONE)
-				{
-					SpotLightComponent->Radius = FBXSDK_FLOAT_MAX;
-				}
-				SpotLightComponent->InnerConeAngle = Light->InnerAngle.Get();
-				SpotLightComponent->OuterConeAngle = Light->OuterAngle.Get();
-			}
-			else
-			{
-				warnf(NAME_Error,TEXT("FBX Light type 'Spot' does not match unreal light component"));
-			}
+			warnf(NAME_Error, TEXT("FBX Light type 'Spot' does not match Unreal light component"));
+			return;
 		}
 		break;
-	// directional light properties 
-	case FbxLight::eDIRECTIONAL:
+	case UFBX_LIGHT_DIRECTIONAL:
+		if (!Component.IsA(UDirectionalLightComponent::StaticClass()))
 		{
-			// nothing specific
+			warnf(NAME_Error, TEXT("FBX Light type 'Directional' does not match Unreal light component"));
+			return;
 		}
 		break;
+	default:
+		return;
 	}
 
-	return TRUE;
-}
-
-//-------------------------------------------------------------------------
-//
-//-------------------------------------------------------------------------
-ACameraActor* CFbxImporter::CreateCamera(FbxCamera* Camera)
-{
-	ACameraActor* UnrealCamera = NULL;
-	FString ActorName = ANSI_TO_TCHAR(MakeName(Camera->GetName()));
-	UnrealCamera = Cast<ACameraActor>(GWorld->SpawnActor(ACameraActor::StaticClass(),*ActorName));
-	if (UnrealCamera)
+	Component.Modify();
+	Component.LightColor = FColor(BYTE(255.0 * Light.color.x), BYTE(255.0 * Light.color.y), BYTE(255.0 * Light.color.z));
+	Component.Brightness = (FLOAT)Light.intensity;
+	Component.CastShadows = Light.cast_shadows;
+	if (Spot)
 	{
-		UnrealCamera->FOVAngle = Camera->FieldOfView.Get();
+		Spot->InnerConeAngle = (FLOAT)Light.inner_angle;
+		Spot->OuterConeAngle = (FLOAT)Light.outer_angle;
 	}
-	return UnrealCamera;
+	if (Point)
+	{
+		const ufbx_prop* Radius = ufbx_find_prop(&Node.props, "UE_Radius");
+		const ufbx_prop* Falloff = ufbx_find_prop(&Node.props, "UE_FalloffExponent");
+		Point->Radius = Radius ? (FLOAT)Radius->value_real : Light.decay == UFBX_LIGHT_DECAY_NONE ?
+			FLT_MAX : (FLOAT)ufbx_find_real(&Light.props, "DecayStart", 0.0);
+		if (Falloff)
+		{
+			Point->FalloffExponent = (FLOAT)Falloff->value_real;
+		}
+	}
+	Component.BeginDeferredReattach();
+}
 }
 
-#endif // WITH_FBX
+#endif

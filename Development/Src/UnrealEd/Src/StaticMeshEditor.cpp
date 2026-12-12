@@ -27,7 +27,7 @@
 #endif // #if WITH_SIMPLYGON
 
 #if WITH_FBX
-#include "UnFbxImporter.h"
+#include "UnFbxStaticImport.h"
 #endif // WITH_FBX
 
 static const FColor StaticMeshEditor_SelectedChunkColor(255, 220, 0);
@@ -2810,51 +2810,6 @@ void WxStaticMeshEditor::OnGenerateUVs( wxCommandEvent& In )
 	}
 }
 
-#if WITH_FBX
-/** Helper function used for retrieving data required for importing static mesh LODs */
-void PopulateFBXStaticMeshLODList(UnFbx::CFbxImporter* FbxImporter, FbxNode* Node, TArray< TArray<FbxNode*>* >& LODNodeList, INT& MaxLODCount, UBOOL bUseLODs)
-{
-	// Check for LOD nodes, if one is found, add it to the list
-	if (bUseLODs && Node->GetNodeAttribute() && Node->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-	{
-		for (INT ChildIdx = 0; ChildIdx < Node->GetChildCount(); ++ChildIdx)
-		{
-			if ((LODNodeList.Num() - 1) < ChildIdx)
-			{
-				TArray<FbxNode*>* NodeList = new TArray<FbxNode*>;
-				LODNodeList.AddItem(NodeList);
-			}
-
-			LODNodeList(ChildIdx)->AddItem(Node->GetChild(ChildIdx));
-		}
-
-		if (MaxLODCount < (Node->GetChildCount() - 1))
-		{
-			MaxLODCount = Node->GetChildCount() - 1;
-		}
-	}
-	else
-	{
-		// If we're just looking for meshes instead of LOD nodes, add those to the list
-		if (!bUseLODs && Node->GetMesh())
-		{
-			if (LODNodeList.Num() == 0)
-			{
-				TArray<FbxNode*>* NodeList = new TArray<FbxNode*>;
-				LODNodeList.AddItem(NodeList);
-			}
-
-			LODNodeList(0)->AddItem(Node);
-		}
-
-		// Recursively examine child nodes
-		for (INT ChildIndex = 0; ChildIndex < Node->GetChildCount(); ++ChildIndex)
-		{
-			PopulateFBXStaticMeshLODList(FbxImporter, Node->GetChild(ChildIndex), LODNodeList, MaxLODCount, bUseLODs);
-		}
-	}
-}
-#endif
 
 void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 {
@@ -2900,110 +2855,52 @@ void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 
 			if (bIsFBX)
 			{
-				debugf(TEXT("Fbx LOD loading"));
-
-				UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-				
-				// don't import materials
-				UnFbx::FBXImportOptions* ImportOptions = FbxImporter->GetImportOptions();
-				ImportOptions->bImportMaterials = FALSE;
-				ImportOptions->bImportTextures = FALSE;
-
-				if ( !FbxImporter->ImportFromFile( *Filename ) )
+				UnFbx::FStaticLodSource Source;
+				if (!Source.Load(Filename, *GWarn))
 				{
-					// Log the error message and fail the import.
-					debugf(TEXT("FBX file parse failed"));
-					//Warn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
+					return;
 				}
-				else
+				if (Source.NumSourceLODs() == 0)
 				{
-					// Log the import message and import the mesh.
-					//Warn->Log( FbxImporter->GetErrorMessage() );
+					appMsgf(AMT_OK, *LocalizeUnrealEd("Prompt_NoMeshFound"));
+					return;
+				}
 
-					UBOOL bUseLODs = TRUE;
-					INT MaxLODLevel = 0;
-					TArray< TArray<FbxNode*>* > LODNodeList;
-					TArray<FString> LODStrings;
+				const UBOOL bUseLODs = Source.NumSourceLODs() > 1;
+				const INT MaxLODLevel = bUseLODs ? Source.NumSourceLODs() - 1 : StaticMesh->LODInfo.Num();
+				TArray<FString> LODStrings;
+				LODStrings.AddItem(TEXT("Base"));
+				for (INT Index = 1; Index <= MaxLODLevel; ++Index)
+				{
+					LODStrings.AddItem(FString::Printf(TEXT("%d"), Index));
+				}
 
-					// Create a list of LOD nodes
-					PopulateFBXStaticMeshLODList(FbxImporter, FbxImporter->Scene->GetRootNode(), LODNodeList, MaxLODLevel, bUseLODs);
-
-					// No LODs, so just grab all of the meshes in the file
-					if (MaxLODLevel == 0)
+				WxDlgGenericComboEntry Dialog;
+				if (Dialog.ShowModal(TEXT("ChooseLODLevel"), TEXT("LODLevel:"), LODStrings, 0, TRUE) == wxID_OK)
+				{
+					const INT Selected = Dialog.GetComboBox().GetSelection();
+					if (Selected > StaticMesh->LODInfo.Num())
 					{
-						bUseLODs = FALSE;
-						MaxLODLevel = StaticMesh->LODInfo.Num();
-
-						// Create a list of meshes
-						PopulateFBXStaticMeshLODList(FbxImporter, FbxImporter->Scene->GetRootNode(), LODNodeList, MaxLODLevel, bUseLODs);
-
-						// Nothing found, error out
-						if (LODNodeList.Num() == 0)
-						{
-							appMsgf( AMT_OK, *LocalizeUnrealEd("Prompt_NoMeshFound") );
-							FbxImporter->ReleaseScene();
-							return;
-						}
+						appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prompt_InvalidLODIndex"), Selected));
 					}
-
-					// Create LOD dropdown strings
-					LODStrings.AddZeroed(MaxLODLevel + 1);
-					LODStrings(0) = FString::Printf( TEXT("Base") );
-					for(INT i = 1; i < MaxLODLevel + 1; i++)
+					else if (UStaticMesh* Imported = Source.BuildTransientLOD(bUseLODs ? Selected : 0, *GetDefault<UFbxImportUI>()))
 					{
-						LODStrings(i) = FString::Printf(TEXT("%d"), i);
-					}
-
-					// Display the LOD selection dialog
-					WxDlgGenericComboEntry Dlg;
-					if( Dlg.ShowModal( TEXT("ChooseLODLevel"), TEXT("LODLevel:"), LODStrings, 0, TRUE ) == wxID_OK )
-					{
-						INT SelectedLOD = Dlg.GetComboBox().GetSelection();
-
-						if (SelectedLOD > StaticMesh->LODInfo.Num())
-						{
-							// Make sure they don't manage to select a bad LOD index
-							appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prompt_InvalidLODIndex"), SelectedLOD));
-						}
-						else
-						{
-							// Import mesh
-							UStaticMesh* TempStaticMesh = NULL;
-							TempStaticMesh = (UStaticMesh*)FbxImporter->ImportStaticMeshAsSingle(UObject::GetTransientPackage(), *(LODNodeList(bUseLODs? SelectedLOD: 0)), NAME_None, 0, NULL, 0);
-							
-							// Add imported mesh to existing model
-							if( TempStaticMesh )
-							{
-								// Extract data to LOD
-								BuildStaticMeshLOD(TempStaticMesh, SelectedLOD);
-
-								// Update mesh component
-								StaticMesh->MarkPackageDirty();
-								UpdateToolbars();
+						BuildStaticMeshLOD(Imported, Selected);
+						StaticMesh->MarkPackageDirty();
+						UpdateToolbars();
 #if WITH_SIMPLYGON
-								if ( MeshSimplificationWindow )
-								{
-									MeshSimplificationWindow->UpdateControls();
-								}
-#endif // #if WITH_SIMPLYGON
-								// Import worked
-								appMsgf( AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportSuccessful"), SelectedLOD) );
-							}
-							else
-							{
-								// Import failed
-								appMsgf( AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportFail"), SelectedLOD) );
-							}
+						if (MeshSimplificationWindow)
+						{
+							MeshSimplificationWindow->UpdateControls();
 						}
+#endif
+						appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportSuccessful"), Selected));
 					}
-
-					// Cleanup
-					for (INT i = 0; i < LODNodeList.Num(); ++i)
+					else
 					{
-						delete LODNodeList(i);
+						appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportFail"), Selected));
 					}
 				}
-				FbxImporter->ReleaseScene();
 			}
 			else
 #endif // WITH_FBX

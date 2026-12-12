@@ -105,6 +105,9 @@ namespace UnrealBuildTool
 			VCToolChain.CompileCSharpProject( ProjectCSharpEnviroment, ProjectDesc.ProjectPath, ProjectDesc.OutputAssemblyFileName );
 		}
 
+		private static readonly Regex FirstIncludeOrConditional = new Regex(
+			@"^[ \t]*#[ \t]*(include|if|ifdef|ifndef)\b", RegexOptions.Multiline);
+
 		private static void CompileCPPProject( CPPEnvironment CompileEnvironment, UE3ProjectDesc ProjectDesc, ref LinkEnvironment LinkEnvironment )
 		{
 		    CPPEnvironment ProjectCPPEnvironment = new CPPEnvironment(CompileEnvironment);
@@ -127,10 +130,13 @@ namespace UnrealBuildTool
 
 		    // Load the list of files from the specified project file.
 		    string ProjectDirectory = Path.GetDirectoryName( ProjectDesc.ProjectPath );
-		    List<string> ProjectFilePaths = VCProject.GetProjectFiles( ProjectDesc.ProjectPath );
+		    List<string> ProjectFilePaths = VCProject.GetProjectFiles(ProjectDesc.ProjectPath);
+		    bool bCheckConditionalPreambles = CompileEnvironment.Definitions.Contains("UE3_GENERIC_EDITOR=1") &&
+		        (BuildConfiguration.bUseUnityBuild || CompileEnvironment.ShouldUsePCHs());
 
 		    // Gather a list of CPP files in the project.
 		    List<FileItem> CPPFiles = new List<FileItem>();
+		    List<FileItem> StandaloneCPPFiles = new List<FileItem>();
 		    List<FileItem> CFiles = new List<FileItem>();
 			List<FileItem> MMFiles = new List<FileItem>();
 		    List<FileItem> RCFiles = new List<FileItem>();
@@ -142,7 +148,19 @@ namespace UnrealBuildTool
 			    {
 				    if (Extension == ".CPP")
 				    {
-					    CPPFiles.Add(FileItem);
+					    // The first lexical include can belong to the other editor target. MSVC
+					    // must see the actual conditional before either unity or /Yu adds a header.
+					    Match Preamble = bCheckConditionalPreambles
+					        ? FirstIncludeOrConditional.Match(ReadAllText(FileItem.AbsolutePath))
+					        : Match.Empty;
+					    if (Preamble.Success && Preamble.Groups[1].Value != "include")
+					    {
+						    StandaloneCPPFiles.Add(FileItem);
+					    }
+					    else
+					    {
+						    CPPFiles.Add(FileItem);
+					    }
 				    }
 				    else if (Extension == ".C")
 				    {
@@ -318,6 +336,8 @@ namespace UnrealBuildTool
                 LinkEnvironment.InputFiles.AddRange(ProjectCPPEnvironment.CompileFiles(CPPFiles).ObjectFiles);
             }
 			
+		    // Compile sources that select their leading include themselves.
+		    LinkEnvironment.InputFiles.AddRange(ProjectCPPEnvironment.CompileFiles(StandaloneCPPFiles).ObjectFiles);
 		    // Compile C files directly.
 		    LinkEnvironment.InputFiles.AddRange(ProjectCPPEnvironment.CompileFiles(CFiles).ObjectFiles);
 

@@ -2233,32 +2233,6 @@ UBOOL FReimportManager::Reimport( UObject* Obj )
 }
 
 
-/** Constructor */
-FReimportManager::FReimportManager()
-{
-	// Create reimport handler for textures
-	// NOTE: New factories can be created anywhere, inside or outside of editor
-	// This is just here for convenience
-	UReimportTextureFactory::StaticClass();
-
-	// Create reimport handler for static meshes
-	UReimportStaticMeshFactory::StaticClass();
-
-	// Create reimport handler for FBX static meshes
-	UReimportFbxStaticMeshFactory::StaticClass();
-
-	// Create reimport handler for skeletal meshes
-	UReimportSkeletalMeshFactory::StaticClass();
-
-	// Create reimport handler for FBX skeletal meshes
-	UReimportFbxSkeletalMeshFactory::StaticClass();
-
-	// Create reimport handler for sound node waves
-	UReimportSoundFactory::StaticClass();
-	// Create reimport handler for Apex Assets
-	UReimportApexGenericAssetFactory::StaticClass();
-}
-
 /** Destructor */
 FReimportManager::~FReimportManager()
 {

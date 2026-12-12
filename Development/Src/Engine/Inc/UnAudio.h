@@ -322,51 +322,8 @@ public:
 };
 
 #if WITH_TTS
-/*-----------------------------------------------------------------------------
-	FTextToSpeech.
------------------------------------------------------------------------------*/
-
-#define TTS_CHUNK_SIZE	71
-
-class FTextToSpeech
-{
-public:
-	FTextToSpeech( void )
-	{
-		bInit = FALSE;
-	}
-
-	~FTextToSpeech( void );
-
-	/** Static callback from TTS engine to feed PCM data to sound system */
-	static SWORD* StaticCallback( SWORD* AudioData, long Flags );
-
-	/** Table used to convert UE3 language extension to TTS language index */
-	static const TCHAR* LanguageConvert[];
-
-	/** Function to convert UE3 language extension to TTS language index */
-	INT GetLanguageIndex( FString& Language );
-
-	/** Initialise the TTS and set the language to the current one */
-	void Init( void );
-
-	/** Write a chunk of data to a buffer */
-	void WriteChunk( SWORD* AudioData );
-
-	/** Convert a line of text into PCM data */
-	void CreatePCMData( USoundNodeWave* Wave );
-
-private:
-	/** Current speaker index (FnxDECtalkVoiceId) */
-	BYTE			CurrentSpeaker;
-
-	UBOOL			bInit;
-
-	SWORD			TTSBuffer[TTS_CHUNK_SIZE];
-	TArray<SWORD>	PCMData;
-
-};
-#endif // WITH TTS
+#include "FliteSpeech.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundNode helper macros. 

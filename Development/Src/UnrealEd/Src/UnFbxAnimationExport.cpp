@@ -30,397 +30,173 @@
   Implementation of animation export related functionality from FbxExporter
 =============================================================================*/
 
-#include "UnrealEd.h"
-
+#include "Engine.h"
 #if WITH_FBX
-
-#include "UnFbxExporter.h"
 #include "EngineAnimClasses.h"
+#include "UnFbxExporter.h"
+#include "UnFbxExportMaterial.h"
+#include "UnFbxRigExport.h"
+#include "UnFbxBoneKeys.h"
 
 namespace UnFbx
 {
+static const DWORD BoneCubic = UFBXW_KEYFRAME_INTERPOLATION_CUBIC | UFBXW_KEYFRAME_TANGENT_AUTO_LEGACY;
+static ufbxw_vec3 BonePosition(FVector V) { V.Y = -V.Y; return ToWriteVector(V); }
+static ufbxw_vec3 BoneRotation(FVector V) { V.Y = -V.Y; V.Z = -V.Z; return ToWriteVector(V); }
 
-
-void CFbxExporter::ExportAnimSequenceToFbx(const UAnimSequence* AnimSeq,
-									 const USkeletalMesh* SkelMesh,
-									 TArray<FbxNode*>& BoneNodes,
-									 FbxAnimLayer* AnimLayer,
-									 FLOAT AnimStartOffset,
-									 FLOAT AnimEndOffset,
-									 FLOAT AnimPlayRate,
-									 FLOAT StartTime,
-									 UBOOL bLooping)
+static ufbxw_node SkeletonPlacement(ufbxw_scene* Scene, const char* Name, const AActor* Owner = NULL, const FRotator* Origin = NULL)
 {
-	const UAnimSet* AnimSet = AnimSeq->GetAnimSet();
-
-	// Add the animation data to the bone nodes
-	for(INT BoneIndex = 0; BoneIndex < BoneNodes.Num(); ++BoneIndex)
+	const ufbxw_node Node = ufbxw_create_node(Scene);
+	ufbxw_set_name(Scene, Node.id, Name);
+	if (Owner)
 	{
-		FbxNode* CurrentBoneNode = BoneNodes(BoneIndex);
-
-		// Create the AnimCurves
-		FbxAnimCurve* Curves[6];
-		Curves[0] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-		Curves[1] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-		Curves[2] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-
-		Curves[3] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-		Curves[4] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-		Curves[5] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-
-		FLOAT AnimTime					= AnimStartOffset;
-		FLOAT AnimEndTime				= AnimSeq->SequenceLength - AnimEndOffset;
-		const FLOAT AnimTimeIncrement	= AnimSeq->SequenceLength / AnimSeq->NumFrames * AnimPlayRate;
-
-		FbxTime ExportTime;
-		ExportTime.SetSecondDouble(StartTime);
-
-		FbxTime ExportTimeIncrement;
-		ExportTimeIncrement.SetSecondDouble(AnimTimeIncrement);
-
-		INT BoneTrackIndex = AnimSet->FindTrackWithName(SkelMesh->RefSkeleton(BoneIndex).Name);
-		if(BoneTrackIndex == INDEX_NONE)
-		{
-			// If this sequence does not have a track for the current bone, then skip it
-			continue;
-		}
-
-		for(INT i = 0; i < 6; ++i)
-		{
-			Curves[i]->KeyModifyBegin();
-		}
-
-		UBOOL bLastKey = FALSE;
-		// Step through each frame and add the bone's transformation data
-		while (AnimTime < AnimEndTime)
-		{
-			FBoneAtom BoneAtom;
-			AnimSeq->GetBoneAtom(BoneAtom, BoneTrackIndex, AnimTime, bLooping, TRUE);
-
-			FbxVector4 Translation = Converter.ConvertToFbxPos(BoneAtom.GetTranslation());
-
-			FbxVector4 Rotation;
-			if(BoneIndex)
-			{
-				Rotation = Converter.ConvertToFbxAnimRot(BoneAtom.GetRotation());
-			}
-			else
-			{
-				Rotation = Converter.ConvertToFbxRot(BoneAtom.GetRotation().Euler());
-			}
-
-			INT lKeyIndex;
-
-			AnimTime += AnimTimeIncrement;
-
-			bLastKey = AnimTime >= AnimEndTime;
-			for(INT i = 0, j=3; i < 3; ++i, ++j)
-			{
-				lKeyIndex = Curves[i]->KeyAdd(ExportTime);
-				Curves[i]->KeySetValue(lKeyIndex, Translation[i]);
-				Curves[i]->KeySetInterpolation(lKeyIndex, bLastKey ? FbxAnimCurveDef::eInterpolationConstant : FbxAnimCurveDef::eInterpolationCubic);
-
-				if( bLastKey )
-				{
-					Curves[i]->KeySetConstantMode( lKeyIndex, FbxAnimCurveDef::eConstantStandard );
-				}
-
-				lKeyIndex = Curves[j]->KeyAdd(ExportTime);
-				Curves[j]->KeySetValue(lKeyIndex, Rotation[i]);
-				Curves[j]->KeySetInterpolation(lKeyIndex, bLastKey ? FbxAnimCurveDef::eInterpolationConstant : FbxAnimCurveDef::eInterpolationCubic);
-
-				if( bLastKey )
-				{
-					Curves[j]->KeySetConstantMode( lKeyIndex, FbxAnimCurveDef::eConstantStandard );
-				}
-			}
-
-			ExportTime += ExportTimeIncrement;
-		
-		
-		}
-
-		for(INT i = 0; i < 6; ++i)
-		{
-			Curves[i]->KeyModifyEnd();
-		}
+		const FRotator Rot = Origin ? (FRotationMatrix(Owner->Rotation) * FRotationMatrix(*Origin)).Rotator() : Owner->Rotation;
+		ufbxw_node_set_translation(Scene, Node, BonePosition(Owner->Location));
+		ufbxw_node_set_rotation(Scene, Node, BoneRotation(Rot.Euler()));
+		ufbxw_node_set_scaling(Scene, Node, ToWriteVector(Owner->DrawScale3D * Owner->DrawScale));
 	}
+	return Node;
 }
 
-
-// The curve code doesn't differentiate between angles and other data, so an interpolation from 179 to -179
-// will cause the bone to rotate all the way around through 0 degrees.  So here we make a second pass over the 
-// rotation tracks to convert the angles into a more interpolation-friendly format.  
-void CFbxExporter::CorrectAnimTrackInterpolation( TArray<FbxNode*>& BoneNodes, FbxAnimLayer* AnimLayer )
+struct FKeyTimeOrder
 {
-	// Add the animation data to the bone nodes
-	for(INT BoneIndex = 0; BoneIndex < BoneNodes.Num(); ++BoneIndex)
+	static INT Compare(SQWORD A, SQWORD B) { return A < B ? -1 : A != B; }
+};
+
+class FSequenceKeys
+{
+	typedef TMap<SQWORD,FBoneKey> FTrack;
+	TArray<FTrack> Tracks;
+public:
+	explicit FSequenceKeys(INT BoneCount)
 	{
-		FbxNode* CurrentBoneNode = BoneNodes(BoneIndex);
+		Tracks.Reserve(BoneCount);
+		for (INT I = 0; I < BoneCount; ++I) new(Tracks) FTrack;
+	}
 
-		// Fetch the AnimCurves
-		FbxAnimCurve* Curves[3];
-		Curves[0] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-		Curves[1] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-		Curves[2] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
+	UBOOL Add(const USkeletalMesh& Mesh, const UAnimSequence& Seq, FLOAT Begin, FLOAT EndOffset, FLOAT Rate,
+		FLOAT StartTime, UBOOL Loop)
+	{
+		const UAnimSet* Set = Seq.GetAnimSet();
+		if (!Set || !Seq.NumFrames) return FALSE;
+		const FLOAT End = Seq.SequenceLength - EndOffset;
+		const FLOAT Step = Seq.SequenceLength / Seq.NumFrames * Rate;
+		const ufbxw_ktime Tick = ToKeyTime(Step);
+		if (Begin < End && (!(Step > 0) || Tick <= 0)) return FALSE;
 
-		for(INT CurveIndex = 0; CurveIndex < 3; ++CurveIndex)
+		for (INT I = 0; I < Tracks.Num(); ++I)
 		{
-			FbxAnimCurve* CurrentCurve = Curves[CurveIndex];
-
-			FLOAT CurrentAngleOffset = 0.f;
-			for(INT KeyIndex = 1; KeyIndex < CurrentCurve->KeyGetCount(); ++KeyIndex)
+			const INT TrackIndex = Set->FindTrackWithName(Mesh.RefSkeleton(I).Name);
+			if (TrackIndex == INDEX_NONE) continue;
+			ufbxw_ktime Time = ToKeyTime(StartTime);
+			for (FLOAT Sample = Begin; Sample < End; Time += Tick)
 			{
-				FLOAT PreviousOutVal	= CurrentCurve->KeyGetValue( KeyIndex-1 );
-				FLOAT CurrentOutVal		= CurrentCurve->KeyGetValue( KeyIndex );
-
-				FLOAT DeltaAngle = (CurrentOutVal + CurrentAngleOffset) - PreviousOutVal;
-
-				if(DeltaAngle >= 180)
+				FBoneAtom Atom;
+				Seq.GetBoneAtom(Atom, TrackIndex, Sample, Loop, TRUE);
+				FBoneKey Key;
+				Key.Position = BonePosition(Atom.GetTranslation());
+				const FQuat Q = Atom.GetRotation();
+				if (I)
 				{
-					CurrentAngleOffset -= 360;
+					const ufbxw_quat Converted = { Q.X, -Q.Y, Q.Z, Q.W };
+					Key.Rotation = ufbxw_quat_to_euler(Converted, UFBXW_ROTATION_ORDER_XYZ);
 				}
-				else if(DeltaAngle <= -180)
-				{
-					CurrentAngleOffset += 360;
-				}
-
-				CurrentOutVal += CurrentAngleOffset;
-
-				CurrentCurve->KeySetValue(KeyIndex, CurrentOutVal);
+				else Key.Rotation = BoneRotation(Q.Euler());
+				const FLOAT Next = Sample + Step;
+				if (!(Next > Sample)) return FALSE;
+				Key.Flags = Next >= End ? (DWORD)UFBXW_KEYFRAME_CONSTANT : BoneCubic;
+				Tracks(I).Set(Time, Key);
+				Sample = Next;
 			}
 		}
+		return TRUE;
 	}
-}
 
-
-void CFbxExporter::ExportAnimSequence( const UAnimSequence* AnimSeq, USkeletalMesh* SkelMesh, UBOOL bExportSkelMesh )
-{
-	if( Scene == NULL || AnimSeq == NULL || SkelMesh == NULL )
+	void Write(FMeshDocument& Doc, const TArray<ufbxw_node>& Bones)
 	{
- 		return;
+		for (INT I = 0; I < Tracks.Num(); ++I)
+		{
+			FTrack& Track = Tracks(I);
+			if (!Track.Num()) continue;
+			Track.KeySort<FKeyTimeOrder>();
+			FBoneCurveWriter Writer(Doc, Bones(I));
+			for (FTrack::TConstIterator It(Track); It; ++It) Writer.Add(It.Key(), It.Value());
+		}
 	}
+};
 
+static bool CanExportSequence(const UAnimSequence& Seq)
+{
 #if UDK
-	// Do not allow content that has been stripped to be exported
-	if( AnimSeq->GetOutermost()->PackageFlags & PKG_NoExportAllowed || AnimSeq->RawAnimationData.Num() == 0 
-		|| ( bExportSkelMesh && ( SkelMesh->GetOutermost()->PackageFlags & PKG_NoExportAllowed ) ) )
+	if ((Seq.GetOutermost()->PackageFlags & PKG_NoExportAllowed) || !Seq.RawAnimationData.Num())
 	{
-		warnf(NAME_Warning, TEXT("Source data missing for '%s'"), *AnimSeq->GetName());
-		appMsgf( AMT_OK, *FString::Printf( *LocalizeUnrealEd("Exporter_Error_SourceDataUnavailable")) );
-		return;
+		warnf(NAME_Warning, TEXT("Source data missing for '%s'"), *Seq.GetName());
+		return false;
 	}
 #endif
-
-	FbxString NodeName("BaseNode");
-
-	FbxNode* BaseNode = FbxNode::Create(Scene, NodeName);
-	Scene->GetRootNode()->AddChild(BaseNode);
-
-	// Create the Skeleton
-	TArray<FbxNode*> BoneNodes;
-	FbxNode* SkeletonRootNode = CreateSkeleton(*SkelMesh, BoneNodes);
-	BaseNode->AddChild(SkeletonRootNode);
-
-
-	// Export the anim sequence
-	{
-		ExportAnimSequenceToFbx(AnimSeq,
-			SkelMesh,
-			BoneNodes,
-			AnimLayer,
-			0.f,		// AnimStartOffset
-			0.f,		// AnimEndOffset
-			1.f,		// AnimPlayRate
-			0.f,		// StartTime
-			FALSE);		// bLooping
-
-		CorrectAnimTrackInterpolation(BoneNodes, AnimLayer);
-	}
-
-
-	// Optionally export the mesh
-	if(bExportSkelMesh)
-	{
-		FString MeshName;
-		SkelMesh->GetName(MeshName);
-
-		// Add the mesh
-		FbxNode* MeshRootNode = CreateMesh(*SkelMesh, *MeshName);
-		if(MeshRootNode)
-		{
-			BaseNode->AddChild(MeshRootNode);
-		}
-
-		if(SkeletonRootNode && MeshRootNode)
-		{
-			// Bind the mesh to the skeleton
-			BindMeshToSkeleton(*SkelMesh, MeshRootNode, BoneNodes);
-
-			// Add the bind pose
-			CreateBindPose(MeshRootNode);
-		}
-	}
+	return true;
 }
 
-
-void CFbxExporter::ExportAnimSequencesAsSingle( USkeletalMesh* SkelMesh, const ASkeletalMeshActor* SkelMeshActor, const FString& ExportName, const TArray<UAnimSequence*>& AnimSeqList, const TArray<struct FAnimControlTrackKey>& TrackKeys )
+void CFbxExporter::ExportAnimSequence(const UAnimSequence* Seq, USkeletalMesh* Mesh, UBOOL ExportMesh)
 {
-	if (Scene == NULL || SkelMesh == NULL || AnimSeqList.Num() == 0 || AnimSeqList.Num() != TrackKeys.Num()) return;
-
-	FbxNode* BaseNode = FbxNode::Create(Scene, Converter.ConvertToFbxString(ExportName));
-	Scene->GetRootNode()->AddChild(BaseNode);
-
-	if( SkelMeshActor )
+	if (!Document || !Seq || !Mesh) return;
+	if (!CanExportSequence(*Seq))
 	{
-		// Set the default position of the actor on the transforms
-		// The UE3 transformation is different from FBX's Z-up: invert the Y-axis for translations and the Y/Z angle values in rotations.
-		BaseNode->LclTranslation.Set(Converter.ConvertToFbxPos(SkelMeshActor->Location));
-		BaseNode->LclRotation.Set(Converter.ConvertToFbxRot(SkelMeshActor->Rotation.Euler()));
-		BaseNode->LclScaling.Set(Converter.ConvertToFbxScale(SkelMeshActor->DrawScale * SkelMeshActor->DrawScale3D));
-
-	}
-
-	// Create the Skeleton
-	TArray<FbxNode*> BoneNodes;
-	FbxNode* SkeletonRootNode = CreateSkeleton(*SkelMesh, BoneNodes);
-	BaseNode->AddChild(SkeletonRootNode);
-
-	UBOOL bAnyObjectMissingSourceData = FALSE;
-	FLOAT ExportStartTime = 0.f;
-	for(INT AnimSeqIndex = 0; AnimSeqIndex < AnimSeqList.Num(); ++AnimSeqIndex)
-	{
-		const UAnimSequence* AnimSeq = AnimSeqList(AnimSeqIndex);
-		const FAnimControlTrackKey& TrackKey = TrackKeys(AnimSeqIndex);
-
-		// Shift the anim sequences so the first one is at time zero in the FBX file
-		const FLOAT CurrentStartTime = TrackKey.StartTime - ExportStartTime;
-
-#if UDK
-		if( AnimSeq->GetOutermost()->PackageFlags & PKG_NoExportAllowed || AnimSeq->RawAnimationData.Num() == 0 )
-		{
-			bAnyObjectMissingSourceData = TRUE;
-			warnf(NAME_Warning, TEXT("Source data missing for '%s'"), *AnimSeq->GetName());
-			continue;
-		}
-#endif
-
-		ExportAnimSequenceToFbx(AnimSeq,
-			SkelMesh,
-			BoneNodes,
-			AnimLayer,
-			TrackKey.AnimStartOffset,
-			TrackKey.AnimEndOffset,
-			TrackKey.AnimPlayRate,
-			CurrentStartTime,
-			TrackKey.bLooping);
-	}
-
-	CorrectAnimTrackInterpolation(BoneNodes, AnimLayer);
-
-	if (bAnyObjectMissingSourceData)
-	{
-		appMsgf( AMT_OK, *FString::Printf( *LocalizeUnrealEd("Exporter_Error_SourceDataUnavailable")) );
-	}
-
-}
-
-
-/**
- * Exports all the animation sequences part of a single Group in a Matinee sequence
- * as a single animation in the FBX document.  The animation is created by sampling the
- * sequence at 30 updates/second and extracting the resulting bone transforms from the given
- * skeletal mesh
- */
-void CFbxExporter::ExportMatineeGroup(class USeqAct_Interp* MatineeSequence, USkeletalMeshComponent* SkeletalMeshComponent)
-{
-	static const FLOAT SamplingRate = 1.f / 30.f;
-
-	FLOAT MatineeLength = MatineeSequence->InterpData->InterpLength;
-
-	if (Scene == NULL || MatineeSequence == NULL || SkeletalMeshComponent == NULL || MatineeLength == 0 || SkeletalMeshComponent->SkeletalMesh == NULL )
-	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd("Exporter_Error_SourceDataUnavailable"));
+		bFailed = TRUE;
 		return;
 	}
-
-	FbxString NodeName("MatineeSequence");
-
-	FbxNode* BaseNode = FbxNode::Create(Scene, NodeName);
-	Scene->GetRootNode()->AddChild(BaseNode);
-	AActor* Owner = SkeletalMeshComponent->GetOwner();
-	if( Owner )
-	{
-		// Set the default position of the actor on the transforms
-		// The UE3 transformation is different from FBX's Z-up: invert the Y-axis for translations and the Y/Z angle values in rotations.
-		BaseNode->LclTranslation.Set(Converter.ConvertToFbxPos(Owner->Location));
-		BaseNode->LclRotation.Set(Converter.ConvertToFbxRot( ( FRotationMatrix( Owner->Rotation ) * FRotationMatrix( SkeletalMeshComponent->SkeletalMesh->RotOrigin ) ).Rotator().Euler() ) );
-		BaseNode->LclScaling.Set(Converter.ConvertToFbxScale(Owner->DrawScale * Owner->DrawScale3D));
-	}
-
-
-	// Create the Skeleton
-	TArray<FbxNode*> BoneNodes;
-	FbxNode* SkeletonRootNode = CreateSkeleton(*SkeletalMeshComponent->SkeletalMesh, BoneNodes);
-	BaseNode->AddChild(SkeletonRootNode);
-
-	FLOAT SampleTime;
-	for(SampleTime = 0.f; SampleTime <= MatineeLength; SampleTime += SamplingRate)
-	{
-		// This will call UpdateSkelPose on the skeletal mesh component to move bones based on animations in the matinee group
-		MatineeSequence->UpdateInterp( SampleTime, TRUE );
-
-		FbxTime ExportTime;
-		ExportTime.SetSecondDouble(SampleTime);
-
-		// Add the animation data to the bone nodes
-		for(INT BoneIndex = 0; BoneIndex < BoneNodes.Num(); ++BoneIndex)
-		{
-			FName BoneName = SkeletalMeshComponent->SkeletalMesh->RefSkeleton(BoneIndex).Name;
-			FbxNode* CurrentBoneNode = BoneNodes(BoneIndex);
-
-			// Create the AnimCurves
-			FbxAnimCurve* Curves[6];
-			Curves[0] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-			Curves[1] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-			Curves[2] = CurrentBoneNode->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-
-			Curves[3] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-			Curves[4] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-			Curves[5] = CurrentBoneNode->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-
-			for(INT i = 0; i < 6; ++i)
-			{
-				Curves[i]->KeyModifyBegin();
-			}
-
-			FBoneAtom BoneAtom = SkeletalMeshComponent->LocalAtoms(BoneIndex);
-			FbxVector4 Translation = Converter.ConvertToFbxPos(BoneAtom.GetOrigin());
-			FbxVector4 Rotation = Converter.ConvertToFbxRot(BoneAtom.GetRotation().Euler());
-
-			int lKeyIndex;
-
-			for(INT i = 0, j=3; i < 3; ++i, ++j)
-			{
-				lKeyIndex = Curves[i]->KeyAdd(ExportTime);
-				Curves[i]->KeySetValue(lKeyIndex, Translation[i]);
-				Curves[i]->KeySetInterpolation(lKeyIndex, FbxAnimCurveDef::eInterpolationCubic);
-
-				lKeyIndex = Curves[j]->KeyAdd(ExportTime);
-				Curves[j]->KeySetValue(lKeyIndex, Rotation[i]);
-				Curves[j]->KeySetInterpolation(lKeyIndex, FbxAnimCurveDef::eInterpolationCubic);
-			}
-
-			for(INT i = 0; i < 6; ++i)
-			{
-				Curves[i]->KeyModifyEnd();
-			}
-		}
-	}
-
-	CorrectAnimTrackInterpolation(BoneNodes, AnimLayer);
+	const ufbxw_node Base = SkeletonPlacement(Document->Scene, "BaseNode");
+	TArray<ufbxw_node> Bones;
+	if (!AddSkeleton(*Document, *Mesh, Base, Bones)) { bFailed = TRUE; return; }
+	FSequenceKeys Keys(Bones.Num());
+	if (!Keys.Add(*Mesh, *Seq, 0, 0, 1, 0, FALSE)) { bFailed = TRUE; return; }
+	Keys.Write(*Document, Bones);
+	if (ExportMesh) bFailed |= !AddSkinnedGeometry(*Document, *Mesh, Base, Bones);
 }
 
+void CFbxExporter::ExportAnimSequencesAsSingle(USkeletalMesh* Mesh, const ASkeletalMeshActor* Actor,
+	const FString& Name, const TArray<UAnimSequence*>& Sequences, const TArray<FAnimControlTrackKey>& Controls)
+{
+	if (!Document || !Mesh || !Sequences.Num() || Sequences.Num() != Controls.Num()) return;
+	const ufbxw_node Base = SkeletonPlacement(Document->Scene, TCHAR_TO_UTF8(*Name), Actor);
+	TArray<ufbxw_node> Bones;
+	if (!AddSkeleton(*Document, *Mesh, Base, Bones)) { bFailed = TRUE; return; }
+	FSequenceKeys Keys(Bones.Num());
+	bool Missing = false;
+	for (INT I = 0; I < Sequences.Num(); ++I)
+	{
+		const FAnimControlTrackKey& Control = Controls(I);
+		if (!Sequences(I)) { bFailed = TRUE; return; }
+		if (!CanExportSequence(*Sequences(I))) { Missing = true; continue; }
+		if (!Keys.Add(*Mesh, *Sequences(I), Control.AnimStartOffset,
+			Control.AnimEndOffset, Control.AnimPlayRate, Control.StartTime, Control.bLooping))
+			{ bFailed = TRUE; return; }
+	}
+	Keys.Write(*Document, Bones);
+	if (Missing) appMsgf(AMT_OK, *LocalizeUnrealEd("Exporter_Error_SourceDataUnavailable"));
+}
 
-} // namespace UnFbx
-
-#endif //WITH_FBX
+void CFbxExporter::ExportMatineeGroup(USeqAct_Interp* Matinee, USkeletalMeshComponent* Component)
+{
+	if (!Document || !Matinee || !Matinee->InterpData || !Component || !Component->SkeletalMesh || Matinee->InterpData->InterpLength <= 0) return;
+	USkeletalMesh& Mesh = *Component->SkeletalMesh;
+	const ufbxw_node Base = SkeletonPlacement(Document->Scene, "MatineeSequence", Component->GetOwner(), &Mesh.RotOrigin);
+	TArray<ufbxw_node> Bones;
+	if (!AddSkeleton(*Document, Mesh, Base, Bones)) { bFailed = TRUE; return; }
+	TArray<FBoneCurveWriter> Writers;
+	for (INT I = 0; I < Bones.Num(); ++I) new(Writers) FBoneCurveWriter(*Document, Bones(I));
+	for (FLOAT Time = 0; Time <= Matinee->InterpData->InterpLength; Time += 1.f/30.f)
+	{
+		Matinee->UpdateInterp(Time, TRUE);
+		if (Component->LocalAtoms.Num() < Bones.Num()) { bFailed = TRUE; return; }
+		for (INT I = 0; I < Bones.Num(); ++I)
+		{
+			const FBoneAtom& Atom = Component->LocalAtoms(I);
+			const FBoneKey Key = { BonePosition(Atom.GetOrigin()), BoneRotation(Atom.GetRotation().Euler()), BoneCubic };
+			Writers(I).Add(ToKeyTime(Time), Key);
+		}
+	}
+}
+}
+#endif

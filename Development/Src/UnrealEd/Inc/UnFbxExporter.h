@@ -34,12 +34,16 @@
 #ifndef __UNFBXEXPORTER_H__
 #define __UNFBXEXPORTER_H__
 
-#include "Factories.h"
+#include "EngineSequenceClasses.h"
+#include "EngineInterpolationClasses.h"
 #include "MatineeExporter.h"
-#include "UnFbxImporter.h"
+#include "UnFbxMeshDocument.h"
+
+class ASkeletalMeshActor;
 
 namespace UnFbx
 {
+class FAssetDocument;
 
 /**
  * Main FBX Exporter class.
@@ -121,10 +125,6 @@ public:
 	 */
 	virtual void ExportBSP( UModel* Model, UBOOL bSelectedOnly );
 
-	/**
-	 * Exports a UE3 static mesh light map
-	 */
-	virtual void ExportStaticMeshLightMap( UStaticMesh* StaticMesh, INT LODIndex, INT UVChannel );
 
 	/**
 	 * Exports a UE3 skeletal mesh
@@ -146,137 +146,28 @@ public:
 	 */
 	void ExportAnimSequencesAsSingle( USkeletalMesh* SkelMesh, const ASkeletalMeshActor* SkelMeshActor, const FString& ExportName, const TArray<UAnimSequence*>& AnimSeqList, const TArray<struct FAnimControlTrackKey>& TrackKeys );
 
+	UBOOL WriteToArchive(FArchive& Ar, FFeedbackContext& Warn, const FString& Name);
+
 private:
 	CFbxExporter();
 	~CFbxExporter();
-	
-	FbxManager* SdkManager;
-	FbxScene* Scene;
-	FbxAnimStack* AnimStack;
-	FbxAnimLayer* AnimLayer;
-	FbxCamera* DefaultCamera;
-	
-	CBasicDataConverter Converter;
-	
-	TMap<FString,INT> FbxNodeNameToIndexMap;
-	TMap<AActor*, FbxNode*> FbxActors;
-	TMap<UMaterial*, FbxSurfaceMaterial*> FbxMaterials;
-	
-	/** The frames-per-second (FPS) used when baking transforms */
-	static const FLOAT BakeTransformsFPS;
-	
-	
-	void ExportModel(UModel* Model, FbxNode* Node, const char* Name);
-	
-	/**
-	 * Exports the basic information about a UE3 actor and buffers it.
-	 * This function creates one FBX node for the actor with its placement.
-	 */
-	FbxNode* ExportActor(AActor* Actor, USeqAct_Interp* MatineeSequence );
-	
-	/**
-	 * Exports a static mesh
-	 * @param RenderMesh	The static mesh render data to export
-	 * @param MeshName		The name of the mesh for the FBX file
-	 * @param FbxActor		The fbx node representing the mesh
-	 * @param LightmapUVChannel Optional UV channel to export
-	 * @param ColorBuffer	Vertex color overrides to export
-	 * @param MaterialOrderOverride	Optional ordering of materials to set up correct material ID's across multiple meshes being export such as BSP surfaces which share common materials. Should be used sparingly
-	 */
-	FbxNode* ExportStaticMeshToFbx(FStaticMeshRenderData& RenderMesh, const TCHAR* MeshName, FbxNode* FbxActor, INT LightmapUVChannel = -1, FColorVertexBuffer* ColorBuffer = NULL, const TArray<UMaterialInterface*>* MaterialOrderOverride = NULL );
-
-	/**
-	 * Adds FBX skeleton nodes to the FbxScene based on the skeleton in the given USkeletalMesh, and fills
-	 * the given array with the nodes created
-	 */
-	FbxNode* CreateSkeleton(const USkeletalMesh& SkelMesh, TArray<FbxNode*>& BoneNodes);
-
-	/**
-	 * Adds an Fbx Mesh to the FBX scene based on the data in the given FStaticLODModel
-	 */
-	FbxNode* CreateMesh(const USkeletalMesh& SkelMesh, const TCHAR* MeshName);
-
-	/**
-	 * Adds Fbx Clusters necessary to skin a skeletal mesh to the bones in the BoneNodes list
-	 */
-	void BindMeshToSkeleton(const USkeletalMesh& SkelMesh, FbxNode* MeshRootNode, TArray<FbxNode*>& BoneNodes);
-
-	/**
-	 * Add a bind pose to the scene based on the FbxMesh and skinning settings of the given node
-	 */
-	void CreateBindPose(FbxNode* MeshRootNode);
-
-	/**
-	 * Add the given skeletal mesh to the Fbx scene in preparation for exporting.  Makes all new nodes a child of the given node
-	 */
-	void ExportSkeletalMeshToFbx(const USkeletalMesh& SkelMesh, const TCHAR* MeshName, FbxNode* FbxActor);
-
-	/**
-	 * Add the given animation sequence as rotation and translation tracks to the given list of bone nodes
-	 */
-	void ExportAnimSequenceToFbx(const UAnimSequence* AnimSeq, const USkeletalMesh* SkelMesh, TArray<FbxNode*>& BoneNodes, FbxAnimLayer* AnimLayer,
-		FLOAT AnimStartOffset, FLOAT AnimEndOffset, FLOAT AnimPlayRate, FLOAT StartTime, UBOOL bLooping);
-
-	/** 
-	 * The curve code doesn't differentiate between angles and other data, so an interpolation from 179 to -179
-	 * will cause the bone to rotate all the way around through 0 degrees.  So here we make a second pass over the 
-	 * rotation tracks to convert the angles into a more interpolation-friendly format.  
-	 */
-	void CorrectAnimTrackInterpolation( TArray<FbxNode*>& BoneNodes, FbxAnimLayer* AnimLayer );
-
-	/**
-	 * Exports the Matinee movement track into the FBX animation stack.
-	 */
-	void ExportMatineeTrackMove(FbxNode* FbxActor, UInterpTrackInstMove* MoveTrackInst, UInterpTrackMove* MoveTrack, FLOAT InterpLength);
-
-	/**
-	 * Exports the Matinee float property track into the FBX animation stack.
-	 */
-	void ExportMatineeTrackFloatProp(FbxNode* FbxActor, UInterpTrackFloatProp* PropTrack);
-
-	/**
-	 * Exports a given interpolation curve into the FBX animation curve.
-	 */
-	void ExportAnimatedVector(FbxAnimCurve* FbxCurve, const ANSICHAR* ChannelName, UInterpTrackMove* MoveTrack, UInterpTrackInstMove* MoveTrackInst, UBOOL bPosCurve, INT CurveIndex, UBOOL bNegative, FLOAT InterpLength);
-	
-	/**
-	 * Exports a movement subtrack to an FBX curve
-	 */
-	void ExportMoveSubTrack(FbxAnimCurve* FbxCurve, const ANSICHAR* ChannelName, UInterpTrackMoveAxis* SubTrack, UInterpTrackInstMove* MoveTrackInst, UBOOL bPosCurve, INT CurveIndex, UBOOL bNegative, FLOAT InterpLength);
-	
-	void ExportAnimatedFloat(FbxProperty* FbxProperty, FInterpCurveFloat* Curve, UBOOL IsCameraFoV);
-
-	/**
-	 * Finds the given UE3 actor in the already-exported list of structures
-	 * @return KFbxNode* the FBX node created from the UE3 actor
-	 */
-	FbxNode* FindActor(AActor* Actor);
-	
-	/**
-	 * Exports the profile_COMMON information for a UE3 material.
-	 */
-	FbxSurfaceMaterial* ExportMaterial(UMaterial* Material);
-	
-	FbxSurfaceMaterial* CreateDefaultMaterial();
-	
-	/**
-	 * Create user property in Fbx Node.
-	 * Some Unreal animatable property can't be animated in FBX property. So create user property to record the animation of property.
-	 *
-	 * @param Node  FBX Node the property append to.
-	 * @param Value Property value.
-	 * @param Name  Property name.
-	 * @param Label Property label.
-	 */
-	void CreateAnimatableUserProperty(FbxNode* Node, FLOAT Value, const char* Name, const char* Label);
+	struct FPlacement
+	{
+		ufbxw_node Actor;
+		ufbxw_node AttributeNode;
+		ufbxw_camera Camera;
+		ufbxw_light Light;
+	};
+	FAssetDocument* Document;
+	UBOOL bFailed;
+	TMap<AActor*, FPlacement> Actors;
+	TMap<FString, INT> NodeNames;
+	FPlacement& ExportActor(AActor& Actor, USeqAct_Interp* Matinee);
+	void ExportModel(UModel& Model, ufbxw_node Node, const char* Name);
+	void ExportTrackMove(ufbxw_node Node, UInterpTrackInstMove& Instance, UInterpTrackMove& Track, FLOAT Length);
+	void ExportTrackFloat(const FPlacement& Placement, UInterpTrackFloatProp& Track);
 };
 
-
-
-} // namespace UnFbx
-
-
-
-#endif // __UNFBXEXPORTER_H__
-
-#endif // WITH_FBX
+}
+#endif
+#endif

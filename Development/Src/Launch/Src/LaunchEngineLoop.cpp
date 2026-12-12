@@ -1,4 +1,4 @@
-﻿/*=============================================================================
+/*=============================================================================
 	LaunchEngineLoop.cpp: Main engine loop.
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
@@ -453,7 +453,7 @@ INT			GEditorIcon	= IDICON_UTEditor;
 #elif GAMENAME == DUKEGAME
 INT			GGameIcon	= IDICON_DemoGame;
 INT			GEditorIcon	= IDICON_DemoEditor;
-#elif GAMENAME == EXOGAME
+#elif GAMENAME == EXOGAME || GAMENAME == UNREALEDITOR
 INT			GGameIcon	= IDICON_DemoGame;
 INT			GEditorIcon	= IDICON_DemoEditor;
 #elif GAMENAME == SWORDGAME
@@ -696,6 +696,8 @@ void appSetGameName()
 	// Initialize game name
 #if   GAMENAME == DUKEGAME
 	appStrcpy(GGameName, TEXT("Duke"));
+#elif GAMENAME == UNREALEDITOR
+	appStrcpy(GGameName, TEXT("UnrealEd"));
 #elif GAMENAME == GEARGAME
 	appStrcpy(GGameName, TEXT("Gear"));
 #elif GAMENAME == UTGAME
@@ -1388,7 +1390,7 @@ void CheckNativeClassSizes()
 	extern void AutoCheckNativeClassSizesSwordEditor( UBOOL& Mismatch );
 	AutoCheckNativeClassSizesSwordEditor( Mismatch );
 #endif
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 
@@ -4289,7 +4291,7 @@ void InitializeRegistrantsAndRegisterNames()
 	AutoInitializeRegistrantsSwordEditor( Lookup );
 #endif
 
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 
@@ -4359,7 +4361,7 @@ void InitializeRegistrantsAndRegisterNames()
 		AutoGenerateNamesSwordEditor();
 	#endif
 
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 

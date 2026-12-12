@@ -6,14 +6,14 @@
 #ifndef _WINTAB_SUPPORT_H_
 #define _WINTAB_SUPPORT_H_
 
-#include "../../External/wintab/Include/msgpack.h"
+#include "../../../External/wintab/Include/msgpack.h"
 #define NOFIX32
-#include "../../External/wintab/Include/wintab.h"
+#include "../../../External/wintab/Include/wintab.h"
 
 #define PACKETNAME		PRESSURE_
 #define PRESSURE_PACKETDATA	PK_NORMAL_PRESSURE
 #define PRESSURE_PACKETMODE	PK_BUTTONS
-#include "../../External/wintab/Include/pktdef.h"
+#include "../../../External/wintab/Include/pktdef.h"
 
 
 typedef UINT (WINAPI * WTINFOA) (UINT, UINT, LPVOID);

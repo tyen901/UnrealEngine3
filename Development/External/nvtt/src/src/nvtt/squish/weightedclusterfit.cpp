@@ -202,10 +202,16 @@ void WeightedClusterFit::Compress3( void* block )
 				b1 = c1;
 			}
 			
-			x1 += m_weighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_weighted[c0+c1];
+			}
 		}
 		
-		x0 += m_weighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_weighted[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -321,13 +327,22 @@ void WeightedClusterFit::Compress4( void* block )
 					b2 = c2;
 				}
 				
-				x2 += m_weighted[c0+c1+c2];
+				if (c0+c1+c2 < 16)
+				{
+					x2 += m_weighted[c0+c1+c2];
+				}
 			}
 			
-			x1 += m_weighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_weighted[c0+c1];
+			}
 		}
 		
-		x0 += m_weighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_weighted[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -429,12 +444,18 @@ void WeightedClusterFit::Compress3( void* block )
 				b1 = c1;
 			}
 			
-			x1 += m_weighted[c0+c1];
-			w1 += m_weights[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_weighted[c0+c1];
+				w1 += m_weights[c0+c1];
+			}
 		}
 		
-		x0 += m_weighted[c0];
-		w0 += m_weights[c0];
+		if (c0 < 16)
+		{
+			x0 += m_weighted[c0];
+			w0 += m_weights[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -535,16 +556,25 @@ void WeightedClusterFit::Compress4( void* block )
 					b2 = c2;
 				}
 				
-				x2 += m_weighted[c0+c1+c2];
-				w2 += m_weights[c0+c1+c2];
+				if (c0+c1+c2 < 16)
+				{
+					x2 += m_weighted[c0+c1+c2];
+					w2 += m_weights[c0+c1+c2];
+				}
 			}
 			
-			x1 += m_weighted[c0+c1];
-			w1 += m_weights[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_weighted[c0+c1];
+				w1 += m_weights[c0+c1];
+			}
 		}
 		
-		x0 += m_weighted[c0];
-		w0 += m_weights[c0];
+		if (c0 < 16)
+		{
+			x0 += m_weighted[c0];
+			w0 += m_weights[c0];
+		}
 	}
 
 	// save the block if necessary

@@ -48,7 +48,17 @@
 
 
 #if WITH_EASYHOOK
+	// The SDK version macros in EasyHook's header must not affect this translation unit.
+	#pragma push_macro("NTDDI_VERSION")
+	#pragma push_macro("_WIN32_WINNT")
+	#pragma push_macro("_WIN32_IE_")
+	#undef NTDDI_VERSION
+	#undef _WIN32_WINNT
+	#undef _WIN32_IE_
 	#include "EasyHook.h"
+	#pragma pop_macro("_WIN32_IE_")
+	#pragma pop_macro("_WIN32_WINNT")
+	#pragma pop_macro("NTDDI_VERSION")
 
 #if _WIN64
 	// EasyHook is used to intercept calls to GetPenEventMultiple which causes crashes in
@@ -888,7 +898,7 @@ bool WxUnrealEdApp::OnInit()
 
 		// Send the tool tip settings to WxWidgets.  Note that values of -1 mean 'use defaults'.
 		wxToolTip::SetDelay( ToolTipDelayInMS );
-		wxToolTip::SetDisplayTime( ToolTipDurationInMS );
+		wxToolTip::SetAutoPop( ToolTipDurationInMS );
 
 		// Save preferences
 		GConfig->SetInt( TEXT( "ToolTips" ), TEXT( "DelayInMS" ), ToolTipDelayInMS, GEditorUserSettingsIni );

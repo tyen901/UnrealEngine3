@@ -11,3 +11,4 @@
 #define FORTRESSGAME	6
 #define SWORDGAME		7
 #define DUKEGAME		8
+#define UNREALEDITOR 9

@@ -307,7 +307,7 @@ XAPO_REGISTRATION_PROPERTIES FXAudio2RadioEffect::Registration =
  */
 UBOOL FXAudio2EffectsManager::CreateEQPremasterVoices( UXAudio2Device* XAudio2Device )
 {
-	DWORD SampleRate = XAudio2Device->DeviceDetails.OutputFormat.Format.nSamplesPerSec;
+	DWORD SampleRate = XAudio2Device->OutputFormat.Format.nSamplesPerSec;
 
 	// Create the EQ effect
 	if( !AudioDevice->ValidateAPICall( TEXT( "CreateFX (EQ)" ), 
@@ -339,8 +339,8 @@ UBOOL FXAudio2EffectsManager::CreateEQPremasterVoices( UXAudio2Device* XAudio2De
 	}
 
 	// Set the output matrix catering for a potential downmix
-	const DWORD NumChannels = XAudio2Device->DeviceDetails.OutputFormat.Format.nChannels;
-	UXAudio2Device::GetOutputMatrix( XAudio2Device->DeviceDetails.OutputFormat.dwChannelMask, NumChannels );
+	const DWORD NumChannels = XAudio2Device->OutputFormat.Format.nChannels;
+	UXAudio2Device::GetOutputMatrix( XAudio2Device->OutputFormat.dwChannelMask, NumChannels );
 
 	if( !AudioDevice->ValidateAPICall( TEXT( "SetOutputMatrix (EQPremaster)" ), 
 		EQPremasterVoice->SetOutputMatrix( NULL, SPEAKER_COUNT, NumChannels, UXAudio2Device::OutputMixMatrix ) ) )
@@ -364,7 +364,7 @@ UBOOL FXAudio2EffectsManager::CreateReverbVoice( UXAudio2Device* XAudio2Device )
 {
 	UINT32 Flags;
 
-	DWORD SampleRate = XAudio2Device->DeviceDetails.OutputFormat.Format.nSamplesPerSec;
+	DWORD SampleRate = XAudio2Device->OutputFormat.Format.nSamplesPerSec;
 	Flags = 0;		// XAUDIO2FX_DEBUG
 
 	// Create the reverb effect
@@ -427,7 +427,7 @@ UBOOL FXAudio2EffectsManager::CreateReverbVoice( UXAudio2Device* XAudio2Device )
 UBOOL FXAudio2EffectsManager::CreateRadioVoice( class UXAudio2Device* XAudio2Device )
 {
 	// Grab the sample rate, which is needed to configure the radio distortion effect settings.
-	const DWORD SampleRate = XAudio2Device->DeviceDetails.OutputFormat.Format.nSamplesPerSec;
+	const DWORD SampleRate = XAudio2Device->OutputFormat.Format.nSamplesPerSec;
 	
 	// Create the custom XAPO radio distortion effect
 	FXAudio2RadioEffect* NewRadioEffect = new FXAudio2RadioEffect( SampleRate );
@@ -457,8 +457,8 @@ UBOOL FXAudio2EffectsManager::CreateRadioVoice( class UXAudio2Device* XAudio2Dev
 		return FALSE;
 	}
 
-	const DWORD NumChannels = XAudio2Device->DeviceDetails.OutputFormat.Format.nChannels;
-	UXAudio2Device::GetOutputMatrix( XAudio2Device->DeviceDetails.OutputFormat.dwChannelMask, NumChannels );
+	const DWORD NumChannels = XAudio2Device->OutputFormat.Format.nChannels;
+	UXAudio2Device::GetOutputMatrix( XAudio2Device->OutputFormat.dwChannelMask, NumChannels );
 
 	// Designate the radio-distorted audio to route to the master voice.
 	if( !AudioDevice->ValidateAPICall( TEXT( "SetOutputMatrix (Radio)" ), 
@@ -567,7 +567,11 @@ void FXAudio2EffectsManager::SetReverbEffectParameters( const FAudioReverbEffect
 		ReverbParameters.Density = ReverbEffectParameters.Density * 100.0f;
 		ReverbParameters.HFReference = DEFAULT_HIGH_FREQUENCY;
 
+#if UE3_GENERIC_EDITOR
+		ReverbConvertI3DL2ToNative( &ReverbParameters, &NativeParameters, FALSE );
+#else
 		ReverbConvertI3DL2ToNative( &ReverbParameters, &NativeParameters );
+#endif
 
 		AudioDevice->ValidateAPICall( TEXT( "SetEffectParameters (Reverb)" ), 
 			ReverbEffectVoice->SetEffectParameters( 0, &NativeParameters, sizeof( NativeParameters ) ) );

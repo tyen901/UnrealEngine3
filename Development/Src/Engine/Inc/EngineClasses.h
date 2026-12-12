@@ -10239,10 +10239,11 @@ public:
 
 private:
 	// NavMeshPass_Recast internal: marking areas with existing navmesh polys
-	void NavMeshPass_Recast_MarkAlreadyBuiltAreas();
+	struct FPylonRecastInputs;
+	void NavMeshPass_Recast_MarkAlreadyBuiltAreas(FPylonRecastInputs& Inputs);
 
 	// NavMeshPass_Recast internal: marking walkable seeds for culling inaccessible polys
-	void NavMeshPass_Recast_MarkWalkableSeeds();
+	void NavMeshPass_Recast_MarkWalkableSeeds(FPylonRecastInputs& Inputs);
 
 	// NavMeshPass_Recast internal: prepare voxel filter data
 	void NavMeshPass_Recast_SetupFilters();
@@ -10252,7 +10253,7 @@ private:
 	 * @param GeomVerts - verts of collision geometry
 	 * @param GeomFaces - list of vert indices for collision geometry triangles (3 entries for each)
 	 */
-	UBOOL NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVerts, const TArray<INT>& GeomFaces);
+	UBOOL NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVerts, const TArray<INT>& GeomFaces, const FPylonRecastInputs& Inputs);
 	
 	/** 
 	 * NavMeshPass_RecastSnap internal: snapping verts of this navmesh to verts of already built navmeshes

@@ -12,8 +12,6 @@
 
 #include "Engine.h"
 
-#include <xapobase.h>
-#include <xapofx.h>
 #include <xaudio2fx.h>
 
 #include "EngineSoundClasses.h"
@@ -23,6 +21,9 @@
 #include "UnAudioDecompress.h"
 #include "XAudio2Device.h"
 #include "XAudio2Effects.h"
+#if UE3_GENERIC_EDITOR
+#include "XAudio2WindowsOutput.h"
+#endif
 
 /*------------------------------------------------------------------------------------
 	Static variables from the early init
@@ -33,7 +34,7 @@ INT UXAudio2Device::NumSpeakers							= 0;
 IXAudio2* UXAudio2Device::XAudio2						= NULL;
 const FLOAT* UXAudio2Device::OutputMixMatrix				= NULL;
 IXAudio2MasteringVoice* UXAudio2Device::MasteringVoice	= NULL;
-XAUDIO2_DEVICE_DETAILS UXAudio2Device::DeviceDetails		= { 0 };
+WAVEFORMATEXTENSIBLE UXAudio2Device::OutputFormat		= { 0 };
 
 /*------------------------------------------------------------------------------------
 	UXAudio2Device constructor and UObject interface.
@@ -238,8 +239,6 @@ UBOOL UXAudio2Device::InitHardware( void )
 {
 	if( XAudio2 == NULL )
 	{
-		UINT32 SampleRate = 0;
-
 #if _WINDOWS
 		if( !GIsCOMInitialized )
 		{
@@ -248,6 +247,30 @@ UBOOL UXAudio2Device::InitHardware( void )
 		}
 #endif
 
+#if UE3_GENERIC_EDITOR
+		std::wstring EndpointName;
+		HRESULT Result = OpenWindowsAudioOutput(XAUDIO2FX_REVERB_MAX_FRAMERATE,
+			&XAudio2, &MasteringVoice, OutputFormat, EndpointName);
+		if (FAILED(Result))
+		{
+			debugf(NAME_Init, TEXT("Failed to open XAudio2 render endpoint (0x%08x)"), static_cast<DWORD>(Result));
+			return FALSE;
+		}
+		NumSpeakers = OutputFormat.Format.nChannels;
+		if (!GetOutputMatrix(OutputFormat.dwChannelMask, NumSpeakers))
+		{
+			debugf(NAME_Init, TEXT("Unsupported speaker configuration for this number of channels"));
+			MasteringVoice->DestroyVoice();
+			MasteringVoice = NULL;
+			XAudio2->Release();
+			XAudio2 = NULL;
+			return FALSE;
+		}
+		debugf(NAME_Init, TEXT("XAudio2 using '%s' : %d channels at %g kHz (channel mask 0x%x)"),
+			EndpointName.c_str(), NumSpeakers, (FLOAT)OutputFormat.Format.nSamplesPerSec / 1000.0f,
+			OutputFormat.dwChannelMask);
+#else
+		UINT32 SampleRate = 0;
 #if _WIN64
 		// Work around the fact the x64 version of XAudio2_7.dll does not properly ref count
 		// by forcing it to be always loaded
@@ -270,6 +293,7 @@ UBOOL UXAudio2Device::InitHardware( void )
 			return( FALSE );		
 		}
 
+		XAUDIO2_DEVICE_DETAILS DeviceDetails;
 		// Get the details of the default device 0
 		if( XAudio2->GetDeviceDetails( 0, &DeviceDetails ) != S_OK )
 		{
@@ -309,6 +333,8 @@ UBOOL UXAudio2Device::InitHardware( void )
 			XAudio2 = NULL;
 			return( FALSE );
 		}
+		OutputFormat = DeviceDetails.OutputFormat;
+#endif
 	}
 
 	return( TRUE );

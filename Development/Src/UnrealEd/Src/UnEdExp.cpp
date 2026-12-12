@@ -17,6 +17,7 @@
 
 #if WITH_FBX
 #include "UnFbxExporter.h"
+#include "UnFbxAssetExport.h"
 #endif
 
 /*------------------------------------------------------------------------------
@@ -2491,12 +2492,13 @@ UBOOL ULevelExporterFBX::ExportBinary( UObject* Object, const TCHAR* Type, FArch
 			}
 		}
 	}
-	Exporter->WriteToFile(*UExporter::CurrentFilename);
+	const UBOOL Success = Exporter->WriteToArchive(Ar, *Warn, UExporter::CurrentFilename);
 
 	GWarn->EndSlowTask();
+	return Success;
+#else
+	return FALSE;
 #endif
-
-	return TRUE;
 }
 
 IMPLEMENT_CLASS(ULevelExporterFBX);
@@ -3044,14 +3046,10 @@ void UStaticMeshExporterFBX::InitializeIntrinsicPropertyValues()
 UBOOL UStaticMeshExporterFBX::ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex, DWORD PortFlags )
 {
 #if WITH_FBX
-	UStaticMesh* StaticMesh = CastChecked<UStaticMesh>( Object );
-	UnFbx::CFbxExporter* Exporter = UnFbx::CFbxExporter::GetInstance();
-	Exporter->CreateDocument();
-	Exporter->ExportStaticMesh(StaticMesh);
-	Exporter->WriteToFile(*UExporter::CurrentFilename);
+	return UnFbx::WriteStaticMesh(Ar, *CastChecked<UStaticMesh>(Object), 0, INDEX_NONE, *Warn);
+#else
+	return FALSE;
 #endif
-
-	return TRUE;
 }
 
 IMPLEMENT_CLASS(UStaticMeshExporterFBX);
@@ -3073,14 +3071,10 @@ void USkeletalMeshExporterFBX::InitializeIntrinsicPropertyValues()
 UBOOL USkeletalMeshExporterFBX::ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex, DWORD PortFlags )
 {
 #if WITH_FBX
-	USkeletalMesh* SkeletalMesh = CastChecked<USkeletalMesh>( Object );
-	UnFbx::CFbxExporter* Exporter = UnFbx::CFbxExporter::GetInstance();
-	Exporter->CreateDocument();
-	Exporter->ExportSkeletalMesh(SkeletalMesh);
-	Exporter->WriteToFile(*UExporter::CurrentFilename);
+	return UnFbx::WriteSkeletalMesh(Ar, *CastChecked<USkeletalMesh>(Object), *Warn);
+#else
+	return FALSE;
 #endif
-
-	return TRUE;
 }
 
 IMPLEMENT_CLASS(USkeletalMeshExporterFBX);

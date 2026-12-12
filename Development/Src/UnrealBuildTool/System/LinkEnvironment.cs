@@ -53,6 +53,12 @@ namespace UnrealBuildTool
 		/** A list of the object files to be linked. */
 		public List<FileItem> InputFiles = new List<FileItem>();
 
+		/** Files that invalidate the link without being passed to the linker. */
+		public List<FileItem> PrerequisiteFiles = new List<FileItem>();
+
+		/** Native DLLs to stage beside the executable, not inputs to the compiler or linker. */
+		public List<FileItem> RuntimeDependencies = new List<FileItem>();
+
 		/** Additional arguments to pass to the linker. */
 		public string AdditionalArguments = "";
 
@@ -80,6 +86,8 @@ namespace UnrealBuildTool
 			AdditionalLibraries.AddRange(InCopyEnvironment.AdditionalLibraries);
 			DelayLoadDLLs.AddRange(InCopyEnvironment.DelayLoadDLLs);
 			InputFiles.AddRange(InCopyEnvironment.InputFiles);
+			PrerequisiteFiles.AddRange(InCopyEnvironment.PrerequisiteFiles);
+			RuntimeDependencies.AddRange(InCopyEnvironment.RuntimeDependencies);
 			AdditionalArguments = InCopyEnvironment.AdditionalArguments;
 			bIsShippingBinary = InCopyEnvironment.bIsShippingBinary;
 		}

@@ -459,6 +459,7 @@ public:
 	 * @return TRUE if name matches the string, FALSE otherwise
 	 */
 	UBOOL operator==( const TCHAR * Other ) const;
+	FORCEINLINE UBOOL operator!=( const TCHAR* Other ) const { return !(*this == Other); }
 
 	/** @name Name subsystem */
 	//@{
@@ -649,6 +650,11 @@ inline DWORD GetTypeHash( const FName N )
 inline UBOOL operator==( const TCHAR *LHS, const FName &RHS )
 {
 	return RHS == LHS;
+}
+
+inline UBOOL operator!=( const TCHAR* LHS, const FName& RHS )
+{
+	return RHS != LHS;
 }
 
 /** FNames act like PODs. */

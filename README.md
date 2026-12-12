@@ -1,5 +1,29 @@
 # Unreal Engine 3 (10897)
 
+## Build UnrealEd on Windows
+
+Use Visual Studio 2022 Build Tools with MSVC 14.44 (x86 C++ and C++/CLI),
+Windows SDK 10.0.26100, the .NET Framework 4.8 targeting pack, and LLVM 22.1.8.
+Set `LLVM_ROOT` if LLVM is installed outside the default location.
+
+```cmd
+Setup.cmd
+BuildUnrealEd.cmd
+```
+
+Setup fetches the pinned dependencies. The build produces
+`Binaries/Win32/UnrealEd.exe` and its shader worker. For build-only checks, stop
+there; building does not launch the editor.
+
+Compile the editor's UnrealScript packages before the first launch:
+
+```cmd
+pushd Binaries\Win32
+UnrealEd.exe make -unattended -nopause
+UnrealEd.exe editor
+popd
+```
+
 A list of useful references that people may need.
 
 ## Variables

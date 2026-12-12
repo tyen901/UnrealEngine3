@@ -4242,168 +4242,55 @@ void UDrawSoundRadiusComponent::UpdateBounds( void )
 
 #if WITH_TTS
 
-/*------------------------------------------------------------------------------------
-	FTTSAudioInfo.
-------------------------------------------------------------------------------------*/
-
-#if SUPPORTS_PRAGMA_PACK
-#pragma pack( push, 8 )
-#endif
-
-#undef WAVE_FORMAT_1M16
-
-#include "../../../External/DECtalk464/include/FonixTtsDtSimple.h"
-
-#if _WINDOWS
-#pragma comment( lib, "FonixTtsDtSimple.lib" )
-#elif _XBOX
-#pragma comment( lib, "FonixTtsDtSimple.lib" )
-#elif PS3 || MOBILE || PLATFORM_MACOSX
-#else
-#error "Undefined platform"
-#endif
-
-#if SUPPORTS_PRAGMA_PACK
-#pragma pack( pop )
-#endif
-
-/**
- * Callback from TTS processing
- */
-static FTextToSpeech* CallbackState = NULL;
-
-SWORD* FTextToSpeech::StaticCallback( SWORD* AudioData, long Flags )
+namespace
 {
-	if( CallbackState )
-	{
-		CallbackState->WriteChunk( AudioData );
-	}
+using UE3::Audio::EFliteVoice;
 
-	check(CallbackState);
-	return( CallbackState->TTSBuffer );
-}
-
-/**
- * Convert UE3 language to TTS language index
- */
-const TCHAR* FTextToSpeech::LanguageConvert[] =
+EFliteVoice GetSpeechVoice(ETTSSpeaker Speaker)
 {
-	TEXT( "INT" ),		// US_English,
-	TEXT( "FRA" ),		// French,
-	TEXT( "DEU" ),		// German,
-	TEXT( "ESN" ),		// Castilian_Spanish,
-	TEXT( "XXX" ),		// Reserved,
-	TEXT( "XXX" ),		// UK_English,
-	TEXT( "ESM" ),		// Latin_American_Spanish,
-	TEXT( "ITA" ),		// Italian
-	NULL
-};
-
-/**
- * Look up the language to use for TTS
- */
-INT FTextToSpeech::GetLanguageIndex( FString& Language )
-{
-	INT LanguageIndex = 0;
-	while( LanguageConvert[LanguageIndex] )
+	switch (Speaker)
 	{
-		if( !appStricmp( LanguageConvert[LanguageIndex], *Language ) )
-		{
-			return( LanguageIndex );
-		}
-
-		LanguageIndex++;
-	}
-
-	// None found; default to US English
-	return( 0 );
-}
-
-/**
- * Initialise the TTS system
- */
-void FTextToSpeech::Init( void )
-{
-	INT	Error;
-
-	Error = FnxTTSDtSimpleOpen( StaticCallback, NULL );
-	if( Error )
-	{
-		debugf( NAME_Init, TEXT( "Failed to init TTS" ) );
-		return;
-	}
-
-	FString Language = appGetLanguageExt();
-	INT LanguageIndex = GetLanguageIndex( Language );
-
-	Error = FnxTTSDtSimpleSetLanguage( LanguageIndex, NULL );
-	if( Error )
-	{
-		debugf( NAME_Init, TEXT( "Failed to set language for TTS" ) );
-		return;
-	}
-
-	CurrentSpeaker = 0;
-	FnxTTSDtSimpleChangeVoice( ( FnxDECtalkVoiceId )CurrentSpeaker, WAVE_FORMAT_1M16 );
-
-	bInit = TRUE;
-}
-
-/**
- * Free up any resources used by TTS
- */
-FTextToSpeech::~FTextToSpeech( void )
-{
-	if( bInit )
-	{
-		FnxTTSDtSimpleClose();
+	case TTSSPEAKER_Harry:
+		return EFliteVoice::Awb;
+	case TTSSPEAKER_Frank:
+	case TTSSPEAKER_Dennis:
+		return EFliteVoice::Rms;
+	case TTSSPEAKER_Kit:
+	case TTSSPEAKER_Betty:
+	case TTSSPEAKER_Ursula:
+	case TTSSPEAKER_Rita:
+	case TTSSPEAKER_Wendy:
+		return EFliteVoice::Slt;
+	default:
+		return EFliteVoice::Kal16;
 	}
 }
-
-/**
- * Write a chunk of data to a buffer
- */
-void FTextToSpeech::WriteChunk( SWORD* AudioData )
-{
-	INT Index = PCMData.Num();
-
-	PCMData.Add( TTS_CHUNK_SIZE );
-
-	SWORD* Destination = &PCMData( Index );
-	appMemcpy( Destination, AudioData, TTS_CHUNK_SIZE * sizeof( SWORD ) );
 }
 
-/**
- * Speak a line of text using the speaker
- */
-void FTextToSpeech::CreatePCMData( USoundNodeWave* Wave )
+void FTextToSpeech::Init()
 {
-	if( bInit )
+	UE3::Audio::InitializeFlite();
+	const FString Language = appGetLanguageExt();
+	if (appStricmp(*Language, TEXT("INT")) != 0)
 	{
-		if( Wave->TTSSpeaker != CurrentSpeaker )
-		{
-			FnxTTSDtSimpleChangeVoice( ( FnxDECtalkVoiceId )Wave->TTSSpeaker, WAVE_FORMAT_1M16 );
-			CurrentSpeaker = Wave->TTSSpeaker;
-		}
+		debugf(NAME_Init, TEXT("Text-to-speech uses English voice models for %s."), *Language);
+	}
 
-		// Best guess at size of generated PCM data
-		PCMData.Empty( Wave->SpokenText.Len() * 1024 );
+}
 
-		CallbackState = this;
-		FnxTTSDtSimpleStart( TCHAR_TO_ANSI( *Wave->SpokenText ), TTSBuffer, TTS_CHUNK_SIZE, WAVE_FORMAT_1M16 );
-		CallbackState = NULL;
-
-		// Copy out the generated PCM data
-		Wave->RawPCMDataSize = PCMData.Num() * sizeof( SWORD );
-		Wave->RawPCMData = ( BYTE* )appMalloc( Wave->RawPCMDataSize );
-		appMemcpy( Wave->RawPCMData, PCMData.GetTypedData(), Wave->RawPCMDataSize );
-
-		Wave->NumChannels = 1;
-		Wave->SampleRate = 11025;
-		Wave->Duration = ( FLOAT )Wave->RawPCMDataSize / ( Wave->SampleRate * sizeof( SWORD ) );
+void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
+{
+	using namespace UE3::Audio;
+	const FTCHARToUTF8 Text(*Wave->SpokenText);
+	const FSpeechPCMTarget Target{
+		Wave->RawPCMData, Wave->RawPCMDataSize,
+		Wave->NumChannels, Wave->SampleRate, Wave->Duration
+	};
+	if (CreatePCMData(Text, GetSpeechVoice(static_cast<ETTSSpeaker>(Wave->TTSSpeaker)), Target,
+		[](std::size_t Size) { return appMalloc(Size); },
+		[](void* Data) { appFree(Data); }))
+	{
 		Wave->bDynamicResource = TRUE;
-
-		PCMData.Empty();
 	}
 }
 

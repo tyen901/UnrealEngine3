@@ -346,6 +346,9 @@ enum {MINWORD		= 0x0000U    };
 enum {MINDWORD		= 0x00000000U};
 enum {MINSBYTE		= 0x80       };
 enum {MINSWORD		= 0x8000     };
+#ifdef MININT
+#undef MININT
+#endif
 enum {MININT		= 0x80000000 };
 
 enum {MAXBYTE		= 0xff       };

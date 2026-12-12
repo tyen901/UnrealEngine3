@@ -6123,7 +6123,7 @@ FIOSystem* FIOManager::GetIOSystem( DWORD IOSystemTag )
 /** Base compression method to use. Fixed on console but cooker needs to change this depending on target. */
 ECompressionFlags GBaseCompressionMethod = COMPRESS_Default;
 
-#include "../../../External/zlib/Inc/zlib.h"
+#include <zlib.h>
 
 /**
  * Thread-safe abstract compression routine. Compresses memory from uncompressed buffer and writes it to compressed
@@ -6271,224 +6271,61 @@ UBOOL appUncompressMemoryLZX( void* UncompressedBuffer, INT UncompressedSize, co
 
 
 #if WITH_LZO
-#include "../../../External/lzopro/include/lzo/lzoconf.h"
-#include "../../../External/lzopro/include/lzo/lzopro/lzo1x.h"
-#include "../../../External/lzopro/include/lzo/lzopro/lzo1y.h"
-#include "../../../External/lzopro/include/lzo/lzo1f.h"
+#include "lzokay.hpp"
 
-/**
- * Callback memory allocation function for the LZO*99* compressor to use
- * 
- * @param UserData	Points to the GLZOCallbacks structure
- * @param Items		Number of "items" to allocate
- * @param Size		Size of each "item" to allocate
- * 
- * @return A pointer to a block of memory Items * Size big
- */
-static lzo_voidp __LZO_CDECL LZOMalloc(lzo_callback_p UserData, lzo_uint Items, lzo_uint Size)
-{
-    return appMalloc(Items * Size);
-}
-
-/**
- * Callback memory deallocation function for the LZO*99* compressor to use
- * 
- * @param UserData	Points to the GLZOCallbacks structure
- * @param Ptr		Pointer to memory to free
- */
-static void __LZO_CDECL LZOFree(lzo_callback_p UserData, lzo_voidp Ptr)
-{
-    appFree(Ptr);
-}
-
-lzo_callback_t GLZOCallbacks = 
-{
-	LZOMalloc, // allocation routine
-	LZOFree, // deallocation routine
-	0, // progress callback
-	NULL, // user pointer
-	0, // user data
-	0 // user data
-};
-
-// NOTE: The following will be all cleaned up when we decide on the final choice of compressors to use!
-// each compression method needs a different amount of work mem
-#define LZO_STANDARD_MEM		LZOPRO_LZO1X_1_14_MEM_COMPRESS
-#define LZO_SPEED_MEM			LZOPRO_LZO1X_1_08_MEM_COMPRESS
-#define LZO_SIZE_MEM			0
-
-// allocate to fit the biggest one
-#define LZO_WORK_MEM_SIZE		(Max<INT>(Max<INT>(LZO_STANDARD_MEM, LZO_SPEED_MEM), LZO_SIZE_MEM))
-
-// each compression function must be in the same family (lzo1x, etc) for decompression
-#define LZO_STANDARD_COMPRESS	lzopro_lzo1x_1_14_compress
-#define LZO_SPEED_COMPRESS		lzopro_lzo1x_1_08_compress
-#define LZO_SIZE_COMPRESS(in, in_len, out, out_len) lzopro_lzo1x_99_compress(in, in_len, out, out_len, &GLZOCallbacks, 10);
-#if __WIN32__
-#define LZO_DECOMPRESS			lzopro_lzo1x_decompress_safe
-#else
-#define LZO_DECOMPRESS			lzopro_lzo1x_decompress
-#endif
-
-/** Critical section used to serialize access to working memory. */
-static FCriticalSection LZOCriticalSection;
-
-/**
- * Initializes LZO library, safe to call multiple times.
- */
-static void InitializeLZO()
-{
-	static UBOOL bIsInitialized = FALSE;
-	if( !bIsInitialized )
-	{
-		// Initialized lzo library and verify it succeeds.
-		verify( lzo_init() == LZO_E_OK );
-	}
-}
-
-// VS 2005 SP1 seems to generate bad code calling appUncompressMemoryLZO if optmizations are enabled.
-#if _MSC_VER == 1400
-PRAGMA_DISABLE_OPTIMIZATION
-#endif
-
-/**
- * Thread-safe abstract compression routine. Compresses memory from uncompressed buffer and writes it to compressed
- * buffer. Updates CompressedSize with size of compressed data.
- *
- * @param	Flags						Flags to optionally control memory vs speed
- * @param	CompressedBuffer			Buffer compressed data is going to be written to
- * @param	CompressedSize	[in/out]	Size of CompressedBuffer, at exit will be size of compressed data
- * @param	UncompressedBuffer			Buffer containing uncompressed data
- * @param	UncompressedSize			Size of uncompressed data in bytes
- * @return TRUE if compression succeeds, FALSE if it fails because CompressedBuffer was too small or other reasons
- */
+/** Compress a raw LZO1X block and return the required size for a retry. */
 static UBOOL appCompressMemoryLZO( ECompressionFlags Flags, void* CompressedBuffer, INT& CompressedSize, const void* UncompressedBuffer, INT UncompressedSize )
 {
-	void* LZOWorkMemoryBase = NULL;
-
-	check( UncompressedSize <= MaxUncompressedSize );
-
-	// Serialize access to working/ scratch memory.
-	FScopeLock ScopeLock( &LZOCriticalSection );
-
-	// we use a temporary buffer here that is bigger than the uncompressed size. this
-	// is because LZO expects CompressedSize to be bigger than UncompressedSize, in
-	// case the data is incompressible. Since there is no guarantee that CompressedSize
-	// is big enough, we can't use it, because LZO will happily overwrite past the end
-	// of CompressedBuffer (since it doesn't take as input the size of CompressedBuffer)
-
-	const PTRINT LZOAlignment = 0x10000;  // LZO uses the pointer low bits as a seed, we want to avoid that
-
-	BYTE* CompressScratchBufferBase = ( BYTE* )appMalloc( UncompressedSize + LZO_WORK_MEM_SIZE + LZOAlignment);
-	BYTE* CompressScratchBuffer = Align(CompressScratchBufferBase,LZOAlignment);
-
-	// LZO reads past the end of the source data, so we need to ensure that data is always the same.
-	BYTE* SourceDataBase = ( BYTE * )appMalloc( UncompressedSize + LZO_WORK_MEM_SIZE + LZOAlignment);
-	BYTE* SourceData = Align(SourceDataBase,LZOAlignment);
-	appMemzero( SourceData, UncompressedSize + LZO_WORK_MEM_SIZE );
-	appMemcpy( SourceData, UncompressedBuffer, UncompressedSize );
-
-	// out variable for how big the compressed data actually is
-	lzo_uint FinalCompressedSize;
-	// attempt to compress the data 
-	INT Result = LZO_E_OK;
-	
-	// Make sure LZO is initialized before calling it.
-	InitializeLZO();
-
-	if( Flags & COMPRESS_BiasSpeed )
-	{
-		// Zero initialize scratch memory. The LZO compressor makes decisions based on values of uninitialized data.
-		LZOWorkMemoryBase = appMalloc( LZO_SPEED_MEM + LZOAlignment );
-		BYTE* LZOWorkMemory = (BYTE *)Align(LZOWorkMemoryBase,LZOAlignment);
-		appMemzero( LZOWorkMemory, LZO_SPEED_MEM );
-
-		Result = LZO_SPEED_COMPRESS( SourceData, UncompressedSize, CompressScratchBuffer, &FinalCompressedSize, LZOWorkMemory );
-	}
-	else if( Flags & COMPRESS_BiasMemory )
-	{
-		Result = LZO_SIZE_COMPRESS( SourceData, UncompressedSize, CompressScratchBuffer, &FinalCompressedSize );
-	}
-	else
-	{
-		// Zero initialize scratch memory. The LZO compressor makes decisions based on values of uninitialized data.
-		LZOWorkMemoryBase = appMalloc( LZO_STANDARD_MEM + LZOAlignment );
-		BYTE* LZOWorkMemory = (BYTE *)Align(LZOWorkMemoryBase,LZOAlignment);
-		appMemzero( LZOWorkMemory, LZO_STANDARD_MEM );
-
-		Result = LZO_STANDARD_COMPRESS( SourceData, UncompressedSize, CompressScratchBuffer, &FinalCompressedSize, LZOWorkMemory );
-	}
-
-	// this shouldn't ever fail, apparently unless something catastrophic happened
-	// but the docs are really not clear, because there are no docs
-	check(Result == LZO_E_OK);
-
-	// by default we succeeded (ie fit into available memory)
-	UBOOL Return = TRUE;
-
-	// if the compressed size will fit in the CompressedBuffer, copy it in
-	if( FinalCompressedSize <= ( DWORD )CompressedSize )
-	{
-		// copy the data
-		appMemcpy( CompressedBuffer, CompressScratchBuffer, FinalCompressedSize );
-	}
-	else
-	{
-		// if it doesn't fit, then this function has failed
-		Return = FALSE;
-	}
-
-	// Free up the work memory
-	if( LZOWorkMemoryBase )
-	{
-		appFree( LZOWorkMemoryBase );
-	}
-
-	appFree( SourceDataBase );
-	appFree( CompressScratchBufferBase );
-
-	// if this compression succeeded or failed, return how big it compressed it to
-	// this way, on a failure, it can be called again with a big enough buffer
-	CompressedSize = FinalCompressedSize;
-
-	// return our success/failure
-	return( Return );
-}
-
-/**
- * Thread-safe abstract compression routine. Compresses memory from uncompressed buffer and writes it to compressed
- * buffer. Updates CompressedSize with size of compressed data.
- *
- * @param	UncompressedBuffer			Buffer containing uncompressed data
- * @param	UncompressedSize			Size of uncompressed data in bytes
- * @param	CompressedBuffer			Buffer compressed data is going to be read from
- * @param	CompressedSize				Size of CompressedBuffer data in bytes
- * @return TRUE if compression succeeds, FALSE if it fails because CompressedBuffer was too small or other reasons
- */
-static UBOOL appUncompressMemoryLZO( void* UncompressedBuffer, INT UncompressedSize, const void* CompressedBuffer, INT CompressedSize )
-{
-	// Make sure LZO is initialized before calling it.
-	InitializeLZO();
-
-	// LZO wants unsigned. Initialized to uncompressed size as safe version uses this for bounds checking.
-	lzo_uint FinalUncompressedSize = UncompressedSize;
-	INT Result = LZO_DECOMPRESS((const BYTE*)CompressedBuffer, CompressedSize, (BYTE*)UncompressedBuffer, &FinalUncompressedSize, NULL);
-	
-	// if the call failed, return FALSE
-	if (Result != LZO_E_OK)
+	if( UncompressedSize < 0 || UncompressedSize > MaxUncompressedSize || CompressedSize < 0 )
 	{
 		return FALSE;
 	}
 
-	// success
-	return TRUE;
-}
-#endif	//#if WITH_LZO
+	lzokay::CompressionMode Mode = lzokay::CompressionMode::Balanced;
+	if( Flags & COMPRESS_BiasSpeed )
+	{
+		Mode = lzokay::CompressionMode::Speed;
+	}
+	else if( Flags & COMPRESS_BiasMemory )
+	{
+		Mode = lzokay::CompressionMode::Size;
+	}
 
-// VS 2005 SP1 seems to generate bad code calling appUncompressMemoryLZO if optmizations are enabled.
-#if _MSC_VER == 1400
-PRAGMA_ENABLE_OPTIMIZATION
-#endif
+	// Encode into scratch so an undersized destination is untouched and can be retried.
+	const std::size_t ScratchSize = lzokay::compress_worst_size(UncompressedSize);
+	BYTE* Scratch = static_cast<BYTE*>(appMalloc(ScratchSize));
+	std::size_t Written = 0;
+	const lzokay::EResult Result = lzokay::compress(static_cast<const BYTE*>(UncompressedBuffer),
+		UncompressedSize, Scratch, ScratchSize, Written, Mode);
+	const UBOOL bSucceeded = Result == lzokay::EResult::Success && Written <= static_cast<std::size_t>(CompressedSize);
+	if( bSucceeded )
+	{
+		appMemcpy(CompressedBuffer, Scratch, Written);
+	}
+	appFree(Scratch);
+	if( Result == lzokay::EResult::Success )
+	{
+		CompressedSize = static_cast<INT>(Written);
+	}
+	return bSucceeded;
+}
+
+/** Decode a complete raw LZO1X block to the length specified by the archive. */
+static UBOOL appUncompressMemoryLZO( void* UncompressedBuffer, INT UncompressedSize, const void* CompressedBuffer, INT CompressedSize )
+{
+	if( UncompressedSize < 0 || CompressedSize < 0 )
+	{
+		return FALSE;
+	}
+
+	BYTE EmptyOutput = 0;
+	BYTE* Output = UncompressedSize == 0 ? &EmptyOutput : static_cast<BYTE*>(UncompressedBuffer);
+	std::size_t Written = 0;
+	const lzokay::EResult Result = lzokay::decompress(static_cast<const BYTE*>(CompressedBuffer),
+		CompressedSize, Output, UncompressedSize, Written);
+	return Result == lzokay::EResult::Success && Written == static_cast<std::size_t>(UncompressedSize);
+}
+#endif // WITH_LZO
 
 /** Time spent compressing data in seconds. */
 DOUBLE GCompressorTime		= 0;

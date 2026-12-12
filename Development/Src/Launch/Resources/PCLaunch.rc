@@ -7,7 +7,7 @@
 //
 // Generated from the TEXTINCLUDE 2 resource.
 //
-#include "afxres.h"
+#include <winres.h>
 #include "Version.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -23,6 +23,7 @@
 //
 // These are just ids given to the different game names so they can be compared against the external GAMENAME definition.
 // They don't need to match the equivalent game names in LaunchPrivate.h.
+#define UNREALEDITOR 9
 #define EXAMPLEGAME 0
 #define UTGAME 1
 #define GEARGAME 2
@@ -109,7 +110,7 @@ END
 
 2 TEXTINCLUDE 
 BEGIN
-    "#include ""afxres.h""\r\n"
+    "#include <winres.h>\r\n"
     "\0"
 END
 
@@ -161,6 +162,12 @@ END
 	#define INTERNALNAME	"FortressGame"
 	#define ORIGINALNAME	"FortressGame.exe"
 #endif // DEDICATED_SERVER 
+
+#elif GAMENAME==UNREALEDITOR
+	#define PRODUCTNAME "Unreal Editor"
+	#define FILEDESC "Unreal Engine 3 Editor"
+	#define INTERNALNAME "UnrealEd"
+	#define ORIGINALNAME "UnrealEd.exe"
 
 #elif UDK==1
 	#define PRODUCTNAME	"Unreal Development Kit"
@@ -266,7 +273,7 @@ IDICON_UDKEditor        ICON                    "UDK.ico"
 #elif GAMENAME==DUKEGAME
 IDICON_DemoGame         ICON                    "DukeForever.ico"
 IDICON_DemoEditor       ICON                    "DukeForever.ico"
-#elif GAMENAME==EXOGAME
+#elif GAMENAME==EXOGAME || GAMENAME==UNREALEDITOR
 IDICON_DemoGame         ICON                    "Demogame.ico"
 IDICON_DemoEditor       ICON                    "DemoEditor.ico"
 #elif GAMENAME==SWORDGAME
@@ -345,7 +352,7 @@ IDCUR_CUSTOM6			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM7			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM8			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM9			CURSOR                  "arrow.cur"
-#elif GAMENAME==EXOGAME
+#elif GAMENAME==EXOGAME || GAMENAME==UNREALEDITOR
 IDCUR_CUSTOM1			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM2			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM3			CURSOR                  "arrow.cur"

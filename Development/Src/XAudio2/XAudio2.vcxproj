@@ -49,6 +49,7 @@
   <ItemGroup>
     <ClCompile Include="Src\XAudio2Buffer.cpp" />
     <ClCompile Include="Src\XAudio2Device.cpp" />
+    <ClCompile Include="Src\XAudio2WindowsOutput.cpp" />
     <ClCompile Include="Src\XAudio2Effects.cpp" />
     <ClCompile Include="Src\XAudio2Source.cpp" />
   </ItemGroup>

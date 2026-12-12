@@ -24,7 +24,9 @@
 
 #if WITH_FBX
 #include "UnFbxExporter.h"
-#include "UnFbxImporter.h"
+#include "UnFbxMatineeImport.h"
+#include "UnFbxSource.h"
+#include "UnFbxSourceData.h"
 #endif
 namespace InterpEditorUtils
 {
@@ -3815,26 +3817,26 @@ void WxInterpEd::OnMenuImport( wxCommandEvent& )
 		
 			if (bIsFBX)
 			{
-				// Import the Matinee information from the FBX document.
-				UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-				if (FbxImporter->ImportFromFile(ImportFilename.c_str()))
+				UnFbx::FSourceScene Source;
+				ufbx_error Error = {};
+				if (Source.Load(TCHAR_TO_UTF8(ImportFilename.c_str()), UnFbx::ESceneContent::Full, &Error))
 				{
-					FbxImporter->SetProcessUnknownCameras(FALSE);
-					
-					if ( FbxImporter->HasUnknownCameras( Interp ) )
+					const ufbx_scene& Scene = *Source.Get();
+					UBOOL bCreateUnknownCameras = FALSE;
+					if (UnFbx::HasUnknownMatineeCameras(Scene, *Interp))
 					{
-						// Ask the user whether to create any missing cameras.
-						int LResult = wxMessageBox(*LocalizeUnrealEd("ImportMatineeSequence_MissingCameras"), *LocalizeUnrealEd("ImportMatineeSequence"), wxICON_QUESTION | wxYES_NO | wxCENTRE);
-						FbxImporter->SetProcessUnknownCameras(LResult == wxYES);
+						int Result = wxMessageBox(*LocalizeUnrealEd("ImportMatineeSequence_MissingCameras"), *LocalizeUnrealEd("ImportMatineeSequence"), wxICON_QUESTION | wxYES_NO | wxCENTRE);
+						bCreateUnknownCameras = Result == wxYES;
 					}
-
-					// Re-create the Matinee sequence.
-					FbxImporter->ImportMatineeSequence(Interp);
-
-					// We have modified the sequence, so update its UI.
+					UnFbx::ImportMatineeSequence(Scene, *Interp, bCreateUnknownCameras);
 					NotifyPostChange(NULL, NULL);
 				}
-				FbxImporter->ReleaseScene();
+				else
+				{
+					char Message[1024];
+					ufbx_format_error(Message, ARRAY_COUNT(Message), &Error);
+					warnf(NAME_Error, TEXT("%s"), UTF8_TO_TCHAR(Message));
+				}
 			}
 			else
 			{

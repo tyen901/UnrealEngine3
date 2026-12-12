@@ -3,6 +3,8 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#pragma once
+
 // should really be a typedef, but that requires lots of code to be changed
 
 /**

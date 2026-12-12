@@ -907,7 +907,7 @@ void WxReferencedAssetsBrowser::AddReferencedAssets( wxTreeItemId ParentId, UObj
 	ReferenceTree->SortChildren(ParentId);
 }
 
-int wxCALLBACK WxRABrowserListSort( UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData )
+int wxCALLBACK WxRABrowserListSort( long InItem1, long InItem2, long InSortData )
 {
 	UObject* A = (UObject*)InItem1;
 	UObject* B = (UObject*)InItem2;
@@ -979,7 +979,7 @@ int wxCALLBACK WxRABrowserListSort( UPTRINT InItem1, UPTRINT InItem2, UPTRINT In
 /**
  * This version of the list sorting callback sorts first by the class of the object, then by the selected column
  */
-int wxCALLBACK WxRABrowserListSort_Class( UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData )
+int wxCALLBACK WxRABrowserListSort_Class( long InItem1, long InItem2, long InSortData )
 {
 	UObject* A = (UObject*)InItem1;
 	UObject* B = (UObject*)InItem2;
@@ -1060,12 +1060,12 @@ void WxReferencedAssetsBrowser::UpdateList()
 	if ( bGroupByClass == TRUE )
 	{
 		// sort by class, first
-		ListView->SortItems( WxRABrowserListSort_Class, reinterpret_cast< UPTRINT >( &ListSortOptions ) );
+		ListView->SortItems( WxRABrowserListSort_Class, reinterpret_cast< long >( &ListSortOptions ) );
 	}
 	else
 	{
 		// sort normally
-		ListView->SortItems( WxRABrowserListSort, reinterpret_cast< UPTRINT >( &ListSortOptions ) );
+		ListView->SortItems( WxRABrowserListSort, reinterpret_cast< long >( &ListSortOptions ) );
 	}
 
 	ListView->Thaw();
@@ -1126,12 +1126,12 @@ void WxReferencedAssetsBrowser::OnListColumnClicked( wxListEvent& Event )
 		if ( bGroupByClass == TRUE )
 		{
 			// sort by class, first
-			ListView->SortItems( WxRABrowserListSort_Class, reinterpret_cast< UPTRINT >( &ListSortOptions ) );
+			ListView->SortItems( WxRABrowserListSort_Class, reinterpret_cast< long >( &ListSortOptions ) );
 		}
 		else
 		{
 			// sort normally
-			ListView->SortItems( WxRABrowserListSort, reinterpret_cast< UPTRINT >( &ListSortOptions ) );
+			ListView->SortItems( WxRABrowserListSort, reinterpret_cast< long >( &ListSortOptions ) );
 		}
 	}
 }

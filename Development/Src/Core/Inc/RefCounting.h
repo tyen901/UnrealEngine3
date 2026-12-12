@@ -92,9 +92,34 @@ public:
 		return *this = InPtr.Reference;
 	}
 
-	UBOOL operator==(const TRefCountPtr& Other) const
+	bool operator==(const TRefCountPtr& Other) const
 	{
 		return Reference == Other.Reference;
+	}
+
+	bool operator!=(const TRefCountPtr& Other) const
+	{
+		return !(*this == Other);
+	}
+
+	bool operator==(ReferenceType Other) const
+	{
+		return Reference == Other;
+	}
+
+	bool operator!=(ReferenceType Other) const
+	{
+		return !(*this == Other);
+	}
+
+	friend bool operator==(ReferenceType Left, const TRefCountPtr& Right)
+	{
+		return Right == Left;
+	}
+
+	friend bool operator!=(ReferenceType Left, const TRefCountPtr& Right)
+	{
+		return Right != Left;
 	}
 
 	ReferencedType* operator->() const
