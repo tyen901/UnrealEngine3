@@ -329,24 +329,9 @@ static UBOOL SaveWorld(UWorld* World,
 		CleanFilename	= PackageName + TEXT(".") + FURL::DefaultMapExt;
 	}
 
-	// Optionally override path.
-	if ( OverridePath )
-	{
-		FinalFilename = FString(OverridePath) + PATH_SEPARATOR;
-	}
-	else
-	{
-		FinalFilename = Path + PATH_SEPARATOR;
-	}
-
-	// Apply optional filename prefix.
-	if ( FilenamePrefix )
-	{
-		FinalFilename += FString(FilenamePrefix);
-	}
-
-	// Munge remaining clean filename minus path + extension with path and optional prefix.
-	FinalFilename += CleanFilename;
+	const FString Directory = OverridePath ? FString(OverridePath) : Path;
+	const FString Filename = FString(FilenamePrefix ? FilenamePrefix : TEXT("")) + CleanFilename;
+	FinalFilename = Directory * Filename;
 
 	// Before doing any work, check to see if 1) the package name is in use by another object; and 2) the file is writable.
 	UBOOL bSuccess = FALSE;
