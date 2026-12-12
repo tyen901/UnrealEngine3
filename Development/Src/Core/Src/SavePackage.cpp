@@ -250,7 +250,7 @@ public:
 		{
 			const FString SizeString = FString::Printf(TEXT("%d%s"), FileSize, LINE_TERMINATOR);
 			FTCHARToANSI Text(*SizeString);
-			SizeWriter->Serialize((void*)Text.Get(), Text.Length());
+			SizeWriter->Serialize((ANSICHAR*)Text, Text.Length());
 			bSizeWritten = SizeWriter->Close() && !SizeWriter->IsError();
 			delete SizeWriter;
 		}
