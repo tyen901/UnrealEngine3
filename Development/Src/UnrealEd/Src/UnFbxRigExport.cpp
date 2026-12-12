@@ -108,13 +108,11 @@ struct FClusterWeights
 
 UBOOL AddSkinnedGeometry(FAssetDocument& Document, const USkeletalMesh& Mesh, ufbxw_node Parent, const TArray<ufbxw_node>& Bones)
 {
-#if UDK
 	if (Mesh.GetOutermost()->PackageFlags & PKG_NoExportAllowed)
 	{
-		warnf(NAME_Warning, TEXT("Source data missing for '%s'"), *Mesh.GetName());
+		warnf(NAME_Warning, TEXT("Package does not allow exporting '%s'"), *Mesh.GetPathName());
 		return FALSE;
 	}
-#endif
 	if (!Mesh.LODModels.Num()) return FALSE;
 	FSkinMeshSource Source(Document, Mesh);
 	if ((UINT)Source.Vertices.Num() != Source.LOD.NumVertices || !Source.NumFaces()) return FALSE;
