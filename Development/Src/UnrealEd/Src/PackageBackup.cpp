@@ -52,7 +52,12 @@ UBOOL FAutoPackageBackup::BackupPackage( const UPackage& InPackage )
 		DestinationFileName += OriginalFileName.GetExtension( TRUE );
 
 		// Copy the file to the backup file name
-		GFileManager->Copy( *DestinationFileName, *OriginalFileName );
+		const DWORD CopyResult = GFileManager->Copy( *DestinationFileName, *OriginalFileName );
+		if ( CopyResult != COPY_OK )
+		{
+			GWarn->Logf( NAME_Warning, TEXT("Could not back up package '%s' to '%s' (copy result %u)."), *OriginalFileName, *DestinationFileName, CopyResult );
+			return FALSE;
+		}
 
 		// Update the file's timestamp to the current time
 		GFileManager->TouchFile( *DestinationFileName );
