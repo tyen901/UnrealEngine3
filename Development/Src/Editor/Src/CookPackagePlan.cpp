@@ -264,7 +264,7 @@ FCookPackagePlan GeneratePackageList(const FCookPackagesOptions& Options, const 
 					Groups.Optional.AddItem(Regular);
 				}
 			}
-			else if (Selection.RequiredPackages.ContainsItem(Name.ToUpper()))
+			else if (bTokenContent || bTokenScript || Selection.RequiredPackages.ContainsItem(Name.ToUpper()))
 			{
 				Groups.Required.AddItem(Regular);
 			}

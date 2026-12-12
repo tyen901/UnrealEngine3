@@ -189,6 +189,45 @@ void UEditorEngine::StartQueuedPlayMapRequest()
 
 namespace
 {
+void CaptureInitialEditorViewport(UUnrealEdEngine& Editor)
+{
+	static FString CapturePath;
+	static FString InitialMap;
+	static const UBOOL Requested = Parse(appCmdLine(), TEXT("EditorViewportCapture="), CapturePath)
+		&& FFilename(CapturePath).GetExtension() == TEXT("bmp");
+	static UBOOL Captured = FALSE;
+	if (!Requested || Captured || !GWorld || !GWorld->PersistentLevel || GUsingNullRHI)
+		return;
+	const TCHAR* Cmd = appCmdLine();
+	if (!ParseToken(Cmd, InitialMap, FALSE) || GWorld->GetMapName() != FFilename(InitialMap).GetBaseFilename())
+		return;
+	for (INT I = 0; I < Editor.ViewportClients.Num(); ++I)
+	{
+		FEditorLevelViewportClient* View = Editor.ViewportClients(I);
+		if (!View || View->ViewportType != LVT_Perspective || !View->Viewport ||
+			View->GetScene() != GWorld->Scene || !View->Viewport->GetSizeX() || !View->Viewport->GetSizeY())
+			continue;
+		View->ShowFlags = (View->ShowFlags & ~SHOW_ViewMode_Mask) | SHOW_ViewMode_Lit;
+		View->Viewport->Draw();
+		TArray<FColor> Bitmap;
+		const INT Width = View->Viewport->GetSizeX();
+		const INT Height = View->Viewport->GetSizeY();
+		if (View->Viewport->ReadPixels(Bitmap) && Bitmap.Num() == Width * Height)
+		{
+			for (INT Pixel = 1; Pixel < Bitmap.Num(); ++Pixel)
+			{
+				if (Bitmap(Pixel) != Bitmap(0))
+				{
+					Captured = appCreateBitmap(*CapturePath, Width, Height, &Bitmap(0));
+					if (Captured) debugf(TEXT("Editor viewport saved for %s: %s"), *GWorld->GetMapName(), *CapturePath);
+					return;
+				}
+			}
+		}
+		return;
+	}
+}
+
 void TestEditorMap(UUnrealEdEngine& Editor)
 {
 	static UBOOL Initialized = FALSE, Finished = FALSE;
@@ -387,6 +426,7 @@ void UEditorEngine::Tick(FLOAT DeltaSeconds)
 	TickNativeEditorFixture(*this);
 	if (GUnrealEd == this)
 	{
+		CaptureInitialEditorViewport(*GUnrealEd);
 		TestEditorMap(*GUnrealEd);
 	}
 }

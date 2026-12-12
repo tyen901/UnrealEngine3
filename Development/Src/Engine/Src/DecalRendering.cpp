@@ -6,6 +6,27 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 
+DECLARE_STATS_GROUP(TEXT("DECALS"),STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Attach Time"),STAT_DecalAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("  BSP Attach Time"),STAT_DecalBSPAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("  Static Mesh Attach Time"),STAT_DecalStaticMeshAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("  Terrain Attach Time"),STAT_DecalTerrainAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("  Skeletal Mesh Attach Time"),STAT_DecalSkeletalMeshAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT(" HitComponent Attach Time"),STAT_DecalHitComponentAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT(" HitNode Attach Time"),STAT_DecalHitNodeAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT(" MultiComponent Attach Time"),STAT_DecalMultiComponentAttachTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT(" ReceiverImages Attach Time"),STAT_DecalReceiverImagesAttachTime,STATGROUP_Decals);
+
+/** Decal stats */
+DECLARE_DWORD_COUNTER_STAT(TEXT("Decal Triangles"),STAT_DecalTriangles,STATGROUP_Decals);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Decal Draw Calls"),STAT_DecalDrawCalls,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time Unlit Total"),STAT_DecalRenderUnlitTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time Lit Total"),STAT_DecalRenderLitTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time BSP Dynamic"),STAT_DecalRenderDynamicBSPTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time SM Dynamic"),STAT_DecalRenderDynamicSMTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time Terrain Dynamic"),STAT_DecalRenderDynamicTerrainTime,STATGROUP_Decals);
+DECLARE_CYCLE_STAT(TEXT("Decal Render Time Skel Mesh Dynamic"),STAT_DecalRenderDynamicSkelTime,STATGROUP_Decals);
+
 void FDecalState::TransformFrustumVerts(const FMatrix& FrustumVertexTransform)
 {
 	for (INT Index = 0; Index < ARRAY_COUNT(FrustumVerts); ++Index)
