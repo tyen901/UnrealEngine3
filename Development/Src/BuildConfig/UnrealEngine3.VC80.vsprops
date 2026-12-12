@@ -14,7 +14,7 @@
 	/>
 	<UserMacro
 		Name="EngineInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\..\External\Ape\include;..\..\External\libPNG\;..\zlib\;..\..\External\Novodex\Foundation\include;..\..\External\Novodex\Physics\include;&quot;..\..\External\libogg-1.1\include&quot;;&quot;..\..\External\libtheora-1.0alpha3\include&quot;;&quot;..\..\External\nvtt\include\&quot;"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\..\External\Ape\include;..\zlib\;&quot;..\..\External\libtheora-1.0alpha3\include&quot;;&quot;..\..\External\nvtt\include\&quot;"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -34,7 +34,7 @@
 	/>
 	<UserMacro
 		Name="ALAudioInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\..\External\OpenAL\Inc"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -64,7 +64,7 @@
 	/>
 	<UserMacro
 		Name="EditorInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\..\External\DirectX9\Include;..\..\External\wxWindows_2.4.0\include;..\..\External\wxWindows_2.4.0\lib\mswud"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\..\External\DirectX9\Include"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -84,7 +84,7 @@
 	/>
 	<UserMacro
 		Name="UnrealEdInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Editor\Inc;..\Window\Inc;..\XWindow\Inc;..\..\External\wxWindows_2.4.0\include;..\..\External\wxWindows_2.4.0\lib\mswud"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Editor\Inc;..\Window\Inc;..\XWindow\Inc"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -104,7 +104,7 @@
 	/>
 	<UserMacro
 		Name="WarfareGameInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\DemoGame\Inc;..\UTGame\Inc;..\WarfareGame\Inc;..\D3DDrv\Src;..\WinDrv\Inc;..\ALAudio\Inc;..\..\External\OpenAL\Inc;..\Editor\Inc;..\Editor\Src;..\UnrealEd\Inc;..\XWindow\Inc;..\..\External\wxWindows_2.4.0\lib\mswu;..\..\External\wxWindows_2.4.0\include;..\IpDrv\Inc;..\..\External\DirectX9\Include;..\Launch\Inc;&quot;..\..\External\libogg-1.1\include&quot;;&quot;..\..\External\libtheora-1.0alpha3\include&quot;"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\DemoGame\Inc;..\UTGame\Inc;..\WarfareGame\Inc;..\D3DDrv\Src;..\WinDrv\Inc;..\ALAudio\Inc;..\Editor\Inc;..\Editor\Src;..\UnrealEd\Inc;..\XWindow\Inc;..\IpDrv\Inc;..\..\External\DirectX9\Include;..\Launch\Inc;&quot;..\..\External\libtheora-1.0alpha3\include&quot;"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -133,7 +133,7 @@
 	/>
 	<UserMacro
 		Name="XWindowInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Editor\Inc;..\XWindow\Inc;..\..\External\wxWindows_2.4.0\include;..\..\External\wxWindows_2.4.0\lib\mswud"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Editor\Inc;..\XWindow\Inc"
 		PerformEnvironmentSet="true"
 	/>
 	<UserMacro
@@ -166,11 +166,11 @@
 	/>
 	<UserMacro
 		Name="PCLaunchLibPath"
-		Value="&quot;..\..\Lib\MSVC80\$(ConfigurationName)&quot;;..\..\External\nvDXT\Lib\;..\..\External\libPNG\lib\;..\..\External\nvTriStrip\Lib\;..\..\External\wxWindows_2.4.0\lib;..\..\External\DirectX9\Lib;&quot;..\..\External\libogg-1.1\win32\Static_Release&quot;;&quot;..\..\External\libogg-1.1\win32\Static_Debug&quot;;&quot;..\..\External\libtheora-1.0alpha3\win32\Static_Release&quot;;&quot;..\..\External\libtheora-1.0alpha3\win32\Static_Debug&quot;;&quot;..\..\External\nvtt\lib&quot;"
+		Value="&quot;..\..\Lib\MSVC80\$(ConfigurationName)&quot;;..\..\External\nvDXT\Lib\;..\..\External\nvTriStrip\Lib\;..\..\External\DirectX9\Lib;&quot;..\..\External\libtheora-1.0alpha3\win32\Static_Release&quot;;&quot;..\..\External\libtheora-1.0alpha3\win32\Static_Debug&quot;;&quot;..\..\External\nvtt\lib&quot;"
 	/>
 	<UserMacro
 		Name="PCLaunchInclude"
-		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\DemoGame\Inc;..\UTGame\Inc;..\WarfareGame\Inc;..\D3DDrv\Src;..\WinDrv\Inc;..\ALAudio\Inc;..\..\External\OpenAL\Inc;..\Editor\Inc;..\Editor\Src;..\UnrealEd\Inc;..\XWindow\Inc;..\..\External\wxWindows_2.4.0\include;..\..\External\wxWindows_2.4.0\lib\mswud;..\IpDrv\Inc;..\..\External\DirectX9\Include;..\Launch\Inc;&quot;..\..\External\libogg-1.1\include&quot;;&quot;..\..\External\libtheora-1.0alpha3\include&quot;"
+		Value="Inc;..\Core\Inc;..\Engine\Inc;..\Window\Inc;..\DemoGame\Inc;..\UTGame\Inc;..\WarfareGame\Inc;..\D3DDrv\Src;..\WinDrv\Inc;..\ALAudio\Inc;..\Editor\Inc;..\Editor\Src;..\UnrealEd\Inc;..\XWindow\Inc;..\IpDrv\Inc;..\..\External\DirectX9\Include;..\Launch\Inc;&quot;..\..\External\libtheora-1.0alpha3\include&quot;"
 	/>
 	<UserMacro
 		Name="PCLaunchMacro"
