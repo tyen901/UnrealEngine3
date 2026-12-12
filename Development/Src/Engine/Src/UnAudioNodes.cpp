@@ -1209,10 +1209,8 @@ void USoundNodeWave::PostLoad( void )
 		{
 #if WITH_TTS
 			// Create the TTS PCM data if necessary
-			if( bUseTTS && ( ResourceID == 0 ) && ( RawPCMData == NULL ) )
-			{
-				AudioDevice->TextToSpeech->CreatePCMData( this );
-			}
+			if (bUseTTS && ResourceID == 0 && !RawPCMData && !AudioDevice->TextToSpeech->CreatePCMData(this))
+				return;
 #endif // WITH_TTS
 			// Upload the data to the hardware
 			AudioDevice->Precache( this );
@@ -1472,6 +1470,12 @@ FWaveInstance* USoundNodeWave::HandleStart( UAudioComponent* AudioComponent, QWO
  */
 void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
 {
+#if WITH_TTS
+	if (bUseTTS && ResourceID == 0 && !RawPCMData &&
+		(DecompressionType == DTYPE_Invalid || !AudioDevice->TextToSpeech->CreatePCMData(this)))
+		return;
+#endif
+
 	AudioComponent->CurrentVolume *= Volume;
 	AudioComponent->CurrentPitch *= Pitch;
 
@@ -1480,13 +1484,6 @@ void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, 
 	QWORD ParentGUID = ( ( QWORD )( ( Parent ? Parent->GetIndex() : 0xFFFFFFFF ) ) << 32 ) | ( ( DWORD )ChildIndex );
 	FWaveInstance* WaveInstance = FindWaveInstance( AudioComponent, ParentGUID );
 
-#if WITH_TTS
-	// Expand the TTS data if required
-	if( bUseTTS && ( ResourceID == 0 ) && ( RawPCMData == NULL ) )
-	{
-		AudioDevice->TextToSpeech->CreatePCMData( this );
-	}
-#endif // WITH_TTS
 
 	// Create a new WaveInstance if this SoundNodeWave doesn't already have one associated with it.
 	if( WaveInstance == NULL )

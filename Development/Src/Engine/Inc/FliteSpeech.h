@@ -31,7 +31,7 @@ class FTextToSpeech
 {
 public:
 	void Init();
-	void CreatePCMData(USoundNodeWave* Wave);
+	bool CreatePCMData(USoundNodeWave* Wave);
 	static bool CreatePCMData(const char* Text, UE3::Audio::EFliteVoice Voice, UE3::Audio::FSpeechPCMTarget Target,
 		void* (*Allocate)(std::size_t), void (*Free)(void*));
 };

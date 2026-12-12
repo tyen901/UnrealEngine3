@@ -4278,7 +4278,7 @@ void FTextToSpeech::Init()
 
 }
 
-void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
+bool FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
 {
 	using namespace UE3::Audio;
 	const FTCHARToUTF8 Text(*Wave->SpokenText);
@@ -4291,7 +4291,11 @@ void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
 		[](void* Data) { appFree(Data); }))
 	{
 		Wave->bDynamicResource = TRUE;
+		Wave->DecompressionType = DTYPE_Setup;
+		return true;
 	}
+	Wave->DecompressionType = DTYPE_Invalid;
+	return false;
 }
 
 /**
@@ -4299,27 +4303,20 @@ void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
  */
 USoundCue* UAudioDevice::CreateTTSSoundCue( const FString& SpokenText, ETTSSpeaker Speaker )
 {
-	USoundCue* SoundCueTTS = ConstructObject<USoundCue>( USoundCue::StaticClass(), GetTransientPackage() );
-	if( SoundCueTTS )
-	{
-		USoundNodeWave* SoundNodeWaveTTS = ConstructObject<USoundNodeWave>( USoundNodeWave::StaticClass(), SoundCueTTS );
-		if( SoundNodeWaveTTS )
-		{
-			SoundNodeWaveTTS->bUseTTS = TRUE;
-			SoundNodeWaveTTS->TTSSpeaker = Speaker;
-			SoundNodeWaveTTS->SpokenText = SpokenText;
+	if (SpokenText.IsEmpty())
+		return NULL;
 
-			SoundCueTTS->SoundClass = NAME_VoiceChat;
-			// Link the attenuation node to root.
-			SoundCueTTS->FirstNode = SoundNodeWaveTTS;
+	USoundCue* SoundCueTTS = ConstructObject<USoundCue>(USoundCue::StaticClass(), GetTransientPackage());
+	USoundNodeWave* SoundNodeWaveTTS = ConstructObject<USoundNodeWave>(USoundNodeWave::StaticClass(), SoundCueTTS);
+	SoundNodeWaveTTS->bUseTTS = TRUE;
+	SoundNodeWaveTTS->TTSSpeaker = Speaker;
+	SoundNodeWaveTTS->SpokenText = SpokenText;
+	if (!TextToSpeech->CreatePCMData(SoundNodeWaveTTS))
+		return NULL;
 
-			// Expand the TTS data
-			debugf( NAME_DevAudio, TEXT( "Building TTS PCM data for '%s'" ), *SoundCueTTS->GetName() );
-			TextToSpeech->CreatePCMData( SoundNodeWaveTTS );
-		}
-	}
-
-	return( SoundCueTTS );
+	SoundCueTTS->SoundClass = NAME_VoiceChat;
+	SoundCueTTS->FirstNode = SoundNodeWaveTTS;
+	return SoundCueTTS;
 }
 
 #undef WAVE_FORMAT_1M16
