@@ -17,13 +17,10 @@
 /UnrealEdGame/Script/
 /UnrealEdGame/ScriptFinalRelease/
 /UnrealEdGame/CookedPC/
-/Engine/Shaders/WorkingDirectory/UnrealEd/
 /UnrealEdGame/Content/GlobalShaderCache-*.bin
 /UnrealEdGame/Content/LocalShaderCache-*.upk
 /Engine/Content/Engine_MI_Shaders.upk
 /Engine/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
 /ExampleGame/Config/Example*.ini
-/ExampleGame/Cloud/
-/Engine/Shaders/WorkingDirectory/Example/
 /Engine/Shaders/Binaries/**/*.bin

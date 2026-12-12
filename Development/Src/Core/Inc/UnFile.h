@@ -1335,6 +1335,14 @@ FString appGameDir();
 FString appGameConfigDir();
 
 /**
+ * Returns the directory under out that receives the generated files of the current game.
+ * Generated files stay out of the tracked game folder.
+ *
+ * @return generated file directory
+ */
+FString appGameSavedDir();
+
+/**
  * Returns the directory the engine uses to output profiling files.
  *
  * @return log directory

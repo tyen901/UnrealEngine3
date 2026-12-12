@@ -4391,6 +4391,11 @@ FString appGameConfigDir()
 							( GConfigSubDirectory[0] != 0 ) ? PATH_SEPARATOR : TEXT( "" ) );
 }
 
+FString appGameSavedDir()
+{
+	return FString::Printf( TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("out") PATH_SEPARATOR TEXT("%sGame") PATH_SEPARATOR, GGameName );
+}
+
 /**
  * Returns the directory the engine uses to output profiling files.
  *
@@ -4545,7 +4550,7 @@ FString appCloudDir()
 #if IPHONE
 	return TEXT("SAVE\\");
 #else
-	return appGameDir() + TEXT("Cloud") + PATH_SEPARATOR;
+	return appGameSavedDir() + TEXT("Cloud") + PATH_SEPARATOR;
 #endif
 }
 
