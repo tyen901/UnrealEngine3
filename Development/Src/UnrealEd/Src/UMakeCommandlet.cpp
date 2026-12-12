@@ -3509,14 +3509,16 @@ UTexture2D* MakeDefaultTexture(UPackage* Package, const TCHAR* Name, const FColo
 	Texture->LODGroup = Group;
 	Texture->SRGB = !bNormal;
 	Texture->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
-	if (bNormal)
-	{
-		const FLOAT NormalMapUnpackMin[4] = { -1.0f, -1.0f, -1.0f, 0.0f };
-		const FLOAT NormalMapUnpackMax[4] = {  1.0f,  1.0f,  1.0f, 1.0f };
-		appMemcpy(Texture->UnpackMin, NormalMapUnpackMin, sizeof(NormalMapUnpackMin));
-		appMemcpy(Texture->UnpackMax, NormalMapUnpackMax, sizeof(NormalMapUnpackMax));
-	}
 
+	// Engine defaultproperties have not been applied during the native asset bootstrap.
+	Texture->Filter = TF_Linear;
+	Texture->AdjustBrightness = Texture->AdjustBrightnessCurve = 1.0f;
+	Texture->AdjustSaturation = Texture->AdjustRGBCurve = 1.0f;
+	for (INT Channel = 0; Channel < 4; ++Channel)
+	{
+		Texture->UnpackMin[Channel] = bNormal && Channel < 3 ? -1.0f : 0.0f;
+		Texture->UnpackMax[Channel] = 1.0f;
+	}
 
 	FTexture2DMipMap& Mip = Texture->Mips(0);
 	FColor* Pixels = static_cast<FColor*>(Mip.Data.Lock(LOCK_READ_WRITE));
