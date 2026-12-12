@@ -195,7 +195,7 @@ void AddSphereGeomFromVerts( const TArray<FVector>& Verts, FKAggregateGeom* AggG
 	FLOAT Shortest = 2.f * Extents.GetMin();
 
 	// check that the AABB is roughly a square (5% tolerance)
-	if((Longest - Shortest)/Longest > 0.05f)
+	if(Longest <= 0.f || (Longest - Shortest)/Longest > 0.05f)
 	{
 		debugf(TEXT("AddSphereGeomFromVerts (%s): Sphere bounding box not square."), ObjName);
 		return;

@@ -152,28 +152,30 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 	switch (Kind)
 	{
 	case ECollisionModel::Convex:
+	{
+		const INT PreviousCount = Agg.ConvexElems.Num();
 		if (Options.bOneConvexHullPerUCX)
-		{
-			const INT PreviousCount = Agg.ConvexElems.Num();
 			AddConvexGeomFromVertices(Positions, &Agg, *Name);
-			if (PreviousCount != 0 && Agg.ConvexElems.Num() > PreviousCount)
+		else
+			DecomposeUCXMesh(Positions, Indices, Agg);
+
+		if (Agg.ConvexElems.Num() == PreviousCount)
+			return FALSE;
+
+		if (Options.bOneConvexHullPerUCX && PreviousCount != 0)
+		{
+			const FKConvexElem& Last = Agg.ConvexElems.Last();
+			for (INT Index = 0; Index < PreviousCount; ++Index)
 			{
-				const FKConvexElem& Last = Agg.ConvexElems.Last();
-				for (INT Index = 0; Index + 1 < Agg.ConvexElems.Num(); ++Index)
+				if (Agg.ConvexElems(Index).VertexData == Last.VertexData)
 				{
-					if (Agg.ConvexElems(Index).VertexData == Last.VertexData)
-					{
-						Agg.ConvexElems.Remove(Agg.ConvexElems.Num() - 1);
-						break;
-					}
+					Agg.ConvexElems.Remove(PreviousCount);
+					break;
 				}
 			}
 		}
-		else
-		{
-			DecomposeUCXMesh(Positions, Indices, Agg);
-		}
 		return TRUE;
+	}
 	case ECollisionModel::Box:
 	{
 		TArray<FPoly> Polys;
@@ -189,7 +191,9 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 		}
 		const INT PreviousCount = Agg.BoxElems.Num();
 		AddBoxGeomFromTris(Polys, &Agg, *Name);
-		if (PreviousCount != 0 && Agg.BoxElems.Num() > PreviousCount)
+		if (Agg.BoxElems.Num() == PreviousCount)
+			return FALSE;
+		if (PreviousCount != 0)
 		{
 			const FKBoxElem& Last = Agg.BoxElems.Last();
 			for (INT Index = 0; Index + 1 < Agg.BoxElems.Num(); ++Index)
@@ -208,7 +212,9 @@ UBOOL AddCollision(UStaticMesh& Asset, const ufbx_node& Node, const UFbxImportUI
 	{
 		const INT PreviousCount = Agg.SphereElems.Num();
 		AddSphereGeomFromVerts(Positions, &Agg, *Name);
-		if (PreviousCount != 0 && Agg.SphereElems.Num() > PreviousCount)
+		if (Agg.SphereElems.Num() == PreviousCount)
+			return FALSE;
+		if (PreviousCount != 0)
 		{
 			const FKSphereElem& Last = Agg.SphereElems.Last();
 			for (INT Index = 0; Index + 1 < Agg.SphereElems.Num(); ++Index)
