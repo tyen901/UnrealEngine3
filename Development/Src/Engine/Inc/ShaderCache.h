@@ -309,6 +309,7 @@ extern UShaderCache* GetReferenceShaderCache( EShaderPlatform Platform );
  * @return	The local shader cache for the passed in platform
  */
 extern UShaderCache* GetLocalShaderCache( EShaderPlatform Platform );
+extern UBOOL IsLocalShaderCachePackage(const UObject* Package);
 
 /**
  * Returns the global shader cache for the passed in platform

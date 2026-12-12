@@ -1473,6 +1473,18 @@ UShaderCache* GetLocalShaderCache( EShaderPlatform Platform )
 	return GShaderCaches[SC_Local][Platform];
 }
 
+UBOOL IsLocalShaderCachePackage(const UObject* Package)
+{
+	for (const UShaderCache* Cache : GShaderCaches[SC_Local])
+	{
+		if (Cache && Cache->GetOutermost() == Package)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 /**
  * Returns the global shader cache for the passed in platform
  *
