@@ -247,7 +247,7 @@ void FArchiveFileWriterWindows::Flush()
 		SCOPED_FILE_IO_WRITE_STATS( StatsHandle, BufferCount, Pos );
 
 		INT Result=0;
-		if( !WriteFile( Handle, Buffer, BufferCount, (DWORD*)&Result, NULL ) )
+		if( !WriteFile( Handle, Buffer, BufferCount, (DWORD*)&Result, NULL ) || Result != BufferCount )
 		{
 			ArIsError = 1;
 			Error->Logf( *LocalizeError("WriteFailed",TEXT("Core")) );

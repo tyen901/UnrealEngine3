@@ -3068,10 +3068,11 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 		GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
 
-		// Detach archive used for saving, closing file handle.
-		if( Linker && !bCompressFromMemory)
+		if (Linker && !bCompressFromMemory && !Linker->Detach())
 		{
-			Linker->Detach();
+			Success = FALSE;
+			Error->Logf((SaveFlags & SAVE_NoError) ? NAME_Log : NAME_Error,
+				TEXT("Could not finish writing package '%s'."), Filename);
 		}
 		UNCLOCK_CYCLES(Time);
 		debugf( NAME_Log, TEXT("Save=%f"), GSecondsPerCycle*1000*Time );
@@ -3198,8 +3199,10 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 				}
 			}
 
-			// Delete the temporary file.
-			GFileManager->Delete( *TempFilename );
+		}
+		if (!bCompressFromMemory)
+		{
+			GFileManager->Delete(*TempFilename);
 		}
 
 		GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
