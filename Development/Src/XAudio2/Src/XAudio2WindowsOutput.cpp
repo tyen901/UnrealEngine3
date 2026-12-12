@@ -1,3 +1,5 @@
+#include "Engine.h"
+
 #if UE3_GENERIC_EDITOR
 #include "XAudio2WindowsOutput.h"
 #pragma pack(push,8)

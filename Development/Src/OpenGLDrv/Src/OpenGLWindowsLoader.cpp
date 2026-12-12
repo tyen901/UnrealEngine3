@@ -3,9 +3,9 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#if _WINDOWS
-
 #include "Engine.h"
+
+#if _WINDOWS
 #include "OpenGLWindowsLoader.h"
 
 PFNGLACCUMPROC glAccum = NULL;
