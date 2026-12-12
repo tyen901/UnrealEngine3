@@ -965,7 +965,7 @@ void UTexture2D::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	if (GWorld->Scene)
+	if (GWorld && GWorld->Scene)
 	{
 		GWorld->Scene->UpdateImageReflectionTextureArray(this);
 	}

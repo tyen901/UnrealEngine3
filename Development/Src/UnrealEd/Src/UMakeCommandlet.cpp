@@ -3557,13 +3557,32 @@ UMaterialExpressionTextureSampleParameter2D* MakeMaterialTexture(UMaterial* Mate
 	return Sample;
 }
 
-UBOOL PrepareStockMaterialPackage(const FString& ContentDir)
+UPackage* LoadCurrentStockPackage(const FString& Path, DOUBLE GeneratorAge)
+{
+	const DOUBLE PackageAge = GFileManager->GetFileAgeSeconds(*Path);
+	if (GeneratorAge < 0.0 || PackageAge < 0.0 || PackageAge > GeneratorAge || GFileManager->FileSize(*Path) <= 0)
+		return NULL;
+
+	return UObject::LoadPackage(NULL, *Path, LOAD_Quiet | LOAD_NoWarn);
+}
+
+UBOOL PrepareStockMaterialPackage(const FString& ContentDir, DOUBLE GeneratorAge)
 {
 	const FString Path = ContentDir * TEXT("Engine_MI_Shaders.upk");
-	if (GFileManager->FileSize(*Path) >= 0)
+	UPackage* Package = LoadCurrentStockPackage(Path, GeneratorAge);
+	if (Package &&
+		FindObject<UMaterial>(Package, TEXT("M_ES_Phong_Opaque_Master_01")) &&
+		FindObject<UTexture2D>(Package, TEXT("Textures.DefaultReflectionTexture_IBR")) &&
+		FindObject<UTexture2D>(Package, TEXT("T_Normal")) &&
+		FindObject<UTexture2D>(Package, TEXT("T_Reflection")) &&
+		FindObject<UTexture2D>(Package, TEXT("T_Emissive")) &&
+		FindObject<UTexture2D>(Package, TEXT("T_Base_Tile_Reflection")))
+	{
 		return TRUE;
+	}
 
-	UPackage* Package = UObject::CreatePackage(NULL, TEXT("Engine_MI_Shaders"));
+	Package = UObject::CreatePackage(NULL, TEXT("Engine_MI_Shaders"));
+	UObject::ResetLoaders(Package);
 	UPackage* Textures = UObject::CreatePackage(Package, TEXT("Textures"));
 	MakeDefaultTexture(Textures, TEXT("DefaultReflectionTexture_IBR"), FColor(255, 255, 255), TEXTUREGROUP_ImageBasedReflection, FALSE, TRUE);
 	UTexture2D* Diffuse = MakeDefaultTexture(Package, TEXT("T_Diffuse"), FColor(160, 160, 160), TEXTUREGROUP_World);
@@ -3587,13 +3606,15 @@ UBOOL PrepareStockMaterialPackage(const FString& ContentDir)
 	return UObject::SavePackage(Package, NULL, RF_Standalone, *Path, GWarn);
 }
 
-UBOOL PrepareStockAudioPackage(const FString& ContentDir)
+UBOOL PrepareStockAudioPackage(const FString& ContentDir, DOUBLE GeneratorAge)
 {
 	const FString Path = ContentDir * TEXT("SoundClassesAndModes.upk");
-	if (GFileManager->FileSize(*Path) >= 0)
+	UPackage* Package = LoadCurrentStockPackage(Path, GeneratorAge);
+	if (Package && FindObject<USoundClass>(Package, TEXT("Master")) && FindObject<USoundMode>(Package, TEXT("Default")))
 		return TRUE;
 
-	UPackage* Package = UObject::CreatePackage(NULL, TEXT("SoundClassesAndModes"));
+	Package = UObject::CreatePackage(NULL, TEXT("SoundClassesAndModes"));
+	UObject::ResetLoaders(Package);
 	USoundClass* Master = ConstructObject<USoundClass>(USoundClass::StaticClass(), Package, NAME_Master, DefaultAssetFlags);
 	Master->Properties.Volume = 1.0f;
 	Master->Properties.Pitch = 1.0f;
@@ -3632,7 +3653,9 @@ INT UMakeCommandlet::Main( const FString& Params )
 	if (!bIsRunningAsUser)
 	{
 		const FString ContentDir = appEngineDir() * TEXT("Content");
-		if (!PrepareStockMaterialPackage(ContentDir) || !PrepareStockAudioPackage(ContentDir))
+		const FString Generator = FString(appBaseDir()) * FString::Printf(TEXT("%s.exe"), appExecutableName());
+		const DOUBLE GeneratorAge = GFileManager->GetFileAgeSeconds(*Generator);
+		if (!PrepareStockMaterialPackage(ContentDir, GeneratorAge) || !PrepareStockAudioPackage(ContentDir, GeneratorAge))
 		{
 			warnf(NAME_Error, TEXT("Could not write the default engine asset packages."));
 			return 1;
