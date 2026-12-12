@@ -249,12 +249,14 @@ void AddConvexGeomFromVertices( const TArray<FVector>& Verts, FKAggregateGeom* A
 		return;
 	}
 
-	FKConvexElem ConvexElem;
+	const INT Index = AggGeom->ConvexElems.AddZeroed();
+	FKConvexElem& ConvexElem = AggGeom->ConvexElems(Index);
 	ConvexElem.VertexData = Verts;
-	if (ConvexElem.GenerateHullData())
-		AggGeom->ConvexElems.AddItem(ConvexElem);
-	else
+	if (!ConvexElem.GenerateHullData())
+	{
+		AggGeom->ConvexElems.Remove(Index);
 		warnf(NAME_Warning, TEXT("Could not generate a convex collision hull for %s."), ObjName);
+	}
 }
 
 /**
