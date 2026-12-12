@@ -1031,6 +1031,12 @@ bool WxUnrealEdApp::OnInit()
 		GWarn->MapCheck_ShowConditionally();
 	}
 
+	FString ExecFilename;
+	if (GEditor && Parse(appCmdLine(), TEXT("EXEC="), ExecFilename))
+	{
+		GEditor->ExecFile(*ExecFilename, *GLog);
+	}
+
 	DOUBLE OnInitEndTime = appSeconds();
 	debugf(TEXT("TIMER ALL OF INIT : [%f]"), OnInitEndTime-OnInitStartTime);
 

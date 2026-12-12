@@ -34,3 +34,5 @@ The sample opens `Template_MidDay`. Project defaults and UnrealScript sources
 are in `ExampleGame`; build and shader outputs are generated locally.
 Use `BuildUnrealEd.cmd Debug` and append `Debug` to the launch commands for
 the Debug build.
+
+Pass `-exec=<file>` to the editor or game to run local console commands at startup.
