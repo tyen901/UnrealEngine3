@@ -10,6 +10,7 @@
 
 #include "ManagedCodeSupportCLR.h"
 #include <msclr/lock.h>
+#using <System.Core.dll>
 
 using namespace System::IO;
 
@@ -112,13 +113,13 @@ public:
 		ProcessingEvents = true;
 		try
 		{
-			for each (String^ Path in Batch)
+			for each (String^ FullPath in Batch)
 			{
 				if (IncomingPaths == nullptr)
 					break;
-				if (File::Exists(Path))
+				if (File::Exists(FullPath))
 				{
-					const FString Filename = CLRTools::ToFString(Path);
+					const FString Filename = CLRTools::ToFString(FullPath);
 					GCallbackEvent->Send(CALLBACK_FileChanged, GFileManager->ConvertToRelativePath(*Filename), NULL);
 				}
 			}
@@ -187,9 +188,9 @@ private:
 		Watchers->Clear();
 	}
 
-	void QueueChange(String^ Path)
+	void QueueChange(String^ FullPath)
 	{
-		String^ Extension = System::IO::Path::GetExtension(Path);
+		String^ Extension = System::IO::Path::GetExtension(FullPath);
 		if (String::IsNullOrEmpty(Extension) || Extension->Length < 2)
 			return;
 		Extension = Extension->Substring(1);
@@ -201,7 +202,7 @@ private:
 			{
 				if (String::Equals(Filter->FilterString, Extension, StringComparison::OrdinalIgnoreCase))
 				{
-					IncomingPaths->Add(Path);
+					IncomingPaths->Add(FullPath);
 					break;
 				}
 			}
