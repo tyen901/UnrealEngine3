@@ -3612,6 +3612,7 @@ bool FGameAssetDatabase::SaveCheckpointFile()
 		}
 		
 		// Create the file
+		Directory::CreateDirectory( Path::GetDirectoryName( CheckpointFileName ) );
 		auto_handle< FileStream > File = File::Create( CheckpointFileName );
 
 		// Create the binary writer
