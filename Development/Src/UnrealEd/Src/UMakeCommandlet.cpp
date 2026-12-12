@@ -3813,7 +3813,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 		// Check whether this package needs to be recompiled because a class is newer than the package.
 		//@warning: This won't detect changes to resources being compiled into packages.
 		const UBOOL bRefreshEngine = bRefreshStockPackages && appStricmp(Pkg, TEXT("Engine")) == 0;
-		UBOOL bFileExists = !bRefreshEngine && GFileManager->FileSize(*Filename) >= 0;
+		UBOOL bFileExists = GFileManager->FileSize(*Filename) >= 0;
 		if( bFileExists )
 		{
 			// Can't recompile shipping packages when running as user.
@@ -3925,7 +3925,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 		// if we couldn't load the package, but the .u file exists, then we have some other problem that is preventing
 		// the .u file from being loaded - in this case we don't want to attempt to recompile the package
-		if ( bNeedsCompile && bFileExists )
+		if ( bNeedsCompile && bFileExists && !bRefreshEngine )
 		{
 			warnf(NAME_Error, TEXT("Could not load existing package file '%s'.  Check the log file for more information."), *Filename);
 			Success = FALSE;
