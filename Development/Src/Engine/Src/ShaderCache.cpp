@@ -616,9 +616,6 @@ void UShaderCache::Serialize(FArchive& Ar)
 	if(Ar.IsSaving())
 	{
 		Save(Ar);
-
-		// Mark the cache as not dirty.
-		bDirty = FALSE;
 	}
 	else if(Ar.IsLoading())
 	{
@@ -1530,18 +1527,15 @@ void SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFi
 				ShaderCachePackage->PackageFlags |= PKG_ServerSideOnly | PKG_StoreCompressed;
 			}
 
+			const FString CacheFilename = OverrideCacheFilename ? FString(OverrideCacheFilename) : GetLocalShaderCacheFilename(Platform);
 			if( OverrideCacheFilename )
 			{
-				debugf(TEXT("saving '%s'"),OverrideCacheFilename);
-				UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, OverrideCacheFilename, GWarn, NULL, FALSE, TRUE, SAVE_NoError);
+				debugf(TEXT("saving '%s'"), *CacheFilename);
 			}
-			else
+			if( UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *CacheFilename, GWarn, NULL, FALSE, TRUE, SAVE_NoError) )
 			{
-				UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *GetLocalShaderCacheFilename(Platform), GWarn, NULL, FALSE, TRUE, SAVE_NoError);
+				ShaderCache->MarkClean();
 			}
-
-			// mark it as clean, as its been saved!
-			ShaderCache->MarkClean();
 
 			// release memory held by cached shader files
 			FlushShaderFileCache();
