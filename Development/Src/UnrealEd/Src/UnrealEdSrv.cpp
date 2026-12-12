@@ -1777,18 +1777,15 @@ UBOOL UUnrealEdEngine::Exec_Actor( const TCHAR* Str, FOutputDevice& Ar )
 				Constraints.Snap( Location, FVector(0, 0, 0) );
 			}
 
-			// Determine if we clicked on the background.
-			const FIntPoint& CurrentMousePos = GCurrentLevelEditingViewportClient->CurrentMousePos;
-			HHitProxy* HitProxy = GCurrentLevelEditingViewportClient->Viewport->GetHitProxy( CurrentMousePos.X, CurrentMousePos.Y );
-			// If the hit proxy is NULL we clicked on the background
-			UBOOL bClickedOnBackground = (HitProxy == NULL);
+			FEditorLevelViewportClient* ViewportClient = GCurrentLevelEditingViewportClient;
+			const UBOOL bClickedOnPerspectiveBackground = ViewportClient && ViewportClient->Viewport &&
+				ViewportClient->ViewportType == LVT_Perspective &&
+				!ViewportClient->Viewport->GetHitProxy(ViewportClient->CurrentMousePos.X, ViewportClient->CurrentMousePos.Y);
 
-			AActor* NewActor = AddActor( Class, Location );
-
-			if( NewActor && bClickedOnBackground && GCurrentLevelEditingViewportClient->ViewportType == LVT_Perspective )
+			AActor* NewActor = AddActor(Class, Location);
+			if (NewActor && bClickedOnPerspectiveBackground)
 			{
-				// Only move the actor in front of the camera if we didn't click on something useful like bsp or another actor and if we are in the perspective view
-				MoveActorInFrontOfCamera( *NewActor, GCurrentLevelEditingViewportClient->ViewLocation, GCurrentLevelEditingViewportClient->ViewRotation.Vector() );
+				MoveActorInFrontOfCamera(*NewActor, ViewportClient->ViewLocation, ViewportClient->ViewRotation.Vector());
 			}
 
 			RedrawLevelEditingViewports();

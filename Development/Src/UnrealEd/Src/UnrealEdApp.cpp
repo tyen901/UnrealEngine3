@@ -1034,7 +1034,7 @@ bool WxUnrealEdApp::OnInit()
 	FString ExecFilename;
 	if (GEditor && Parse(appCmdLine(), TEXT("EXEC="), ExecFilename))
 	{
-		GEditor->ExecFile(*ExecFilename, *GLog);
+		GEditor->DeferredCommands.AddItem(FString::Printf(TEXT("EXECFILE \"%s\""), *ExecFilename));
 	}
 
 	DOUBLE OnInitEndTime = appSeconds();
