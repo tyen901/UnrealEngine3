@@ -27,11 +27,11 @@ private: \
 public: \
 	event EventHandlerType^ EventName \
 	{ \
-		virtual void add(EventHandlerType^ Handler) override \
+		virtual void add(EventHandlerType^ Handler) \
 		{ \
 			EventName##Handlers += Handler; \
 		} \
-		virtual void remove(EventHandlerType^ Handler) override \
+		virtual void remove(EventHandlerType^ Handler) \
 		{ \
 			EventName##Handlers -= Handler; \
 		} \
