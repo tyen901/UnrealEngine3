@@ -3619,7 +3619,11 @@ UBOOL PrepareStockAudioPackage(const FString& ContentDir, DOUBLE GeneratorAge)
 {
 	const FString Path = ContentDir * TEXT("SoundClassesAndModes.upk");
 	UPackage* Package = LoadCurrentStockPackage(Path, GeneratorAge);
-	if (Package && FindObject<USoundClass>(Package, TEXT("Master")) && FindObject<USoundMode>(Package, TEXT("Default")))
+	USoundClass* ExistingMaster = Package ? FindObject<USoundClass>(Package, TEXT("Master")) : NULL;
+	if (ExistingMaster && ExistingMaster->ChildClassNames.ContainsItem(NAME_Ambient) &&
+		ExistingMaster->ChildClassNames.ContainsItem(NAME_VoiceChat) &&
+		FindObject<USoundClass>(Package, TEXT("Ambient")) &&
+		FindObject<USoundClass>(Package, TEXT("VoiceChat")) && FindObject<USoundMode>(Package, TEXT("Default")))
 		return TRUE;
 
 	Package = UObject::CreatePackage(NULL, TEXT("SoundClassesAndModes"));
@@ -3627,7 +3631,21 @@ UBOOL PrepareStockAudioPackage(const FString& ContentDir, DOUBLE GeneratorAge)
 	USoundClass* Master = ConstructObject<USoundClass>(USoundClass::StaticClass(), Package, NAME_Master, DefaultAssetFlags);
 	Master->Properties.Volume = 1.0f;
 	Master->Properties.Pitch = 1.0f;
+	Master->Properties.StereoBleed = 0.25f;
+	Master->Properties.LFEBleed = 0.5f;
 	Master->Properties.bReverb = TRUE;
+
+	USoundClass* Ambient = ConstructObject<USoundClass>(USoundClass::StaticClass(), Package, NAME_Ambient, DefaultAssetFlags);
+	Ambient->Properties = Master->Properties;
+	Ambient->Properties.bApplyAmbientVolumes = TRUE;
+	Ambient->bIsChild = TRUE;
+	Master->ChildClassNames.AddItem(NAME_Ambient);
+
+	USoundClass* VoiceChat = ConstructObject<USoundClass>(USoundClass::StaticClass(), Package, NAME_VoiceChat, DefaultAssetFlags);
+	VoiceChat->Properties = Master->Properties;
+	VoiceChat->Properties.bReverb = FALSE;
+	VoiceChat->bIsChild = TRUE;
+	Master->ChildClassNames.AddItem(NAME_VoiceChat);
 
 	USoundMode* Mode = ConstructObject<USoundMode>(USoundMode::StaticClass(), Package, FName(TEXT("Default")), DefaultAssetFlags);
 	Mode->Duration = -1.0f;
