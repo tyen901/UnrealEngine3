@@ -34,8 +34,7 @@ private:
 	List <FFileFilter^>^ FileFilters;
 
 	Object^ QueueLock;
-	List<String^>^ IncomingPaths;
-	List<String^>^ PendingPaths;
+	System::Collections::Generic::HashSet<String^>^ IncomingPaths;
 	bool ProcessingEvents;
 	FileSystemEventHandler^ ChangedHandler;
 	RenamedEventHandler^ RenamedHandler;
@@ -49,8 +48,7 @@ public:
 		Watchers    = gcnew List <FileSystemWatcher^>();
 		FileFilters = gcnew List <FFileFilter^>();
 		QueueLock = gcnew Object();
-		IncomingPaths = gcnew List<String^>();
-		PendingPaths = gcnew List<String^>();
+		IncomingPaths = gcnew System::Collections::Generic::HashSet<String^>(StringComparer::OrdinalIgnoreCase);
 		ChangedHandler = gcnew FileSystemEventHandler(this, &MFileSystemNotificationWrapper::OnFileChanged);
 		RenamedHandler = gcnew RenamedEventHandler(this, &MFileSystemNotificationWrapper::OnFileRenamed);
 
@@ -81,8 +79,8 @@ public:
 				Watcher->NotifyFilter = NotifyFilters::LastWrite | NotifyFilters::CreationTime | NotifyFilters::FileName;
 				Watcher->IncludeSubdirectories = true;
 				Watcher->Changed += ChangedHandler;
+				Watcher->Created += ChangedHandler;
 				Watcher->Renamed += RenamedHandler;
-				Watcher->EnableRaisingEvents = true;
 			}
 		}
 		catch (System::Exception^)
@@ -100,20 +98,28 @@ public:
 	void ProcessEvents()
 	{
 		if (ProcessingEvents)
-		{
 			return;
+
+		System::Collections::Generic::HashSet<String^>^ Batch;
+		{
+			msclr::lock Guard(QueueLock);
+			if (IncomingPaths == nullptr || IncomingPaths->Count == 0)
+				return;
+			Batch = IncomingPaths;
+			IncomingPaths = gcnew System::Collections::Generic::HashSet<String^>(StringComparer::OrdinalIgnoreCase);
 		}
+
 		ProcessingEvents = true;
 		try
 		{
-			CollectChanges();
-			for (int i = PendingPaths->Count - 1; i >= 0 && IncomingPaths != nullptr; --i)
+			for each (String^ Path in Batch)
 			{
-				String^ Path = PendingPaths[i];
+				if (IncomingPaths == nullptr)
+					break;
 				if (File::Exists(Path))
 				{
-					GCallbackEvent->Send(CALLBACK_FileChanged, CLRTools::ToFString(Path), NULL);
-					PendingPaths->RemoveAt(i);
+					const FString Filename = CLRTools::ToFString(Path);
+					GCallbackEvent->Send(CALLBACK_FileChanged, GFileManager->ConvertToRelativePath(*Filename), NULL);
 				}
 			}
 		}
@@ -123,44 +129,43 @@ public:
 		}
 	}
 
-	/** Sets the extension for the file watcher */
 	void AddExtension(String^ InExtension)
 	{
-		CollectChanges();
-		for (int i = 0; i < FileFilters->Count; ++i)
+		msclr::lock Guard(QueueLock);
+		for each (FFileFilter^ Filter in FileFilters)
 		{
-			FFileFilter^ TestFilter = FileFilters[i];
-			if (TestFilter->FilterString == InExtension)
+			if (String::Equals(Filter->FilterString, InExtension, StringComparison::OrdinalIgnoreCase))
 			{
-				TestFilter->RefCount++;
+				++Filter->RefCount;
 				return;
 			}
 		}
-		//not found add a new filter to the list
-		FFileFilter^ NewFilter = gcnew FFileFilter;
-		NewFilter->FilterString = InExtension;
-		NewFilter->RefCount = 1;
-		FileFilters->Add(NewFilter);
+		const bool bStart = FileFilters->Count == 0;
+		FFileFilter^ Filter = gcnew FFileFilter;
+		Filter->FilterString = InExtension;
+		Filter->RefCount = 1;
+		FileFilters->Add(Filter);
+		if (bStart)
+		{
+			for each (FileSystemWatcher^ Watcher in Watchers)
+				Watcher->EnableRaisingEvents = true;
+		}
 	}
 
-	/** Sets the extension for the file watcher */
-	void RemoveExtension(String^ InExtension)
+	bool RemoveExtension(String^ InExtension)
 	{
-		CollectChanges();
-		for (int i = 0; i < FileFilters->Count; ++i)
+		msclr::lock Guard(QueueLock);
+		for (int Index = 0; Index < FileFilters->Count; ++Index)
 		{
-			FFileFilter^ TestFilter = FileFilters[i];
-			if (TestFilter->FilterString == InExtension)
+			FFileFilter^ Filter = FileFilters[Index];
+			if (String::Equals(Filter->FilterString, InExtension, StringComparison::OrdinalIgnoreCase))
 			{
-				TestFilter->RefCount--;
-				if (TestFilter->RefCount == 0)
-				{
-					//this filter is no longer needed
-					FileFilters->RemoveAt(i);
-				}
-				return;
+				if (--Filter->RefCount == 0)
+					FileFilters->RemoveAt(Index);
+				break;
 			}
 		}
+		return FileFilters->Count != 0;
 	}
 
 private:
@@ -175,50 +180,31 @@ private:
 		{
 			Watcher->EnableRaisingEvents = false;
 			Watcher->Changed -= ChangedHandler;
+			Watcher->Created -= ChangedHandler;
 			Watcher->Renamed -= RenamedHandler;
 			delete Watcher;
 		}
 		Watchers->Clear();
 	}
 
-	void CollectChanges()
-	{
-		List<String^>^ Batch;
-		{
-			msclr::lock Guard(QueueLock);
-			if (IncomingPaths == nullptr || IncomingPaths->Count == 0)
-			{
-				return;
-			}
-			Batch = IncomingPaths;
-			IncomingPaths = gcnew List<String^>();
-		}
-
-		for each (String^ Path in Batch)
-		{
-			FFilename Filename = CLRTools::ToFString(Path);
-			String^ Extension = CLRTools::ToString(Filename.GetExtension().ToLower());
-			for each (FFileFilter^ Filter in FileFilters)
-			{
-				if (Filter->FilterString == Extension)
-				{
-					String^ RelativePath = CLRTools::ToString(GFileManager->ConvertToRelativePath(*Filename));
-					if (!PendingPaths->Contains(RelativePath))
-					{
-						PendingPaths->Add(RelativePath);
-					}
-					break;
-				}
-			}
-		}
-	}
-
 	void QueueChange(String^ Path)
 	{
+		String^ Extension = System::IO::Path::GetExtension(Path);
+		if (String::IsNullOrEmpty(Extension) || Extension->Length < 2)
+			return;
+		Extension = Extension->Substring(1);
+
 		msclr::lock Guard(QueueLock);
 		if (IncomingPaths != nullptr)
 		{
-			IncomingPaths->Add(Path);
+			for each (FFileFilter^ Filter in FileFilters)
+			{
+				if (String::Equals(Filter->FilterString, Extension, StringComparison::OrdinalIgnoreCase))
+				{
+					IncomingPaths->Add(Path);
+					break;
+				}
+			}
 		}
 	}
 
@@ -272,9 +258,9 @@ void SetFileSystemNotification(const FString& InExtension, UBOOL InStart)
 	else
 	{
 		//if we've ever started listening before, decrement ref count
-		if (GFileNotificationWrapper)
+		if (GFileNotificationWrapper && !GFileNotificationWrapper->RemoveExtension(CLRTools::ToString(InExtension)))
 		{
-			GFileNotificationWrapper->RemoveExtension(CLRTools::ToString(InExtension));
+			CloseFileSystemNotification();
 		}
 	}
 #endif
