@@ -9,9 +9,6 @@ using System.IO;
 using System.Diagnostics;
 using System.Threading;
 using System.Reflection;
-using System.Linq;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
 // using Microsoft.VisualStudio.VCProjectEngine;
 // using EnvDTE100;
 
@@ -57,15 +54,6 @@ namespace UnrealBuildTool
 				try
                 {
 					List<string[]> TargetSettings = ParseCommandLineFlags(Arguments);
-					int CompileDatabaseArgumentIndex;
-					bool bExportCompileDatabase = Utils.ParseCommandLineFlag(Arguments, "-compdb", out CompileDatabaseArgumentIndex);
-					if (bExportCompileDatabase)
-					{
-						// Give editors one command per original source file, without requiring a compiled PCH.
-						BuildConfiguration.bUseUnityBuild = false;
-						BuildConfiguration.bUsePCHFiles = false;
-					}
-
 					// Build action lists for all passed in targets.
 					var TargetOutputItems = new List<FileItem>();
 					foreach( string[] TargetSetting in TargetSettings )
@@ -73,12 +61,6 @@ namespace UnrealBuildTool
 						var Target = new UE3BuildTarget(TargetSetting);
 						Targets.Add(Target);
 						TargetOutputItems.AddRange(Target.Build());
-					}
-
-					if (bExportCompileDatabase)
-					{
-						WriteCompileDatabase();
-						return 0;
 					}
 
 					// Plan the actions to execute for the build.
@@ -208,54 +190,6 @@ namespace UnrealBuildTool
 			}
 
 			return bSuccess ? 0 : 1;
-		}
-
-		[DataContract]
-		private class CompileCommand
-		{
-			[DataMember(Name = "directory")]
-			public string Directory;
-			[DataMember(Name = "file")]
-			public string File;
-			[DataMember(Name = "command")]
-			public string Command;
-		}
-
-		private static void WriteCompileDatabase()
-		{
-			// The editor runs outside VsDevCmd, so record the compiler's inherited SDK includes too.
-			string SystemIncludes = string.Concat((Environment.GetEnvironmentVariable("INCLUDE") ?? "")
-				.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
-				.Select(IncludePath => " /I \"" + IncludePath + "\""));
-			var Commands = AllActions.Where(Action => Action.bIsVCCompiler).Select(Action => new CompileCommand
-			{
-				Directory = Action.WorkingDirectory,
-				File = Action.PrerequisiteItems[0].AbsolutePath,
-				Command = "\"" + Action.CommandPath + "\"" + Action.CommandArguments + SystemIncludes,
-			}).OrderBy(Command => Command.File, StringComparer.OrdinalIgnoreCase).ToArray();
-			if (Commands.Length == 0)
-			{
-				throw new BuildException("No MSVC compile actions were generated for the compilation database.");
-			}
-
-			string OutputDirectory = Path.GetFullPath("../../scratch/unrealed-intellisense");
-			Directory.CreateDirectory(OutputDirectory);
-			string OutputFile = Path.Combine(OutputDirectory, "compile_commands.json");
-			string TemporaryFile = OutputFile + ".tmp";
-			var Serializer = new DataContractJsonSerializer(typeof(CompileCommand[]));
-			using (FileStream Stream = File.Create(TemporaryFile))
-			{
-				Serializer.WriteObject(Stream, Commands);
-			}
-			if (File.Exists(OutputFile))
-			{
-				File.Replace(TemporaryFile, OutputFile, null);
-			}
-			else
-			{
-				File.Move(TemporaryFile, OutputFile);
-			}
-			Console.WriteLine("Wrote {0} compiler commands to {1}", Commands.Length, OutputFile);
 		}
 
 		/**
