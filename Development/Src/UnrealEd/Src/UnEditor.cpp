@@ -447,8 +447,7 @@ void UEditorEngine::Init()
 	if ( !ParseParam(appCmdLine(), TEXT("nomodautoload")) )
 	{
 		TArray<FString> ModScriptPackageNames;
-		FConfigSection* ModSec = GConfig->GetSectionPrivate( TEXT("ModPackages"), 0, 1, GEditorIni );
-		ModSec->MultiFind( FName(TEXT("ModPackages")), ModScriptPackageNames );
+		GConfig->GetArray( TEXT("ModPackages"), TEXT("ModPackages"), ModScriptPackageNames, GEditorIni );
 
 		for( INT PackageIndex=0; PackageIndex<ModScriptPackageNames.Num(); ++PackageIndex )
 		{
@@ -543,6 +542,7 @@ void UEditorEngine::FinishDestroy()
 
 		// Unregister events
 		GCallbackEvent->Unregister( CALLBACK_MapChange, this );
+		GCallbackEvent->Unregister( CALLBACK_WorldChange, this );
 		GCallbackEvent->Unregister( CALLBACK_PreEngineShutdown, this );
 
 

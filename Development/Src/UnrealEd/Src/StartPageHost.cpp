@@ -87,13 +87,11 @@ void WxStartPageHost::Activated()
 {
 	WxBrowser::Activated();
 
-	//I only want to set focus if this is TRULY the window that I should be displaying.  When RestoreBrowserWindows gets called, all windows become activated
 #if WITH_MANAGED_CODE
 	UBrowserManager* BrowserManager = GUnrealEd->GetBrowserManager();
 	check(BrowserManager);
 	WxBrowser* CurrentBrowser = BrowserManager->GetBrowserPane(BrowserManager->LastSelectedPaneID);
-	//if this is the expected first window OR we're past restoration point
-	if ((BrowserManager->bHasStateBeenRestored) || (CurrentBrowser == this))
+	if ( IsShownOnScreen() && (BrowserManager->bHasStateBeenRestored || CurrentBrowser == this) )
 	{
 		StartPage->SetFocus();
 	}

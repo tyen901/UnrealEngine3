@@ -14,6 +14,9 @@ if errorlevel 1 goto finish
 "%UE3_TOOLCHAIN%\cmake\bin\cmake.exe" "-DUE3_DEPENDENCIES_DIR=%CD%/out/dependencies" -P "Development\External\SetupWin32.cmake"
 if errorlevel 1 goto finish
 if not exist "UnrealEdGame\Content\" mkdir "UnrealEdGame\Content"
+if errorlevel 1 goto finish
+if not exist "ExampleGame\Content\" mkdir "ExampleGame\Content"
+if errorlevel 1 goto finish
 
 :finish
 set "result=%errorlevel%"

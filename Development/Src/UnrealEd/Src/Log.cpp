@@ -490,10 +490,6 @@ WxLogWindow::WxLogWindow( wxWindow* InParent )
 {
 	Panel = (wxPanel*)wxXmlResource::Get()->LoadPanel( this, TEXT("ID_LOGWINDOW") );
 	check( Panel != NULL );
-	Panel->Fit();
-
-	GLog->AddOutputDevice( this );
-
 	INT MaxLogLines = 100;
 	// Get the number of lines of log history from the editor ini
 	GConfig->GetInt(TEXT("LogWindow"),TEXT("MaxNumberOfLogLines"),MaxLogLines,
@@ -511,8 +507,9 @@ WxLogWindow::WxLogWindow( wxWindow* InParent )
 
 #else
 	HTMLWindow = NULL;
-	RichTextWindow = wxDynamicCast( FindWindow( XRCID( "ID_LOG" ) ), WxRichTextEditControl );
-	check(RichTextWindow);
+	RichTextWindow = new WxRichTextEditControl( Panel, XRCID("ID_LOG"),
+		wxTE_READONLY | wxSUNKEN_BORDER | wxRE_MULTILINE | wxVSCROLL | wxHSCROLL | wxTE_RICH | wxTE_RICH2 );
+	verify( wxXmlResource::Get()->AttachUnknownControl( wxT("ID_LOG"), RichTextWindow, Panel ) );
 
 	// don't need undo history
 	RichTextWindow->BeginSuppressUndo();
@@ -523,6 +520,8 @@ WxLogWindow::WxLogWindow( wxWindow* InParent )
 	check( CommandCombo != NULL );
 
 	CommandCombo->SetWindowStyle(CommandCombo->GetWindowStyle() | wxTE_PROCESS_ENTER);
+	Panel->Fit();
+	GLog->AddOutputDevice( this );
 }
 
 WxLogWindow::~WxLogWindow()

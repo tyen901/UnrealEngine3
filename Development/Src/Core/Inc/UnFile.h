@@ -2144,6 +2144,7 @@ UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename
 //
 // C++ style memory allocation.
 //
+#if !defined(_MSC_VER) || !_WINDOWS
 OPERATOR_NEW_INLINE void* operator new( size_t Size )
 #if __GNUC__ && !PS3 && !IPHONE && !ANDROID && !FLASH
 throw (std::bad_alloc)
@@ -2164,6 +2165,8 @@ OPERATOR_NEW_INLINE void operator delete[]( void* Ptr )
 {
 	appFree( Ptr );
 }
+
+#endif
 
 #if PS3
 

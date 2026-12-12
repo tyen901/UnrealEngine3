@@ -1,0 +1,1 @@
+class ExamplePawn extends Pawn;

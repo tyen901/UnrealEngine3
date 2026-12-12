@@ -2047,6 +2047,21 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// Set the game name.
 	appSetGameName();
 
+#if GAMENAME == UNREALEDITOR
+	// -project=<Name>Game points the editor binary at the <Name>Game folder next to Engine.
+	// The engine derives the game folder and the generated ini names from GGameName.
+	FString ProjectFolder;
+	if (Parse(CmdLine, TEXT("PROJECT="), ProjectFolder))
+	{
+		const INT PrefixLen = ProjectFolder.Len() - 4;
+		if (PrefixLen <= 0 || PrefixLen >= ARRAY_COUNT(GGameName) || ProjectFolder.Right(4) != TEXT("Game"))
+		{
+			appErrorf(TEXT("-project=%s must name a <Name>Game folder"), *ProjectFolder);
+		}
+		appStrncpy(GGameName, *ProjectFolder.Left(PrefixLen), ARRAY_COUNT(GGameName));
+	}
+#endif
+
 	// Figure out whether we want to override the package map with the seekfree version. Needs to happen before the first call
 	// to UClass::Link!
 	GUseSeekFreePackageMap	= GUseSeekFreePackageMap || ParseParam( CmdLine, TEXT("SEEKFREEPACKAGEMAP") );

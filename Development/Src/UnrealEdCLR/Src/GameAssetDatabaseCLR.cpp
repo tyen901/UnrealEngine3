@@ -1122,34 +1122,30 @@ void FGameAssetDatabase::Destroy()
 }
 
 
-/** Static: Checks to see if the journal file should prompt for checking for unverified assets*/
 void FGameAssetDatabase::CheckJournalAlarm(void)
 {
-	UBOOL bInOfflineMode = GetInOfflineMode();
-	if (bInOfflineMode)
+	if (!GetInOfflineMode())
 	{
-		UBOOL bForceJournal = TRUE;
-		GConfig->GetBool(TEXT("GameAssetDatabase"), TEXT("ForceJournalUpdate"), bForceJournal, GEditorUserSettingsIni);
-		if ( bForceJournal )
-		{
-			JournalUpdate();
-			GConfig->SetBool(TEXT("GameAssetDatabase"), TEXT("ForceJournalUpdate"), FALSE, GEditorUserSettingsIni);
-		}
-		else
-		{
-			UBOOL bUseJournalAlarm = TRUE;
-			GConfig->GetBool(TEXT("GameAssetDatabase"), TEXT("UseJournalUpdateAlarm"), bUseJournalAlarm, GEditorUserSettingsIni);
-			if (bUseJournalAlarm)
-			{
-				//get snooze expire time from ini file or use now + 7 days
-				DateTime JournalAlarmTime = GetJournalAlarmTime();
+		return;
+	}
 
-				//if we're past the Alarm Time
-				if (DateTime::Now > JournalAlarmTime)
-				{
-					ShowJournalAlarmDialog();
-				}
-			}
+	UBOOL bForceJournal = FALSE;
+	GConfig->GetBool(TEXT("GameAssetDatabase"), TEXT("ForceJournalUpdate"), bForceJournal, GEditorUserSettingsIni);
+	if (bForceJournal)
+	{
+		JournalUpdate();
+		GConfig->SetBool(TEXT("GameAssetDatabase"), TEXT("ForceJournalUpdate"), FALSE, GEditorUserSettingsIni);
+		return;
+	}
+
+	UBOOL bUseJournalAlarm = TRUE;
+	GConfig->GetBool(TEXT("GameAssetDatabase"), TEXT("UseJournalUpdateAlarm"), bUseJournalAlarm, GEditorUserSettingsIni);
+	if (bUseJournalAlarm)
+	{
+		DateTime JournalAlarmTime = GetJournalAlarmTime();
+		if (DateTime::Now > JournalAlarmTime && !GIsUnattended)
+		{
+			ShowJournalAlarmDialog();
 		}
 	}
 }

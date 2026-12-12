@@ -913,7 +913,22 @@ bool WxUnrealEdApp::OnInit()
 		SCOPED_SUSPEND_RENDERING_THREAD(FSuspendRenderingThread::ST_RecreateThread);
 		EditorFrame->SetUp();
 		appHideSplash();
-		EditorFrame->Show();
+		if ( GIsUnattended )
+		{
+			// wxFrame::Show activates normal frames on Windows.
+			EditorFrame->wxWindowBase::Show(true);
+			if ( !::SetWindowPos((HWND)EditorFrame->GetHandle(), HWND_BOTTOM, 0, 0, 0, 0,
+				SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) )
+			{
+				EditorFrame->wxWindowBase::Show(false);
+				warnf(TEXT("Unable to show the unattended editor frame (Win32 error %u)."), ::GetLastError());
+				return false;
+			}
+		}
+		else
+		{
+			EditorFrame->Show();
+		}
 		GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
 	}
 
@@ -954,7 +969,7 @@ bool WxUnrealEdApp::OnInit()
 	// If a map was loaded via command line, see if the user is attempting to do an automated build/submit
 	bDoAutomatedMapBuild = ParseParam( ParsedCmdLine, TEXT("AutomatedMapBuild") );
 
-	if( !bDoAutomatedMapBuild ) 
+	if( !bDoAutomatedMapBuild && !GIsUnattended )
 	{
 		UBOOL bShowWelcomeScreen = FALSE;
 
@@ -1011,7 +1026,10 @@ bool WxUnrealEdApp::OnInit()
 		}
 	}
 
-	GWarn->MapCheck_ShowConditionally();
+	if ( !GIsUnattended )
+	{
+		GWarn->MapCheck_ShowConditionally();
+	}
 
 	DOUBLE OnInitEndTime = appSeconds();
 	debugf(TEXT("TIMER ALL OF INIT : [%f]"), OnInitEndTime-OnInitStartTime);
