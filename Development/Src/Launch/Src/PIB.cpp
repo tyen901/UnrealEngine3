@@ -2,6 +2,8 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#include "LaunchPrivate.h"
+
 #if _WINDOWS && !MOBILE
 #pragma pack( push, 8 )
 #include <Windows.h>

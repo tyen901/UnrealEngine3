@@ -1759,7 +1759,6 @@ void WxPropertyWindow::Create( wxWindow* InParent, FNotifyHook* InNotifyHook )
 
 	// Create a vertical scrollbar for the property window.
 	ScrollBar = new wxScrollBar( this, -1, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL );
-	ScrollBar->SetSmallIncrement (PROP_DefaultItemHeight);
 
 	//create the full hierarchy only this once
 	WxObjectsPropertyControl* pwo = new WxObjectsPropertyControl;
@@ -2039,7 +2038,18 @@ INT WxPropertyWindow::GetScrollBarMax()
 
 void WxPropertyWindow::OnScroll( wxScrollEvent& In )
 {
-	SetScrollBarPos(In.GetPosition());
+	if (In.GetEventType() == wxEVT_SCROLL_LINEUP)
+	{
+		SetScrollBarPos(Clamp(ThumbPos - PROP_DefaultItemHeight, 0, GetScrollBarMax()));
+	}
+	else if (In.GetEventType() == wxEVT_SCROLL_LINEDOWN)
+	{
+		SetScrollBarPos(Clamp(ThumbPos + PROP_DefaultItemHeight, 0, GetScrollBarMax()));
+	}
+	else
+	{
+		SetScrollBarPos(In.GetPosition());
+	}
 }
 
 void WxPropertyWindow::OnMouseWheel( wxMouseEvent& In )

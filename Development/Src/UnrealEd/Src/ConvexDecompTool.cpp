@@ -5,24 +5,9 @@
 
 #include "UnrealEd.h"
 #pragma pack( push, 8 )
-#include "..\..\..\External\ConvexDecomposition\ConvexDecomposition\ConvexDecomposition.h"
+#include <ConvexDecomposition.h>
 #pragma pack( pop )
 #include "ConvexDecompTool.h"
-
-// Link in the util library
-#ifdef _DEBUG
-#if _WIN64
-	#pragma comment(lib, "ConvexDecompositionDEBUG_64.lib")
-#else
-	#pragma comment(lib, "ConvexDecompositionDEBUG.lib")
-#endif
-#else
-#if _WIN64
-	#pragma comment(lib, "ConvexDecomposition_64.lib")
-#else
-	#pragma comment(lib, "ConvexDecomposition.lib")
-#endif
-#endif
 
 using namespace ConvexDecomposition;
 

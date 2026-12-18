@@ -10,10 +10,17 @@
 #include "UnJPEG.h"
 
 #if WITH_JPEG
+#pragma push_macro("check")
+#undef check
 #include "jpge.h"
 #include "jpge.cpp"
+#pragma pop_macro("check")
 #include "jpgd.h"
+#define JPGD_ALLOCATE(Size) appMalloc(static_cast<DWORD>(Size))
+#define JPGD_RELEASE(Ptr) appFree(Ptr)
 #include "jpgd.cpp"
+#undef JPGD_RELEASE
+#undef JPGD_ALLOCATE
 #endif //WITH_JPEG
 
 /** Only allow one thread to use JPEG decoder at a time (it's not thread safe) */

@@ -27,13 +27,14 @@ void GenerateStrips(const BYTE* Indices, UBOOL Is32Bit, const UINT NumIndices, P
 	{
 		// convert to 32 bit
 		UINT Idx;
-		UINT* NewIndices = new UINT[NumIndices];
+		TArray<UINT> NewIndices;
+		NewIndices.Add(NumIndices);
 		for (Idx = 0; Idx < NumIndices; ++Idx)
 		{
-			NewIndices[Idx] = ((WORD*)Indices)[Idx];
+			NewIndices(Idx) = ((const WORD*)Indices)[Idx];
 		}
 		
-		GenerateStrips(NewIndices, NumIndices, PrimGroups, NumGroups);
+		GenerateStrips(NewIndices.GetData(), NumIndices, PrimGroups, NumGroups);
 	}
 
 }
@@ -54,7 +55,10 @@ INT StripifyIndexBuffer(TArray<IndexDataType,Allocator>& Indices)
 	
 	Indices.Empty();
 	Indices.Add(PrimitiveGroups->numIndices);
-	appMemcpy(&Indices(0),PrimitiveGroups->indices,Indices.Num() * sizeof(IndexDataType));
+	for (INT Index = 0; Index < Indices.Num(); ++Index)
+	{
+		Indices(Index) = (IndexDataType)PrimitiveGroups->indices[Index];
+	}
 
 	delete [] PrimitiveGroups;
 

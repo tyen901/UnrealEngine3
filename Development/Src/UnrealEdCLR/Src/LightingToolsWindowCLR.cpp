@@ -119,7 +119,7 @@ protected:
 public:
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertyChanged::PropertyChanged */
-	virtual event ComponentModel::PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	FLightingToolsWindow* ToolsWindow;
 

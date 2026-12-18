@@ -17,9 +17,11 @@
 
 // Define WIN32_LEAN_AND_MEAN to exclude rarely-used services from windows headers.
 #define WIN32_LEAN_AND_MEAN
+#pragma pack(push, 8)
 #include <windows.h>
 #include <assert.h>
 #include <vcclr.h>
+#pragma pack(pop)
 
 // All CLR includes and usings
 #using <System.Runtime.Remoting.dll>

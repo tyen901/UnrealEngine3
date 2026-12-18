@@ -66,7 +66,9 @@ FXAudio2SoundSource::FXAudio2SoundSource( UAudioDevice* InAudioDevice, FAudioEff
 	Destinations[DEST_RADIO].pOutputVoice = NULL;
 
 	appMemzero( XAudio2Buffers, sizeof( XAudio2Buffers ) );
+#if XBOX
 	appMemzero( XAudio2BufferXWMA, sizeof( XAudio2BufferXWMA ) );
+#endif
 }
 
 /**
@@ -210,6 +212,7 @@ void FXAudio2SoundSource::SubmitPCMRTBuffers( void )
 		Source->SubmitSourceBuffer( XAudio2Buffers + 1 ) );
 }
 
+#if XBOX
 /** 
  * Submit the relevant audio buffers to the system, accounting for looping modes
  */
@@ -283,6 +286,7 @@ void FXAudio2SoundSource::SubmitXWMABuffers( void )
 	}
 }
 
+#endif
 /**
  * Create a new source voice
  */
@@ -315,12 +319,16 @@ UBOOL FXAudio2SoundSource::CreateSource( void )
 
 	const XAUDIO2_VOICE_SENDS SourceSendList =
 	{
-		NumSends, Destinations
+		static_cast<UINT32>(NumSends), Destinations
 	};
 
-	// Mark the source as music if it is a member of the music group and allow low, band and high pass filters
-	UINT32 Flags = ( WaveInstance->bIsMusic ? XAUDIO2_VOICE_MUSIC : 0 );
-	Flags |= XAUDIO2_VOICE_USEFILTER;
+	UINT32 Flags = XAUDIO2_VOICE_USEFILTER;
+#if XBOX
+	if ( WaveInstance->bIsMusic )
+	{
+		Flags |= XAUDIO2_VOICE_MUSIC;
+	}
+#endif
 
 	// All sound formats start with the WAVEFORMATEX structure (PCM, XMA2, XWMA)
 	if( !AudioDevice->ValidateAPICall( TEXT( "CreateSourceVoice (source)" ), 
@@ -371,6 +379,7 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 			SubmitPCMRTBuffers();
 			break;
 
+#if XBOX
 		case SoundFormat_XMA2:
 			SubmitXMA2Buffers();
 			break;
@@ -378,6 +387,7 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 		case SoundFormat_XWMA:
 			SubmitXWMABuffers();
 			break;
+#endif
 		}
 
 		// Updates the source which e.g. sets the pitch and volume.

@@ -35,7 +35,7 @@ ref class MProjectSettingsListWrapper : public INotifyPropertyChanged
 	FUserProjectSettingsListInfo& ProjectSettingsInfo;
 
 public:
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MProjectSettingsListWrapper( INT InIndex, FUserProjectSettingsListInfo& InListInfo )
 		:	ListIndex( InIndex )
@@ -103,7 +103,7 @@ ref class MTemplateTargetListWrapper : public INotifyPropertyChanged
 	FTemplateTargetListInfo& TemplateTargetInfo;
 
 public:
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MTemplateTargetListWrapper( INT InIndex, FTemplateTargetListInfo& InTargetInfo )
 		:	ListIndex( InIndex )

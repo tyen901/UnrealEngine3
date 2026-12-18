@@ -4025,9 +4025,7 @@
                 <flag>wxGROW|wxALL</flag>
                 <border>5</border>
                 <option>1</option>
-                <object class="wxRichTextCtrl" name="ID_LOG" subclass="WxRichTextEditControl">
-                    <style>wxTE_READONLY|wxSUNKEN_BORDER|wxRE_MULTILINE|wxVSCROLL|wxHSCROLL|wxTE_RICH|wxTE_RICH2</style>
-                </object>
+                <object class="unknown" name="ID_LOG"/>
             </object>
             <object class="sizeritem">
                 <flag>wxGROW|wxALL</flag>

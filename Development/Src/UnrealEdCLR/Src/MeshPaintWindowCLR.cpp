@@ -269,7 +269,7 @@ ref class MTextureTargetListWrapper : public INotifyPropertyChanged
 	FTextureTargetListInfo& TextureTargetInfo;
 	BitmapSource^ BitmapSrc;
 public:
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MTextureTargetListWrapper( INT InIndex, FTextureTargetListInfo& InTargetInfo )
 		:	ListIndex(InIndex)

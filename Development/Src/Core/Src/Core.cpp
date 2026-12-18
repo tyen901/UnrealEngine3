@@ -6,6 +6,15 @@
 #include "CorePrivate.h"
 #include "IConsoleManager.h"
 
+#if defined(_MSC_VER) && _WINDOWS
+void* operator new(size_t Size) { return appMalloc(Size); }
+void* operator new[](size_t Size) { return appMalloc(Size); }
+void operator delete(void* Ptr) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr) noexcept { appFree(Ptr); }
+void operator delete(void* Ptr, size_t) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr, size_t) noexcept { appFree(Ptr); }
+#endif
+
 /** Returns a unique Runtime ID, always >  0. */
 QWORD appCreateRuntimeUID()
 {
@@ -498,7 +507,7 @@ TCHAR					GDefaultLightmassIni[1024]		= TEXT("");					/* Default Lightmass setti
 TCHAR					GDefaultInputIni[1024]			= TEXT("");					/* Default Input ini file */
 TCHAR					GDefaultGameIni[1024]			= TEXT("");					/* Default Game ini file */
 TCHAR					GDefaultUIIni[1024]				= TEXT("");
-FLOAT					GNearClippingPlane				= 0.5f;					/* Near clipping plane */
+FLOAT					GNearClippingPlane				= 10.0f;					/* Near clipping plane */
 /** Timestep if a fixed delta time is wanted.																*/
 DOUBLE					GFixedDeltaTime					= 1 / 30.f;
 /** Current delta time in seconds.																			*/

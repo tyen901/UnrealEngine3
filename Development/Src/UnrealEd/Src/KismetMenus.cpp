@@ -1986,7 +1986,7 @@ FString WxKismetClassSearch::GetKismetClassSearchString( UClass* InClass, EKisme
  *
  * Orders items in the actor search dialog's list view.
  */
-static int wxCALLBACK WxKismetClassResultsListSort(UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData)
+static int wxCALLBACK WxKismetClassResultsListSort(long InItem1, long InItem2, long InSortData)
 {
 	// Determine the sort order of the provided actors using the current sort data
 	UClass* A = reinterpret_cast<UClass*>( InItem1 );
@@ -2040,7 +2040,7 @@ void WxKismetClassSearch::DoClassSearch()
 		AppendResult( *TempDefaultObject->ObjName, *TempObjectType, *TempDefaultObject->ObjCategory, SeqClass );
 	}
 
-	ResultList->SortItems( WxKismetClassResultsListSort, reinterpret_cast< UPTRINT >( &SearchOptions ) );
+	ResultList->SortItems( WxKismetClassResultsListSort, reinterpret_cast< long >( &SearchOptions ) );
 
 	INT BestIdx = 0;
 	const INT ItemCount = ResultList->GetItemCount();
@@ -2125,7 +2125,7 @@ void WxKismetClassSearch::OnColumnClicked(wxListEvent& In)
 		}
 	}
 
-	ResultList->SortItems( WxKismetClassResultsListSort, reinterpret_cast< UPTRINT >( &SearchOptions ) );
+	ResultList->SortItems( WxKismetClassResultsListSort, reinterpret_cast< long >( &SearchOptions ) );
 
 	// Make sure the selection is still visible.
 	const INT SelIndex = ResultList->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);

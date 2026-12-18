@@ -4,7 +4,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.IO;
 
 namespace UnrealBuildTool
 {
@@ -46,17 +46,73 @@ namespace UnrealBuildTool
             return UE3BuildConfiguration.bCompilePhysXWithMobile;
         }
 
-        /** Allows the game add any global environment settings before building */
-        public void GetGameSpecificGlobalEnvironment(CPPEnvironment GlobalEnvironment, UnrealTargetPlatform Platform)
-        {
+		public void GetGameSpecificGlobalEnvironment(CPPEnvironment Environment, UnrealTargetPlatform Platform)
+		{
+			if (Platform != UnrealTargetPlatform.Win32)
+				return;
 
-        }
+			Environment.AdditionalArguments += " /std:c++20 /permissive /Zc:twoPhase- /WX-";
+			Environment.Definitions.Add("WITH_NOVODEX=0");
+			Environment.Definitions.Add("WITH_APEX=0");
+			Environment.Definitions.Add("WITH_RECAST=0");
+			Environment.Definitions.Add("WITH_TTS=0");
+			Environment.Definitions.Add("WITH_SPEECH_RECOGNITION=0");
+			Environment.IncludePaths.Add("Launch/Resources");
+			UE3BuildConfiguration.bCompileFBX = false;
+			UE3BuildConfiguration.bCompileRecast = false;
+			UE3BuildConfiguration.bCompileFaceFXStudio = false;
+			UE3BuildConfiguration.bCompilePerforce = false;
+			UE3BuildConfiguration.bCompileFaceFX = false;
+			UE3BuildConfiguration.bCompileScaleform = false;
+			UE3BuildConfiguration.bCompileBink = false;
+		}
 
-        /** Allows the game to add any Platform/Configuration environment settings before building */
-        public void GetGameSpecificPlatformConfigurationEnvironment(CPPEnvironment GlobalEnvironment, LinkEnvironment FinalLinkEnvironment)
-        {
+		public void GetGameSpecificPlatformConfigurationEnvironment(CPPEnvironment Environment, LinkEnvironment Link)
+		{
+			if (Environment.TargetPlatform != CPPTargetPlatform.Win32)
+				return;
 
-        }
+			string Deps = System.Environment.GetEnvironmentVariable("UE3_EDITOR_DEPS");
+			if (string.IsNullOrEmpty(Deps))
+				throw new BuildException("Set UE3_EDITOR_DEPS to the source-built Win32 dependency directory.");
+			string IncludeManifest = Path.Combine(Deps, "includes.txt");
+			string LibraryManifest = Path.Combine(Deps, "libraries.txt");
+			if (!File.Exists(IncludeManifest) || !File.Exists(LibraryManifest))
+				throw new BuildException("Win32 editor dependencies are not configured in {0}.", Deps);
+
+			foreach (string Include in File.ReadAllLines(IncludeManifest))
+			{
+				if (Include.Length == 0)
+					continue;
+				if (!Path.IsPathRooted(Include) || !Directory.Exists(Include))
+					throw new BuildException("Missing Win32 editor include directory listed in {0}: {1}", IncludeManifest, Include);
+				Environment.IncludePaths.Add(Include);
+			}
+			foreach (string Library in File.ReadAllLines(LibraryManifest))
+			{
+				if (Library.Length == 0)
+					continue;
+				FileItem LibraryFile = Path.IsPathRooted(Library) ? FileItem.GetExistingItemByPath(Library) : null;
+				if (LibraryFile == null)
+					throw new BuildException("Missing Win32 editor dependency listed in {0}: {1}", LibraryManifest, Library);
+				Link.AdditionalLibraries.Add(LibraryFile.AbsolutePath);
+				Link.PrerequisiteFiles.Add(LibraryFile);
+			}
+			Link.PrerequisiteFiles.Add(FileItem.GetItemByPath(LibraryManifest));
+
+			string RuntimeManifest = Path.Combine(Deps, "dlls.txt");
+			if (!File.Exists(RuntimeManifest))
+				throw new BuildException("Win32 editor runtime dependencies are not configured in {0}.", Deps);
+			foreach (string Runtime in File.ReadAllLines(RuntimeManifest))
+			{
+				if (Runtime.Length == 0)
+					continue;
+				FileItem RuntimeFile = Path.IsPathRooted(Runtime) ? FileItem.GetExistingItemByPath(Runtime) : null;
+				if (RuntimeFile == null)
+					throw new BuildException("Missing Win32 editor runtime dependency listed in {0}: {1}", RuntimeManifest, Runtime);
+				Link.RuntimeDependencies.Add(RuntimeFile);
+			}
+		}
 
         /** Returns the xex.xml file for the given game */
 		public FileItem GetXEXConfigFile()

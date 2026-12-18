@@ -310,7 +310,7 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 		ErrorLevel = EngineInit( GIsEditor ? TEXT("PC\\EdSplash.bmp") : TEXT("PC\\Splash.bmp") );
 #endif
 
-		while( !GIsRequestingExit )
+		while( ErrorLevel == 0 && !GIsRequestingExit )
 		{
 			EngineTick();
 		}

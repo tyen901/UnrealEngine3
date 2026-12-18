@@ -5553,13 +5553,15 @@ WxMBInterpEdTrackMenu::WxMBInterpEdTrackMenu(WxInterpEd* InterpEd)
 	// These menu commands are only accessible if only one track is selected.
 	if( bOnlyOneTrackSelected )
 	{
+#if WITH_FBX
 		if( Track->IsA(UInterpTrackAnimControl::StaticClass()) )
 		{
 			AppendSeparator();
-
 			Append (IDM_INTERP_TRACK_ExportAnimTrackFBX, *LocalizeUnrealEd("ExportAnimTrack"), TEXT( "" ));
 		}
-		else if( Track->IsA(UInterpTrackMove::StaticClass()) )
+		else
+#endif
+		if( Track->IsA(UInterpTrackMove::StaticClass()) )
 		{
 			UInterpTrackMove* MoveTrack = CastChecked<UInterpTrackMove>(Track);
 

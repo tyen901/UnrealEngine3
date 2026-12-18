@@ -4,6 +4,7 @@
 =============================================================================*/
 
 #include "D3D9DrvPrivate.h"
+#include "D3D9ShaderBytecode.h"
 
 #if !UE3_LEAN_AND_MEAN
 
@@ -361,17 +362,6 @@ static HRESULT D3D9SafeGetConstantDesc(
 		return -1;
 	}
 }
-
-/** Information about a constant passed back from the worker application. */
-struct FD3D9ConstantDesc
-{
-	enum { MaxNameLength = 256 };
-
-	char Name[MaxNameLength];
-	UBOOL bIsSampler;
-	UINT RegisterIndex;
-	UINT RegisterCount;
-};
 
 /** Compiles a D3D9 shader through D3DXCompileShader */
 // Not static as currently OpenGL RHI also uses this function

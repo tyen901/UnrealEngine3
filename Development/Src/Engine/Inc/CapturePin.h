@@ -10,7 +10,12 @@
 #pragma warning(disable : 4263) // 'function' : member function does not override any base class virtual member function
 #pragma warning(disable : 4264) // 'virtual_function' : no override available for virtual member function from base 
 #pragma pack(push,8)
+// Core.h defines TEXT(s) as L##s, which leaves TEXT(__FILE__) unexpanded in the DirectShow debug macros.
+#pragma push_macro("TEXT")
+#undef TEXT
+#define TEXT(s) __TEXT(s)
 #include <streams.h>
+#pragma pop_macro("TEXT")
 #pragma pack(pop)
 #pragma warning(default : 4263) // 'function' : member function does not override any base class virtual member function
 #pragma warning(default : 4264) // 'virtual_function' : no override available for virtual member function from base

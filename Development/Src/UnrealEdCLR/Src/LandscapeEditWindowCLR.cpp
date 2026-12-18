@@ -71,7 +71,7 @@ ref class MLandscapeTargetListWrapper : public INotifyPropertyChanged
 	FLandscapeTargetListInfo& targetinfo;
 	BitmapSource^ bitmap;
 public:
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MLandscapeTargetListWrapper( INT InIndex, FLandscapeTargetListInfo& InTargetInfo )
 	:	index(InIndex)
@@ -179,7 +179,7 @@ ref class MLandscapeListWrapper : public INotifyPropertyChanged
 	FLandscapeListInfo& landscapeinfo;
 public:
 	//virtual event NotifyCollectionChangedEventHandler^ CollectionChanged;
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MLandscapeListWrapper( INT InIndex, FLandscapeListInfo& InInfo )
 		:	index(InIndex)
@@ -211,7 +211,7 @@ public:
 	{
 	}
 
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	ALandscapeGizmoActor* GetGizmo() { return gizmo.Gizmo; }
 	property int Index { int get() { return index; } }
@@ -241,7 +241,7 @@ public:
 	{
 	}
 
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	property int Index { int get() { return index; } }
 };
@@ -262,7 +262,7 @@ public:
 	{
 	}
 
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	property int Index { int get() { return index; } }
 	
@@ -2497,7 +2497,7 @@ protected:
 public:
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertyChanged::PropertyChanged */
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 
 	/** Refresh all properties */

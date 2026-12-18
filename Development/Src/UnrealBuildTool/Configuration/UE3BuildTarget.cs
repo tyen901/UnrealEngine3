@@ -188,6 +188,11 @@ namespace UnrealBuildTool
 			return AllProjects;
 		}
 
+		bool IsWin32ExampleGame
+		{
+			get { return Game is UE3BuildExampleGame && Platform == UnrealTargetPlatform.Win32; }
+		}
+
 		public List<FileItem> Build()
 		{
 			// Validate UE3 configuration - needs to happen before setting any environment mojo and after argument parsing.
@@ -644,7 +649,8 @@ namespace UnrealBuildTool
 			}
 
 			// Compile and link with PhysX.
-			SetUpPhysXEnvironment();
+			if (!IsWin32ExampleGame)
+				SetUpPhysXEnvironment();
 
 			// Get any game specific global environment settings
 			Game.GetGameSpecificGlobalEnvironment(GlobalCPPEnvironment, Platform);
@@ -757,7 +763,7 @@ namespace UnrealBuildTool
 			}
 
 			//Check to see if the APEX build flags have been overridden
-			if (UE3BuildConfiguration.bOverrideAPEXBuild)
+			if (!IsWin32ExampleGame && UE3BuildConfiguration.bOverrideAPEXBuild)
 			{
 				if (UE3BuildConfiguration.bUseAPEX)
 				{

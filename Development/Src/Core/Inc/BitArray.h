@@ -36,6 +36,10 @@ public:
 	{
 		 return (Data & Mask) != 0;
 	}
+	FORCEINLINE void operator=(const FBitReference& Other)
+	{
+		*this = static_cast<UBOOL>(Other);
+	}
 	FORCEINLINE void operator=(const UBOOL NewValue)
 	{
 		if(NewValue)

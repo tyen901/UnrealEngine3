@@ -75,7 +75,7 @@ protected:
 	void QuerySelectedTaskNumbers( TArray< UINT >& OutSelectedTaskNumbers, UBOOL bOnlyOpenTasks );
 
 	/** Static: Wx callback to sort task list items */
-	static int wxCALLBACK TaskListItemSortCallback( UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData );
+	static int wxCALLBACK TaskListItemSortCallback( long InItem1, long InItem2, long InSortData );
 
 	/** Handler for EVT_SIZE events. */
 	void OnSize( wxSizeEvent& In );

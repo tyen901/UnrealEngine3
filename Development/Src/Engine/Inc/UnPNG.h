@@ -7,13 +7,9 @@
 	FPNGHelper definition.
 ------------------------------------------------------------------------------*/
 
-// don't include this on consoles or in gcc
-#if !CONSOLE && defined(_MSC_VER)
+#if _WINDOWS && !CONSOLE
 
-#pragma pack (push,8)
-#include "..\..\..\External\libpng\png.h"
-#include "..\..\..\External\zlib\inc\zlib.h"
-#pragma pack (pop)
+struct png_struct_def;
 
 /**
  * Given a BYTE* to some PNG data (probably read from disk), decompresses the PNG
@@ -52,11 +48,11 @@ public:
 		
 private:
 
-	static void user_read_data( png_structp png_ptr, png_bytep data, png_size_t length );
-	static void user_flush_data( png_structp png_ptr );
+	static void user_read_data( png_struct_def* png_ptr, BYTE* data, size_t length );
+	static void user_flush_data( png_struct_def* png_ptr );
 
-	static void user_error_fn( png_structp png_ptr, png_const_charp error_msg );
-	static void user_warning_fn( png_structp png_ptr, png_const_charp warning_msg );
+	static void user_error_fn( png_struct_def* png_ptr, const char* error_msg );
+	static void user_warning_fn( png_struct_def* png_ptr, const char* warning_msg );
 
 	INT ReadOffset;
 	UINT PNGDataSize;
@@ -84,12 +80,12 @@ protected:
 	void Uncompress();
 	void Compress();
 
-	static void user_read_data( png_structp png_ptr, png_bytep data, png_size_t length );
-	static void user_write_data( png_structp png_ptr, png_bytep data, png_size_t length );
-	static void user_flush_data( png_structp png_ptr );
+	static void user_read_data( png_struct_def* png_ptr, BYTE* data, size_t length );
+	static void user_write_data( png_struct_def* png_ptr, BYTE* data, size_t length );
+	static void user_flush_data( png_struct_def* png_ptr );
 
-	static void user_error_fn( png_structp png_ptr, png_const_charp error_msg );
-	static void user_warning_fn( png_structp png_ptr, png_const_charp warning_msg );
+	static void user_error_fn( png_struct_def* png_ptr, const char* error_msg );
+	static void user_warning_fn( png_struct_def* png_ptr, const char* warning_msg );
 
 	// Variables.
 	TArray<BYTE>	RawData;
@@ -102,5 +98,5 @@ protected:
 					PNGHeaderHeight;
 };
 
-#endif // !CONSOLE && defined(_MSC_VER)
+#endif
 
