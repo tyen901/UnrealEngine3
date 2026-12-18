@@ -1988,6 +1988,15 @@ template<typename T> void* operator new( size_t Size, TIndirectArray<T>& Array )
 	return &Array(Index);
 }
 
+#if defined(__cpp_aligned_new)
+template<typename T> void* operator new( size_t Size, std::align_val_t Alignment, TIndirectArray<T>& Array )
+{
+	check(Size == sizeof(T));
+	const INT Index = Array.AddRawItem(static_cast<T*>(::operator new(Size, Alignment)));
+	return &Array(Index);
+}
+#endif
+
 /*-----------------------------------------------------------------------------
 	Transactional array.
 -----------------------------------------------------------------------------*/
