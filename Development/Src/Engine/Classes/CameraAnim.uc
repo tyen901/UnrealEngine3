@@ -45,7 +45,7 @@ public:
 defaultproperties
 {
 	AnimLength=3.f
-	BaseFOV=95
+	BaseFOV=90
 
 	BasePPSettingsAlpha=1.f
 

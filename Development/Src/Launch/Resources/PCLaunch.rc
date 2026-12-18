@@ -7,7 +7,7 @@
 //
 // Generated from the TEXTINCLUDE 2 resource.
 //
-#include "afxres.h"
+#include <winres.h>
 #include "Version.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -29,7 +29,7 @@
 #define EXOGAME 3
 #define FORTRESSGAME 4
 #define SWORDGAME 5
-#define DUKEGAME 6
+
 
 /////////////////////////////////////////////////////////////////////////////
 // English (U.S.) resources
@@ -109,7 +109,7 @@ END
 
 2 TEXTINCLUDE 
 BEGIN
-    "#include ""afxres.h""\r\n"
+    "#include <winres.h>\r\n"
     "\0"
 END
 
@@ -135,19 +135,6 @@ END
 	#define INTERNALNAME	"GearGame"
 	#define ORIGINALNAME	"GearGame.exe"
 #endif // DEDICATED_SERVER
-
-#elif GAMENAME==DUKEGAME
-#if DEDICATED_SERVER
-	#define PRODUCTNAME		"Duke Nukem Forever Dedicated Server"
-	#define FILEDESC		"Duke Nukem Forever Dedicated Server"
-	#define INTERNALNAME	"DukeGameServer"
-	#define ORIGINALNAME	"DukeGameServer.exe"
-#else
-	#define PRODUCTNAME		"Duke Nukem Forever"
-	#define FILEDESC		"Duke Nukem Forever"
-	#define INTERNALNAME	"DukeGame"
-	#define ORIGINALNAME	"DukeGame.exe"
-#endif // DEDICATED_SERVER 
 
 #elif GAMENAME==FORTRESSGAME
 #if DEDICATED_SERVER
@@ -263,9 +250,9 @@ IDICON_UTGame           ICON                    "Envy.ico"
 IDICON_UTEditor         ICON                    "EnvyEditor.ico"
 IDICON_UDKGame          ICON                    "UDK.ico"
 IDICON_UDKEditor        ICON                    "UDK.ico"
-#elif GAMENAME==DUKEGAME
-IDICON_DemoGame         ICON                    "DukeForever.ico"
-IDICON_DemoEditor       ICON                    "DukeForever.ico"
+#elif GAMENAME==EXAMPLEGAME
+IDICON_DemoGame         ICON                    "Demogame.ico"
+IDICON_DemoEditor       ICON                    "DemoEditor.ico"
 #elif GAMENAME==EXOGAME
 IDICON_DemoGame         ICON                    "Demogame.ico"
 IDICON_DemoEditor       ICON                    "DemoEditor.ico"
@@ -335,7 +322,7 @@ IDCUR_CUSTOM6			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM7			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM8			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM9			CURSOR                  "arrow.cur"
-#elif GAMENAME==DUKEGAME
+#elif GAMENAME==EXAMPLEGAME
 IDCUR_CUSTOM1			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM2			CURSOR                  "arrow.cur"
 IDCUR_CUSTOM3			CURSOR                  "arrow.cur"
@@ -382,8 +369,8 @@ IDCUR_CUSTOM9			CURSOR                  "arrow.cur"
 		ID_SPAFILE RT_RCDATA "..\\..\\GearGame\\Live\\Rift.spa"
 	#elif GAMENAME==UTGAME
 		ID_SPAFILE RT_RCDATA "..\\..\\UTGame\\Live\\UT3.spa"
-	#elif GAMENAME==DUKEGAME
-		ID_SPAFILE RT_RCDATA "..\\..\\DukeGame\\Live\\ExampleGame.spa"
+	#elif GAMENAME==EXAMPLEGAME
+		ID_SPAFILE RT_RCDATA "..\\..\\ExampleGame\\Live\\ExampleGame.spa"
 	#elif GAMENAME==EXOGAME
 		ID_SPAFILE RT_RCDATA "..\\..\\ExoGame\\Live\\ExoGame.spa"
 	#else
@@ -400,8 +387,8 @@ IDCUR_CUSTOM9			CURSOR                  "arrow.cur"
 	ID_HASHFILE RCDATA "..\\..\\..\\..\\FortressGame\\Build\\Hashes.sha"
 #elif GAMENAME==UTGAME
 	ID_HASHFILE RCDATA "..\\..\\..\\..\\UDKGame\\Build\\Hashes.sha"
-#elif GAMENAME==DukeGame
-	ID_HASHFILE RCDATA "..\\..\\..\\..\\DukeGame\\Build\\Hashes.sha"
+#elif GAMENAME==EXAMPLEGAME
+	ID_HASHFILE RCDATA "..\\..\\..\\..\\ExampleGame\\Build\\Hashes.sha"
 #elif GAMENAME==EXOGAME
 	ID_HASHFILE RCDATA "..\\..\\..\\..\\ExoGame\\Build\\Hashes.sha"
 #elif GAMENAME==SWORDGAME

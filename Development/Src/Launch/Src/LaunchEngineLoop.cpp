@@ -130,9 +130,9 @@ extern void AutoInitializeRegistrantsFortressEditor( INT& Lookup );
 extern void AutoInitializeRegistrantsUDKBase( INT& Lookup );
 extern void AutoInitializeRegistrantsUTEditor( INT& Lookup );
 
-#elif GAMENAME == DUKEGAME
-extern void AutoInitializeRegistrantsDukeGame( INT& Lookup );
-extern void AutoInitializeRegistrantsDukeEditor( INT& Lookup );
+#elif GAMENAME == EXAMPLEGAME
+extern void AutoInitializeRegistrantsExampleGame( INT& Lookup );
+extern void AutoInitializeRegistrantsExampleEditor( INT& Lookup );
 
 #elif GAMENAME == EXOGAME
 extern void AutoInitializeRegistrantsExoGame( INT& Lookup );
@@ -184,9 +184,9 @@ extern void AutoGenerateNamesFortressEditor();
 extern void AutoGenerateNamesUDKBase();
 extern void AutoGenerateNamesUTEditor();
 
-#elif GAMENAME == DUKEGAME
-extern void AutoGenerateNamesDukeGame();
-extern void AutoGenerateNamesDukeEditor();
+#elif GAMENAME == EXAMPLEGAME
+extern void AutoGenerateNamesExampleGame();
+extern void AutoGenerateNamesExampleEditor();
 
 #elif GAMENAME == EXOGAME
 extern void AutoGenerateNamesExoGame();
@@ -450,7 +450,7 @@ INT			GEditorIcon	= IDICON_FortressGameEditor;
 #elif GAMENAME == UTGAME
 INT			GGameIcon	= IDICON_UTGame;
 INT			GEditorIcon	= IDICON_UTEditor;
-#elif GAMENAME == DUKEGAME
+#elif GAMENAME == EXAMPLEGAME
 INT			GGameIcon	= IDICON_DemoGame;
 INT			GEditorIcon	= IDICON_DemoEditor;
 #elif GAMENAME == EXOGAME
@@ -619,7 +619,7 @@ const TCHAR* appGetGameSpyGameName(void)
 #else
 	return NULL;
 #endif
-#elif GAMENAME == DUKEGAME || GAMENAME == SWORDGAME
+#elif GAMENAME == EXAMPLEGAME || GAMENAME == SWORDGAME
 	static TCHAR GSGameName[7];
 	GSGameName[0] = TEXT('g');
 	GSGameName[1] = TEXT('m');
@@ -677,7 +677,7 @@ debugf(TEXT("appGetGameSpySecretKey> returning %s"), GSSecretKey);
 #else
 	return NULL;
 #endif
-#elif GAMENAME == DUKEGAME || GAMENAME == SWORDGAME
+#elif GAMENAME == EXAMPLEGAME || GAMENAME == SWORDGAME
 	return NULL;
 #elif GAMENAME == EXOGAME
 	return NULL;
@@ -694,8 +694,8 @@ debugf(TEXT("appGetGameSpySecretKey> returning %s"), GSSecretKey);
 void appSetGameName()
 {
 	// Initialize game name
-#if   GAMENAME == DUKEGAME
-	appStrcpy(GGameName, TEXT("Duke"));
+#if   GAMENAME == EXAMPLEGAME
+	appStrcpy(GGameName, TEXT("Example"));
 #elif GAMENAME == GEARGAME
 	appStrcpy(GGameName, TEXT("Gear"));
 #elif GAMENAME == UTGAME
@@ -1362,9 +1362,9 @@ void CheckNativeClassSizes()
 	AutoCheckNativeClassSizesUTEditor( Mismatch );
 #endif
 
-#elif GAMENAME == DUKEGAME
-	extern void AutoCheckNativeClassSizesDukeGame( UBOOL& Mismatch );
-	AutoCheckNativeClassSizesDukeGame( Mismatch );
+#elif GAMENAME == EXAMPLEGAME
+	extern void AutoCheckNativeClassSizesExampleGame( UBOOL& Mismatch );
+	AutoCheckNativeClassSizesExampleGame( Mismatch );
 
 #if !CONSOLE && !PLATFORM_MACOSX
 	extern void AutoCheckNativeClassSizesExampleEditor( UBOOL& Mismatch );
@@ -4271,10 +4271,10 @@ void InitializeRegistrantsAndRegisterNames()
 	AutoInitializeRegistrantsUTEditor( Lookup );
 #endif
 
-#elif GAMENAME == DUKEGAME
-	AutoInitializeRegistrantsDukeGame( Lookup );
+#elif GAMENAME == EXAMPLEGAME
+	AutoInitializeRegistrantsExampleGame( Lookup );
 #if _WINDOWS && WITH_EDITOR
-	AutoInitializeRegistrantsDukeEditor( Lookup );
+	AutoInitializeRegistrantsExampleEditor( Lookup );
 #endif
 
 #elif GAMENAME == EXOGAME
@@ -4341,10 +4341,10 @@ void InitializeRegistrantsAndRegisterNames()
 		AutoGenerateNamesUTEditor();
 	#endif
 
-#elif GAMENAME == DUKEGAME
-	AutoGenerateNamesDukeGame();
+#elif GAMENAME == EXAMPLEGAME
+	AutoGenerateNamesExampleGame();
 	#if _WINDOWS && WITH_EDITOR
-		AutoGenerateNamesDukeEditor();
+		AutoGenerateNamesExampleEditor();
 	#endif
 
 #elif GAMENAME == EXOGAME

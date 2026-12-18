@@ -1450,14 +1450,32 @@ void WxEditorFrame::Create()
  * Returns the localized caption for this frame window. It looks in the
  * editor's INI file to determine which localization file to use
  */
-FString WxEditorFrame::GetLocalizedCaption(FString levelName)
+FString WxEditorFrame::GetLocalizedCaption()
 {
-	if(levelName == TEXT(""))
+#if _WIN64
+	const FString PlatformBitsString( TEXT( "64" ) );
+#else
+	const FString PlatformBitsString( TEXT( "32" ) );
+#endif
+
+	FString RHIName = ShaderPlatformToText( GRHIShaderPlatform, TRUE, TRUE );
+
+#if UDK
+	const FString AppName = FString::Printf( LocalizeSecure( LocalizeUnrealEd( "UDKTitle_RHI_F" ), *PlatformBitsString, *RHIName ) );
+#else
+	FString GameName = GConfig->GetStr(TEXT("URL"), TEXT("GameName"), GEngineIni);
+
+	const FString AppName = FString::Printf( LocalizeSecure( LocalizeUnrealEd( "UnrealEdTitle_RHI_F" ), *GameName, *PlatformBitsString, *RHIName ) );
+#endif
+
+	// In case there isn't any localization for this window, use the default
+	FString CaptionString = AppName;
+	if (CaptionString.Len() == 0)
 	{
-		return FString::Printf(TEXT("Duke's Enormous Tool 2004"));
+		CaptionString = TEXT("UnrealEd");
 	}
 
-	return FString::Printf(TEXT("Duke's Enormous Tool 2004: %s"), *levelName);
+	return CaptionString;
 }
 
 WxEditorFrame::~WxEditorFrame()
@@ -1768,15 +1786,9 @@ void WxEditorFrame::SetFileSystemNotifications(const UBOOL bTextureListenOnOff, 
  */
 void WxEditorFrame::RefreshCaption(const FFilename* LevelFilename)
 {
-	FString BaseCaption;
-	
-	if(LevelFilename->Len() > 0)
-		BaseCaption = GetLocalizedCaption(*LevelFilename);
-	else
-		BaseCaption = GetLocalizedCaption(TEXT("Untitled"));
-
-	//const FString CaptionWithLevel = *FString::Printf( LocalizeSecure(LocalizeUnrealEd("UnrealEdCaption_F"), (LevelFilename->Len()?*LevelFilename->GetBaseFilename():*LocalizeUnrealEd("Untitled")), *BaseCaption) );
-	SetTitle( *BaseCaption );
+	const FString BaseCaption = GetLocalizedCaption();
+	const FString CaptionWithLevel = *FString::Printf( LocalizeSecure(LocalizeUnrealEd("UnrealEdCaption_F"), (LevelFilename->Len()?*LevelFilename->GetBaseFilename():*LocalizeUnrealEd("Untitled")), *BaseCaption) );
+	SetTitle( *CaptionWithLevel );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

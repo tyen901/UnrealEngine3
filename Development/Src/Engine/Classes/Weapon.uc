@@ -554,7 +554,7 @@ simulated function AnimNodeSequence GetWeaponAnimNodeSeq()
  * @param	Anim Sequence to play on weapon skeletal mesh
  * @param	desired duration, in seconds, animation should be played
  */
-event PlayWeaponAnimation( Name Sequence, float fDesiredDuration, optional bool bLoop, optional SkeletalMeshComponent SkelMesh)
+simulated function PlayWeaponAnimation( Name Sequence, float fDesiredDuration, optional bool bLoop, optional SkeletalMeshComponent SkelMesh)
 {
 	local AnimNodeSequence WeapNode;
 	local AnimTree Tree;
@@ -604,7 +604,7 @@ event PlayWeaponAnimation( Name Sequence, float fDesiredDuration, optional bool 
  * Network: Local Player and clients
  *
  */
-event StopWeaponAnimation()
+simulated function StopWeaponAnimation()
 {
 	local AnimNodeSequence AnimSeq;
 
