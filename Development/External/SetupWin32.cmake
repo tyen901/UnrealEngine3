@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.25)
+if(NOT DEFINED UE3_DEPENDENCIES_DIR)
+    message(FATAL_ERROR "Set UE3_DEPENDENCIES_DIR before preparing Win32 dependencies.")
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/PinnedSources.cmake")
+
+function(ue3_download_pinned url archive sha256)
+    if(EXISTS "${archive}")
+        file(SHA256 "${archive}" archive_hash)
+        if(archive_hash STREQUAL sha256)
+            return()
+        endif()
+    endif()
+    get_filename_component(directory "${archive}" DIRECTORY)
+    file(MAKE_DIRECTORY "${directory}")
+    get_filename_component(name "${archive}" NAME)
+    message(STATUS "Downloading ${name}")
+    file(DOWNLOAD "${url}" "${archive}.part"
+        EXPECTED_HASH "SHA256=${sha256}" TLS_VERIFY ON INACTIVITY_TIMEOUT 30 TIMEOUT 180)
+    file(RENAME "${archive}.part" "${archive}")
+endfunction()
+
+function(ue3_cache_source name archive url sha256)
+    ue3_download_pinned("${url}" "${UE3_DEPENDENCIES_DIR}/source/${archive}" "${sha256}")
+endfunction()
+
+ue3_for_each_source_pin(ue3_cache_source)

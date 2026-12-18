@@ -1,6 +1,8 @@
 
 #include "NvTriStripObjects.h"
-#include "NvTriStrip.h"
+#include "../Inc/NvTriStrip.h"
+#include <cassert>
+#include <cstring>
 
 ////////////////////////////////////////////////////////////////////////////////////////
 //private data
@@ -76,13 +78,13 @@ void SetMinStripSize(const unsigned int _minStripSize)
 //
 // Be sure to call delete[] on the returned primGroups to avoid leaking mem
 //
-void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numIndices,
-					PrimitiveGroup** primGroups, unsigned short* numGroups)
+void GenerateStrips(const unsigned int* in_indices, const unsigned int in_numIndices,
+					PrimitiveGroup** primGroups, unsigned int* numGroups)
 {
 	//put data in format that the stripifier likes
-	WordVec tempIndices;
+	IndexVec tempIndices;
 	tempIndices.resize(in_numIndices);
-	unsigned short maxIndex = 0;
+	unsigned int maxIndex = 0;
 	for(int i = 0; i < in_numIndices; i++)
 	{
 		tempIndices[i] = in_indices[i];
@@ -120,11 +122,11 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 
 		primGroupArray[0].type       = PT_LIST;
 		primGroupArray[0].numIndices = numIndices;
-		primGroupArray[0].indices    = new unsigned short[numIndices];
+		primGroupArray[0].indices    = new unsigned int[numIndices];
 
 		//do strips
 		unsigned int indexCtr = 0;
-		for(i = 0; i < tempStrips.size(); i++)
+		for(unsigned int i = 0; i < tempStrips.size(); i++)
 		{
 			for(int j = 0; j < tempStrips[i]->m_faces.size(); j++)
 			{
@@ -144,7 +146,7 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 		}
 
 		//do lists
-		for(i = 0; i < tempFaces.size(); i++)
+		for(unsigned int i = 0; i < tempFaces.size(); i++)
 		{
 			primGroupArray[0].indices[indexCtr++] = tempFaces[i]->m_v0;
 			primGroupArray[0].indices[indexCtr++] = tempFaces[i]->m_v1;
@@ -175,7 +177,8 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 			if(!bStitchStrips)
 			{
 				//if we've got multiple strips, we need to figure out the correct length
-				for(int i = startingLoc; i < stripIndices.size(); i++)
+				int i = startingLoc;
+				for(; i < stripIndices.size(); i++)
 				{
 					if(stripIndices[i] == -1)
 						break;
@@ -187,7 +190,7 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 				stripLength = stripIndices.size();
 			
 			primGroupArray[stripCtr].type       = PT_STRIP;
-			primGroupArray[stripCtr].indices    = new unsigned short[stripLength];
+			primGroupArray[stripCtr].indices    = new unsigned int[stripLength];
 			primGroupArray[stripCtr].numIndices = stripLength;
 			
 			int indexCtr = 0;
@@ -204,7 +207,7 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 		{
 			int faceGroupLoc = (*numGroups) - 1;    //the face group is the last one
 			primGroupArray[faceGroupLoc].type       = PT_LIST;
-			primGroupArray[faceGroupLoc].indices    = new unsigned short[tempFaces.size() * 3];
+			primGroupArray[faceGroupLoc].indices    = new unsigned int[tempFaces.size() * 3];
 			primGroupArray[faceGroupLoc].numIndices = tempFaces.size() * 3;
 			int indexCtr = 0;
 			for(int i = 0; i < tempFaces.size(); i++)
@@ -219,7 +222,7 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 	//clean up everything
 
 	//delete strips
-	for(i = 0; i < tempStrips.size(); i++)
+	for(unsigned int i = 0; i < tempStrips.size(); i++)
 	{
 		for(int j = 0; j < tempStrips[i]->m_faces.size(); j++)
 		{
@@ -231,7 +234,7 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 	}
 
 	//delete faces
-	for(i = 0; i < tempFaces.size(); i++)
+	for(unsigned int i = 0; i < tempFaces.size(); i++)
 	{
 		delete tempFaces[i];
 		tempFaces[i] = NULL;
@@ -253,15 +256,15 @@ void GenerateStrips(const unsigned short* in_indices, const unsigned int in_numI
 // Note that, according to the remapping handed back to you, you must reorder your 
 //  vertex buffer.
 //
-void RemapIndices(const PrimitiveGroup* in_primGroups, const unsigned short numGroups,
-				  const unsigned short numVerts, PrimitiveGroup** remappedGroups)
+void RemapIndices(const PrimitiveGroup* in_primGroups, const unsigned int numGroups,
+				  const unsigned int numVerts, PrimitiveGroup** remappedGroups)
 {
 	(*remappedGroups) = new PrimitiveGroup[numGroups];
 
 	//caches oldIndex --> newIndex conversion
 	int *indexCache;
 	indexCache = new int[numVerts];
-	memset(indexCache, -1, sizeof(int)*numVerts);
+	std::memset(indexCache, -1, sizeof(int)*numVerts);
 	
 	//loop over primitive groups
 	unsigned int indexCtr = 0;
@@ -272,7 +275,7 @@ void RemapIndices(const PrimitiveGroup* in_primGroups, const unsigned short numG
 		//init remapped group
 		(*remappedGroups)[i].type       = in_primGroups[i].type;
 		(*remappedGroups)[i].numIndices = numIndices;
-		(*remappedGroups)[i].indices    = new unsigned short[numIndices];
+		(*remappedGroups)[i].indices    = new unsigned int[numIndices];
 
 		for(int j = 0; j < numIndices; j++)
 		{

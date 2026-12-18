@@ -189,10 +189,16 @@ void FastClusterFit::Compress3( void* block )
 				b1 = c1;
 			}
 			
-			x1 += m_unweighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_unweighted[c0+c1];
+			}
 		}
 		
-		x0 += m_unweighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_unweighted[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -310,13 +316,22 @@ void FastClusterFit::Compress4( void* block )
 					b2 = c2;
 				}
 				
-				x2 += m_unweighted[c0+c1+c2];
+				if (c0+c1+c2 < 16)
+				{
+					x2 += m_unweighted[c0+c1+c2];
+				}
 			}
 			
-			x1 += m_unweighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_unweighted[c0+c1];
+			}
 		}
 		
-		x0 += m_unweighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_unweighted[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -428,10 +443,16 @@ void FastClusterFit::Compress3( void* block )
 				b1 = c1;
 			}
 			
-			x1 += m_unweighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_unweighted[c0+c1];
+			}
 		}
 		
-		x0 += m_unweighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_unweighted[c0];
+		}
 	}
 
 	// save the block if necessary
@@ -541,13 +562,22 @@ void FastClusterFit::Compress4( void* block )
 					b2 = c2;
 				}
 				
-				x2 += m_unweighted[c0+c1+c2];
+				if (c0+c1+c2 < 16)
+				{
+					x2 += m_unweighted[c0+c1+c2];
+				}
 			}
 			
-			x1 += m_unweighted[c0+c1];
+			if (c0+c1 < 16)
+			{
+				x1 += m_unweighted[c0+c1];
+			}
 		}
 		
-		x0 += m_unweighted[c0];
+		if (c0 < 16)
+		{
+			x0 += m_unweighted[c0];
+		}
 	}
 
 	// save the block if necessary

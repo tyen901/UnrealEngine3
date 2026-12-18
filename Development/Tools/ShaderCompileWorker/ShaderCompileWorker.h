@@ -14,9 +14,11 @@
 #include <assert.h>
 #include <string>
 #include <vector>
-using namespace std;
+using std::string;
+using std::vector;
+using std::wstring;
 #define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
+#include <windows.h>
 #include <mmsystem.h>
 
 typedef unsigned __int8		BYTE;		// 8-bit  unsigned.
@@ -46,12 +48,12 @@ extern bool WriteFileW(const wstring& FilePath, const void* Contents, size_t Siz
 extern bool WriteFileA(const string& FilePath, const string& Contents, errno_t* CRTErrorCode = NULL);
 
 /** Custom asserts */
-extern void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const TCHAR* FunctionName);
-#define ERRORF(x) Error(x, __FILEW__, __LINE__, __FUNCTIONW__)
+extern void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const char* FunctionName);
+#define ERRORF(x) Error(x, TEXT(__FILE__), __LINE__, __func__)
 
-extern void Check(bool Expression, const TCHAR* ExpressionString, const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const TCHAR* FunctionName);
-#define CHECKF(exp,msg) Check(exp,L#exp, msg, __FILEW__, __LINE__, __FUNCTIONW__)
-#define VERIFYF(exp,msg) Check(exp,L#exp, msg, __FILEW__, __LINE__, __FUNCTIONW__)
+extern void Check(bool Expression, const TCHAR* ExpressionString, const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const char* FunctionName);
+#define CHECKF(exp,msg) Check(exp,TEXT(#exp), msg, TEXT(__FILE__), __LINE__, __func__)
+#define VERIFYF(exp,msg) Check(exp,TEXT(#exp), msg, TEXT(__FILE__), __LINE__, __func__)
 
 extern void Log(const TCHAR* LogString);
 

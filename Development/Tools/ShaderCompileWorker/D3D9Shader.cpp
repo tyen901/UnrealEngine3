@@ -3,22 +3,22 @@
  */
 
 #include "ShaderCompileWorker.h"
-#include <d3d9.h>
-#include <d3dx9.h>
+#include "D3D9ShaderBytecode.h"
+#include <d3dcompiler.h>
+#include <d3dx9shader.h>
 
 const BYTE D3D9ShaderCompileWorkerInputVersion = 0;
 const BYTE D3D9ShaderCompileWorkerOutputVersion = 1;
-const UINT REQUIRED_D3DX9_SDK_VERSION = 43;
 
 /**
- * An implementation of the D3DX include interface
+ * A worker include resolver for HLSL
  */
-class FD3D9IncludeEnvironment : public ID3DXInclude
+class FD3D9IncludeEnvironment : public ID3DInclude
 {
 public:
 	vector<FInclude> Includes;
 
-	STDMETHOD(Open)(D3DXINCLUDE_TYPE Type,LPCSTR Name,LPCVOID ParentData,LPCVOID* Data,UINT* Bytes)
+	STDMETHOD(Open)(D3D_INCLUDE_TYPE Type,LPCSTR Name,LPCVOID ParentData,LPCVOID* Data,UINT* Bytes)
 	{
 		bool bFoundInclude = false;
 		for (UINT IncludeIndex = 0; IncludeIndex < Includes.size(); IncludeIndex++)
@@ -27,7 +27,7 @@ public:
 			{
 				bFoundInclude = true;
 				const UINT DataLength = ( UINT )Includes[IncludeIndex].IncludeFile.size();
-				CHAR* OutData = new CHAR[DataLength];
+				BYTE* OutData = new BYTE[DataLength];
 				memcpy(OutData, Includes[IncludeIndex].IncludeFile.c_str(), DataLength);
 				*Data = OutData;
 				*Bytes = DataLength;
@@ -47,12 +47,12 @@ public:
 			}
 		}
 
-		return bFoundInclude ? S_OK : S_FALSE;
+		return bFoundInclude ? S_OK : HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
 	}
 
 	STDMETHOD(Close)(LPCVOID Data)
 	{
-		delete [] Data;
+		delete [] static_cast<const BYTE*>(Data);
 		return S_OK;
 	}
 
@@ -67,124 +67,49 @@ private:
 	string IncludePath;
 };
 
-/**
- * This wraps D3DXCompileShader in a __try __except block to catch occasional crashes in the function.
- */
-static HRESULT D3D9SafeCompileShader(
-	LPCSTR pSrcData,
-	UINT srcDataLen,
-	D3DXMACRO* Macros,
-	LPD3DXINCLUDE pInclude,
-	LPCSTR pFunctionName,
-	LPCSTR pProfile,
-	DWORD Flags,
-	LPD3DXBUFFER* ppShader,
-	LPD3DXBUFFER* ppErrorMsgs
-	)
+static HRESULT ReflectShaderConstants(ID3DBlob& ByteCode, vector<FD3D9ConstantDesc>& Constants)
 {
-	__try
+	ID3DXConstantTable* Table = NULL;
+	HRESULT Result = D3DXGetShaderConstantTableEx(static_cast<const DWORD*>(ByteCode.GetBufferPointer()),
+		D3DXCONSTTABLE_LARGEADDRESSAWARE, &Table);
+	if (FAILED(Result))
+		return Result;
+
+	D3DXCONSTANTTABLE_DESC TableDesc;
+	Result = Table->GetDesc(&TableDesc);
+	if (SUCCEEDED(Result))
 	{
-		return D3DXCompileShader(
-			pSrcData,
-			srcDataLen,			
-			Macros,
-			pInclude,
-			pFunctionName,
-			pProfile,
-			Flags,
-			ppShader,
-			ppErrorMsgs,
-			NULL
-			);
-	}
-	__except(EXCEPTION_EXECUTE_HANDLER)
-	{
-		Log(TEXT("D3DXCompileShader threw an exception, trying the legacy compiler"));
-		for (INT i = 0; Macros[i].Name != NULL; i++)
+		Constants.reserve(TableDesc.Constants);
+		for (UINT Index = 0; Index < TableDesc.Constants; ++Index)
 		{
-			if (strcmp(Macros[i].Name, "COMPILER_SUPPORTS_ATTRIBUTES") == 0)
+			D3DXCONSTANT_DESC Desc;
+			UINT Count = 1;
+			Result = Table->GetConstantDesc(Table->GetConstant(NULL, Index), &Desc, &Count);
+			if (FAILED(Result))
+				break;
+
+			FD3D9ConstantDesc Constant = {};
+			const size_t NameLength = strlen(Desc.Name);
+			if (NameLength >= sizeof(Constant.Name))
 			{
-				delete [] Macros[i].Definition;
-				Macros[i].Definition = _strdup("0");
+				Result = D3DXERR_INVALIDDATA;
+				break;
 			}
-		}
-
-		__try
-		{
-			return D3DXCompileShader(
-				pSrcData,
-				srcDataLen,			
-				Macros,
-				pInclude,
-				pFunctionName,
-				pProfile,
-				Flags | D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
-				ppShader,
-				ppErrorMsgs,
-				NULL
-				);
-		}
-		__except(EXCEPTION_EXECUTE_HANDLER)
-		{
-			ERRORF(TEXT("D3DXCompileShader threw an exception with the legacy compiler!"));
-			return E_FAIL;
+			memcpy(Constant.Name, Desc.Name, NameLength + 1);
+			Constant.bIsSampler = Desc.RegisterSet == D3DXRS_SAMPLER;
+			Constant.RegisterIndex = Desc.RegisterIndex;
+			Constant.RegisterCount = Desc.RegisterCount;
+			Constants.push_back(Constant);
 		}
 	}
+	Table->Release();
+	return Result;
 }
-
-/** Wraps D3DXDisassembleShader in a __try __except block to catch unpredictable crashes in the function. */
-static HRESULT D3D9SafeDisassembleShader(
-	CONST DWORD * pShader,
-	BOOL EnableColorCode,
-	LPCSTR pComments,
-	LPD3DXBUFFER* ppDisassembly
-	)
-{
-	__try
-	{
-		return D3DXDisassembleShader(pShader, EnableColorCode, pComments, ppDisassembly);
-	}
-	__except(EXCEPTION_EXECUTE_HANDLER)
-	{
-		ERRORF( TEXT("Caught exception from D3DXDisassembleShader"));
-		return -1;
-	}
-}
-
-/** Wraps GetConstantDesc in a __try __except block to catch unpredictable crashes in the function. */
-static HRESULT D3D9SafeGetConstantDesc(
-	ID3DXConstantTable* ConstantTable,
-	D3DXHANDLE ConstantHandle,
-	D3DXCONSTANT_DESC* ConstantDesc,
-	UINT* NumConstants
-	)
-{
-	__try
-	{
-		return ConstantTable->GetConstantDesc(ConstantHandle,ConstantDesc,NumConstants);
-	}
-	__except(EXCEPTION_EXECUTE_HANDLER)
-	{
-		ERRORF( TEXT("Caught exception from ConstantTable->GetConstantDesc()"));
-		return -1;
-	}
-}
-
-/** Information about a constant passed back from the worker application. */
-struct FD3D9ConstantDesc
-{
-	enum { MaxNameLength = 256 };
-
-	char Name[MaxNameLength];
-	BOOL bIsSampler;
-	UINT RegisterIndex;
-	UINT RegisterCount;
-};
 
 bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT& Offset, vector<BYTE>& OutputData)
 {
 	CHECKF(InputVersion == D3D9ShaderCompileWorkerInputVersion, TEXT("Wrong job version for D3D9 shader"));
-	CHECKF(D3DX_SDK_VERSION == REQUIRED_D3DX9_SDK_VERSION, TEXT("Compiled with wrong DX SDK, June 2010 DX SDK required"));
+
 
 	// Read the input from UE3
 	string SourceFile;
@@ -217,10 +142,10 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 	UINT NumMacros;
 	ReadValue(WorkerInput, Offset, NumMacros);
 
-	vector<D3DXMACRO> Macros;
+	vector<D3D_SHADER_MACRO> Macros;
 	for (UINT MacroIndex = 0; MacroIndex < NumMacros; MacroIndex++)
 	{
-		D3DXMACRO NewMacro;
+		D3D_SHADER_MACRO NewMacro;
 		UINT NameLen;
 		ParseAnsiString(WorkerInput, Offset, NewMacro.Name, NameLen);
 		UINT DefinitionLen;
@@ -228,26 +153,32 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 		Macros.push_back(NewMacro);
 	}
 
-	D3DXMACRO TerminatorMacro;
+	D3D_SHADER_MACRO TerminatorMacro;
 	TerminatorMacro.Name = NULL;
 	TerminatorMacro.Definition = NULL;
 	Macros.push_back(TerminatorMacro);
 
-	ID3DXBuffer* ShaderByteCode = NULL;
-	ID3DXBuffer* Errors = NULL;
+	ID3DBlob* ShaderByteCode = NULL;
+	ID3DBlob* Errors = NULL;
 
-	// Compile the shader through D3DX
-	HRESULT hr = D3D9SafeCompileShader(
-		SourceFile.c_str(),
-		(UINT)SourceFile.size(),
-		&Macros.front(),
-		&IncludeEnvironment,
-		FunctionName.c_str(),
-		ShaderProfile.c_str(),
-		CompileFlags,
-		&ShaderByteCode,
-		&Errors
-		);
+	vector<FD3D9ConstantDesc> Constants;
+	ID3DBlob* DisassemblyBuffer = NULL;
+	HRESULT hr = D3DCompile(SourceFile.c_str(), SourceFile.size(), NULL, &Macros.front(),
+		&IncludeEnvironment, FunctionName.c_str(), ShaderProfile.c_str(), CompileFlags, 0, &ShaderByteCode, &Errors);
+	const char* FailedOperation = NULL;
+	if (SUCCEEDED(hr))
+	{
+		hr = ReflectShaderConstants(*ShaderByteCode, Constants);
+		if (FAILED(hr))
+			FailedOperation = "reflect constants in";
+		else
+		{
+			hr = D3DDisassemble(ShaderByteCode->GetBufferPointer(), ShaderByteCode->GetBufferSize(),
+				0, NULL, &DisassemblyBuffer);
+			if (FAILED(hr))
+				FailedOperation = "disassemble";
+		}
+	}
 
 	for (UINT MacroIndex = 0; MacroIndex < Macros.size(); MacroIndex++)
 	{
@@ -255,48 +186,18 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 		delete [] Macros[MacroIndex].Definition;
 	}
 
-	vector<FD3D9ConstantDesc> Constants;
-	ID3DXBuffer* DisassemblyBuffer = NULL;
-	if(SUCCEEDED(hr))
-	{
-		// Read the constant table output from the shader bytecode.
-		ID3DXConstantTable* ConstantTable = NULL;
-		VERIFYF(SUCCEEDED(D3DXGetShaderConstantTable((DWORD*)ShaderByteCode->GetBufferPointer(), &ConstantTable)), TEXT("Failed to read shader constant table.") );
-		D3DXCONSTANTTABLE_DESC ConstantTableDesc;
-		VERIFYF(SUCCEEDED(ConstantTable->GetDesc(&ConstantTableDesc)), TEXT("Failed to describe shader constant table."));
-
-		// Read the constant descriptions out of the shader bytecode.
-		for(UINT ConstantIndex = 0;ConstantIndex < ConstantTableDesc.Constants;ConstantIndex++)
-		{
-			// Read the constant description.
-			D3DXHANDLE ConstantHandle = ConstantTable->GetConstant(NULL,ConstantIndex);
-			D3DXCONSTANT_DESC ConstantDesc;
-			UINT NumConstants = 1;
-			VERIFYF(SUCCEEDED(D3D9SafeGetConstantDesc(ConstantTable, ConstantHandle, &ConstantDesc, &NumConstants)), TEXT("Failed to describe shader constant."));
-
-			// Copy the constant and its name into a self-contained data structure, and add it to the constant array.
-			FD3D9ConstantDesc NamedConstantDesc;
-			const UINT NameLength = (UINT)strlen(ConstantDesc.Name);
-			//@todo - actually log constant name
-			CHECKF(NameLength < FD3D9ConstantDesc::MaxNameLength, TEXT("Constant Name too long!"));
-			strncpy_s(NamedConstantDesc.Name,FD3D9ConstantDesc::MaxNameLength,ConstantDesc.Name,_TRUNCATE);
-			NamedConstantDesc.bIsSampler = ConstantDesc.RegisterSet == D3DXRS_SAMPLER;
-			NamedConstantDesc.RegisterCount = ConstantDesc.RegisterCount;
-			NamedConstantDesc.RegisterIndex = ConstantDesc.RegisterIndex;
-			Constants.push_back(NamedConstantDesc);
-		}
-
-		// Release the constant table.
-		ConstantTable->Release();
-
-		// Disassemble the shader to determine the instruction count.
-		VERIFYF(SUCCEEDED(D3D9SafeDisassembleShader((const DWORD*)ShaderByteCode->GetBufferPointer(),FALSE,NULL,&DisassemblyBuffer)), TEXT("Failed to disassembly shader bytecode."));
-	}
-
 	const EWorkerJobType JobType = WJT_D3D9Shader;
 	const UINT ByteCodeLength = SUCCEEDED(hr) ? ShaderByteCode->GetBufferSize() : 0;
-	const UINT ErrorStringLength = Errors == NULL ? 0 : Errors->GetBufferSize();
-	const UINT ConstantArrayLength = (UINT)(Constants.size() * sizeof(FD3D9ConstantDesc));
+	char WorkerError[128];
+	const void* ErrorText = Errors ? Errors->GetBufferPointer() : NULL;
+	UINT ErrorStringLength = Errors ? (UINT)Errors->GetBufferSize() : 0;
+	if (FailedOperation)
+	{
+		sprintf_s(WorkerError, "Could not %s compiled D3D9 shader bytecode (0x%08lX).", FailedOperation, (unsigned long)hr);
+		ErrorText = WorkerError;
+		ErrorStringLength = (UINT)strlen(WorkerError) + 1;
+	}
+	const UINT ConstantArrayLength = SUCCEEDED(hr) ? (UINT)(Constants.size() * sizeof(FD3D9ConstantDesc)) : 0;
 	const UINT DisassemblyLength = DisassemblyBuffer ? DisassemblyBuffer->GetBufferSize() : 0;
 
 	// Write the output for UE3
@@ -311,7 +212,7 @@ bool D3D9CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT&
 	WriteValue(OutputData, ErrorStringLength);
 	if (ErrorStringLength > 0)
 	{
-		WriteArray(OutputData, Errors->GetBufferPointer(), ErrorStringLength);
+		WriteArray(OutputData, ErrorText, ErrorStringLength);
 	}
 
 	WriteValue(OutputData, ConstantArrayLength );

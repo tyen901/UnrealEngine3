@@ -108,7 +108,7 @@ wstring WorkingDirectory;
 wstring OutputFile;
 
 /** Handles a critical error.  In release, the output file that UE3 is expecting is written with the error message. */
-void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const TCHAR* FunctionName)
+void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const char* FunctionName)
 {
 	if (IsDebuggerPresent())
 	{
@@ -120,16 +120,12 @@ void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const 
 		assert(0);
 #else
 
-		TCHAR* FilenameCopy = _wcsdup(Filename);
-		const TCHAR* LastPathSeparator = wcsrchr(FilenameCopy, L'\\');
-		if (LastPathSeparator == NULL)
-		{
-			LastPathSeparator = FilenameCopy;
-		}
+		const wstring SourcePath(Filename);
+		const wstring SourceName = SourcePath.substr(SourcePath.find_last_of(L"/\\") + 1);
+		const wstring Function(FunctionName, FunctionName + strlen(FunctionName));
 		TCHAR LineNumString[25];
 		_itow_s(LineNum, LineNumString, 25, 10);
-		wstring ErrorMessage = wstring(TEXT("CriticalError: ")) + wstring(LastPathSeparator + 1) + TEXT(",") + FunctionName + TEXT(":") + LineNumString + TEXT("  ") + ErrorString;
-		delete [] FilenameCopy;
+		wstring ErrorMessage = wstring(TEXT("CriticalError: ")) + SourceName + TEXT(",") + Function + TEXT(":") + LineNumString + TEXT("  ") + ErrorString;
 		OutputDebugString(ErrorMessage.c_str());
 		Log(ErrorMessage.c_str());
 
@@ -157,7 +153,7 @@ void Error(const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const 
 }
 
 /** Throws a critical error if Expression is false. */
-void Check(bool Expression, const TCHAR* ExpressionString, const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const TCHAR* FunctionName)
+void Check(bool Expression, const TCHAR* ExpressionString, const TCHAR* ErrorString, const TCHAR* Filename, UINT LineNum, const char* FunctionName)
 {
 	if (!Expression)
 	{
