@@ -1,6 +1,52 @@
 # Unreal Engine 3 (10897)
 
-A list of useful references that people may need.
+## Build the Win32 editor
+
+This branch builds the original **ExampleGame Win32 Release** target (CL 1532151).
+The editor is a mode of `ExampleGame.exe`, not a separate executable.
+
+Install VS 2022 Build Tools (MSVC 14.44 x86/x64 and matching C++/CLI), Windows SDK
+10.0.26100.0, .NET Framework 4.8 targeting pack, Git and the June 2010 DirectX runtime.
+From a Windows command prompt at the checkout root:
+
+```cmd
+Setup.cmd "C:\path\to\Unreal Engine [v3.0] [07-22-2013].7z"
+BuildEditor.cmd
+pushd Binaries\Win32
+ExampleGame.exe editor ExampleEntry.umap
+popd
+```
+
+Use an authorized local copy of the July 2013 ZIP (despite its `.7z` extension),
+or pass its extracted root containing `Engine` and `ExampleGame`. Setup imports
+only the four missing uncooked packages listed in `Toolchains/RestoreEditorContent.ps1`.
+It verifies new files by SHA-256 and leaves existing content alone. Once present,
+run `Setup.cmd` without an argument. Setup downloads pinned dependencies and initializes
+wxWidgets and FCollada. The archive's binaries, caches and SDKs are not installed.
+
+`BuildEditor.cmd` builds the dependencies, shader worker, UnrealBuildTool and editor,
+then runs `make -full`. The first editor launch compiles shaders. Omit the map argument
+for normal editor startup. Logs are under `ExampleGame\Logs`.
+
+## Stage a local editor installation
+
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File DeployEditor.ps1
+pushd out\ExampleEditor\Binaries\Win32
+ExampleGame.exe editor ExampleEntry.umap
+popd
+```
+
+Pass `-Destination` to stage into a different **new** directory. Keep the staged tree
+intact and writable. Use Windows with the x86 Visual C++ runtime, .NET Framework 4.8
+and DirectX runtime installed. This is a local editor deployment, not a redistributable
+SDK or a cooked game. It does not include Lightmass or Swarm build services.
+
+The Win32 configuration omits unavailable PhysX/APEX, FBX, FaceFX, Bink, Scaleform,
+Perforce, Recast and speech middleware. Asset journaling uses the project's offline
+settings. Editor startup does not imply those tools or simulations are available.
+
+## Upstream references
 
 ## Variables
 - GNames
