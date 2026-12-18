@@ -130,7 +130,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnrealEdCSharp", "UnrealEdC
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SwarmInterfaceMake", "UnrealSwarm\SwarmInterfaceMake.vcxproj", "{96E9AB7C-6048-47B5-8D78-F1461CA41852}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Studio", "..\External\FaceFX\Studio\Studio_vs10.vcxproj", "{CB870BCA-E5E6-467F-AA38-CE5DF837D968}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IPhone", "IPhone\IPhone.vcxproj", "{5B3358F7-AD22-4C7C-AC02-157C874541C1}"
 EndProject
@@ -144,7 +143,6 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GFxUIEditor", "GFxUIEditor\
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ALAudio", "ALAudio\ALAudio.vcxproj", "{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Android", "Android\Android.vcxproj", "{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OnlineSubsystemGameCenter", "OnlineSubsystemGameCenter\OnlineSubsystemGameCenter.vcxproj", "{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}"
 EndProject
@@ -156,11 +154,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OpenGLDrv", "OpenGLDrv\Open
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Mac", "Mac\Mac.vcxproj", "{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Flash", "Flash", "{D2A597DE-98AD-43C0-95B3-97D3A4310E4B}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Flash", "Flash\Flash.vcxproj", "{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "LaunchFlash", "Flash\LaunchFlash.vcxproj", "{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SubstanceAirEd", "SubstanceAirEd\SubstanceAirEd.vcxproj", "{9A9F621F-9C29-4166-8476-FF4A9F917E8B}"
 EndProject
@@ -168,15 +163,15 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SubstanceAirEdCLR", "Substa
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SubstanceAir", "SubstanceAir\SubstanceAir.vcxproj", "{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Duke Nukem Forver", "Duke Nukem Forver", "{1F7D896A-889D-415D-BC8F-159816415236}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Duke Nukem Forver", "Duke Nukem Forver", "{D07E2FE4-D89E-48B3-9D41-65CBA72C4995}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Targets", "Targets", "{B1BB5F5A-C2A6-4AB1-8593-C90976DEF050}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DukeGame Win64", "Windows\DukeGame Win64.vcxproj", "{6694A6FE-21D3-4230-AD60-7093E8A578E5}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleGame Win32", "Windows\ExampleGame Win32.vcxproj", "{12CD901D-1671-4F1C-B597-9B8B5B7E8392}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DukeGame", "DukeGame\DukeGame.vcxproj", "{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleGame", "ExampleGame\ExampleGame.vcxproj", "{3933DD39-0C20-494C-9A48-BD319A2F55E6}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DukeEditor", "DukeEditor\DukeEditor.vcxproj", "{3205C646-2EF6-4025-9188-A5055486A920}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExampleEditor", "ExampleEditor\ExampleEditor.vcxproj", "{86922020-EFDB-11D9-8CD6-0800200C9A66}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -216,7 +211,6 @@ Global
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9E3C0A84-2520-4CB2-9202-55AF64CD84A5}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -232,7 +226,6 @@ Global
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{F33F4FE6-1840-446E-A7D8-903B8EDFB14B}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -248,7 +241,6 @@ Global
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{20C50653-B887-40EC-B85B-06BF6E24FDB4}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -264,7 +256,6 @@ Global
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D81C72CB-E8FC-4442-9D29-E060415DDBAA}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -280,7 +271,6 @@ Global
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -296,7 +286,6 @@ Global
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -312,7 +301,6 @@ Global
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{AE2B1A55-E493-4E93-8416-7144201E183E}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{AE2B1A55-E493-4E93-8416-7144201E183E}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -328,7 +316,6 @@ Global
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -344,7 +331,6 @@ Global
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{0EE028CA-72A3-4A1D-ADEF-0D60B3B2EEE7}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -360,7 +346,6 @@ Global
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -376,7 +361,6 @@ Global
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{D93141B3-0FF3-46D0-922A-0972439B37AA}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -392,7 +376,6 @@ Global
 		{59496D24-4556-4DF9-814A-157366C784E6}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{59496D24-4556-4DF9-814A-157366C784E6}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{59496D24-4556-4DF9-814A-157366C784E6}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{59496D24-4556-4DF9-814A-157366C784E6}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{59496D24-4556-4DF9-814A-157366C784E6}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{59496D24-4556-4DF9-814A-157366C784E6}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{59496D24-4556-4DF9-814A-157366C784E6}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -408,7 +391,6 @@ Global
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{ECF69490-6FEA-4832-A163-63A71F43139F}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{ECF69490-6FEA-4832-A163-63A71F43139F}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -435,29 +417,12 @@ Global
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Debug|Win32.Build.0 = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Release|Mixed platforms.ActiveCfg = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Release|Win32.ActiveCfg = Debug|Win32
-		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Release|Win32.Build.0 = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Shipping|Mixed platforms.ActiveCfg = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Shipping|Win32.ActiveCfg = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Shipping|Win32.Build.0 = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Test|Mixed platforms.ActiveCfg = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Test|Win32.ActiveCfg = Debug|Win32
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852}.Test|Win32.Build.0 = Debug|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -467,7 +432,6 @@ Global
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -483,7 +447,6 @@ Global
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{94B5B208-23ED-470D-BA37-2A6BD71EAF6D}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -499,7 +462,6 @@ Global
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -515,7 +477,6 @@ Global
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{53ADE45D-BB75-4F27-9AAA-41A2262058A9}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -531,7 +492,6 @@ Global
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{69DADB65-3DF8-46F3-9040-799336D7C046}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{69DADB65-3DF8-46F3-9040-799336D7C046}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -547,29 +507,12 @@ Global
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{E67A30E5-2A88-494A-8AEC-9D079A6BE10A}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -579,7 +522,6 @@ Global
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -595,7 +537,6 @@ Global
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -611,7 +552,6 @@ Global
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Debug|Win32.Build.0 = Release|Win32
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Release|Mixed platforms.ActiveCfg = Release|Win32
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Release|Win32.ActiveCfg = Release|Win32
-		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Release|Win32.Build.0 = Release|Win32
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Shipping|Mixed platforms.ActiveCfg = Release|Win32
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Shipping|Win32.ActiveCfg = Release|Win32
 		{364B4074-63E3-40E8-9348-9FC7E93EE9CD}.Shipping|Win32.Build.0 = Release|Win32
@@ -627,7 +567,6 @@ Global
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
@@ -643,41 +582,12 @@ Global
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Debug|Win32.Build.0 = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Release|Mixed platforms.ActiveCfg = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Release|Win32.ActiveCfg = BuildWithUnrealBuildTool|Win32
-		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Release|Win32.Build.0 = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Shipping|Mixed platforms.ActiveCfg = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Shipping|Win32.ActiveCfg = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Shipping|Win32.Build.0 = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Test|Mixed platforms.ActiveCfg = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Test|Win32.ActiveCfg = BuildWithUnrealBuildTool|Win32
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3}.Test|Win32.Build.0 = BuildWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -689,7 +599,6 @@ Global
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -709,7 +618,6 @@ Global
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -729,7 +637,6 @@ Global
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
@@ -738,66 +645,64 @@ Global
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
 		{6A5D79CF-0916-4D4D-BCB2-9DE3A0DDE4DD}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.BuiltWithUnrealBuildTool|Win32.Build.0 = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Debug|Mixed platforms.ActiveCfg = Debug|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Debug|Mixed platforms.Build.0 = Debug|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Debug|Win32.ActiveCfg = Debug|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Debug|Win32.Build.0 = Debug|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Release|Mixed platforms.ActiveCfg = Release|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Release|Mixed platforms.Build.0 = Release|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Release|Win32.ActiveCfg = Release|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Release|Win32.Build.0 = Release|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Shipping|Mixed platforms.ActiveCfg = Shipping|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Shipping|Mixed platforms.Build.0 = Shipping|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Shipping|Win32.ActiveCfg = Shipping|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Shipping|Win32.Build.0 = Shipping|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Test|Mixed platforms.ActiveCfg = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Test|Mixed platforms.Build.0 = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Test|Win32.ActiveCfg = Test|Win32
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5}.Test|Win32.Build.0 = Test|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Release|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
-		{3205C646-2EF6-4025-9188-A5055486A920}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.BuiltWithUnrealBuildTool|Win32.Build.0 = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Debug|Mixed platforms.ActiveCfg = Debug|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Debug|Mixed platforms.Build.0 = Debug|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Debug|Win32.ActiveCfg = Debug|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Debug|Win32.Build.0 = Debug|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Release|Mixed platforms.ActiveCfg = Release|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Release|Mixed platforms.Build.0 = Release|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Release|Win32.ActiveCfg = Release|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Release|Win32.Build.0 = Release|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Shipping|Mixed platforms.ActiveCfg = Shipping|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Shipping|Mixed platforms.Build.0 = Shipping|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Shipping|Win32.ActiveCfg = Shipping|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Shipping|Win32.Build.0 = Shipping|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Test|Mixed platforms.ActiveCfg = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Test|Mixed platforms.Build.0 = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Test|Win32.ActiveCfg = Test|Win32
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392}.Test|Win32.Build.0 = Test|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.BuiltWithUnrealBuildTool|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.BuiltWithUnrealBuildTool|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.BuiltWithUnrealBuildTool|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.BuiltWithUnrealBuildTool|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Debug|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Debug|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Debug|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Debug|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Release|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Release|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Release|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Shipping|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Shipping|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Shipping|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Shipping|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Test|Mixed platforms.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Test|Mixed platforms.Build.0 = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Test|Win32.ActiveCfg = BuiltWithUnrealBuildTool|Win32
+		{86922020-EFDB-11D9-8CD6-0800200C9A66}.Test|Win32.Build.0 = BuiltWithUnrealBuildTool|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -819,14 +724,12 @@ Global
 		{ECF69490-6FEA-4832-A163-63A71F43139F} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
 		{4C3D7C5D-E45F-4B19-9A3E-3028E159A7CA} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
 		{96E9AB7C-6048-47B5-8D78-F1461CA41852} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
-		{CB870BCA-E5E6-467F-AA38-CE5DF837D968} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
 		{69DADB65-3DF8-46F3-9040-799336D7C046} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
 		{9A9F621F-9C29-4166-8476-FF4A9F917E8B} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
 		{9EA72B95-02EF-4FC2-99FA-3DD3B36842ED} = {95F9398D-D309-488C-B0A9-13ADB3C168BA}
-		{1F7D896A-889D-415D-BC8F-159816415236} = {1AD35CF3-470C-44EA-B1B5-5CD621053814}
+		{D07E2FE4-D89E-48B3-9D41-65CBA72C4995} = {1AD35CF3-470C-44EA-B1B5-5CD621053814}
 		{1297D2D0-7B02-4C20-8BB3-56279E8385C8} = {6B03B624-098B-4318-A284-901D01E63FEB}
 		{28C1E1D7-E882-4D02-A32D-24F19450FEF3} = {6B03B624-098B-4318-A284-901D01E63FEB}
-		{D2A597DE-98AD-43C0-95B3-97D3A4310E4B} = {6B03B624-098B-4318-A284-901D01E63FEB}
 		{EEDADA55-1F78-46AA-BE37-7F6EA57910E5} = {895426F0-D2CE-49BA-A496-46A2ABB76A0C}
 		{559F6F18-3B99-4A8B-A384-BCF2A9FD69EF} = {895426F0-D2CE-49BA-A496-46A2ABB76A0C}
 		{53A475EA-5DF1-4ECB-A8F2-15AEDA42C74A} = {895426F0-D2CE-49BA-A496-46A2ABB76A0C}
@@ -841,39 +744,15 @@ Global
 		{5B3358F7-AD22-4C7C-AC02-157C874541C1} = {A7C00DD6-9C2C-4319-BE4A-14375A97B755}
 		{BC3BEC63-61DC-4831-A12E-1D4A8BA1E544} = {A7C00DD6-9C2C-4319-BE4A-14375A97B755}
 		{D07E2FE4-D89E-48B3-9D41-65CBA72C4995} = {B0F0135A-01D5-487F-99F1-3E33CB33C189}
-		{CD4E4C1C-0D52-4992-AE3E-30BF4E502D50} = {9F6488F5-972B-49BF-8918-998E5FF3BF4B}
 		{AE2B1A55-E493-4E93-8416-7144201E183E} = {1297D2D0-7B02-4C20-8BB3-56279E8385C8}
 		{77D547F4-1691-42B3-99D3-FB4429DE2ADB} = {1297D2D0-7B02-4C20-8BB3-56279E8385C8}
 		{EC63BC3B-61DC-4831-A12E-A1E5441D4A8B} = {1297D2D0-7B02-4C20-8BB3-56279E8385C8}
 		{EB5DF405-482D-44A8-9AF0-2F9AF538227A} = {1297D2D0-7B02-4C20-8BB3-56279E8385C8}
 		{56F9B2AA-8C10-4F34-A7FF-D86D8F071888} = {1297D2D0-7B02-4C20-8BB3-56279E8385C8}
 		{2ED6A81D-79D5-45BC-8830-C19AECA4A4B3} = {28C1E1D7-E882-4D02-A32D-24F19450FEF3}
-		{CD4E4C1C-4992-0D52-AE3E-30BF4E502D50} = {D2A597DE-98AD-43C0-95B3-97D3A4310E4B}
-		{5762A458-FF5E-4CF0-B9FB-16CF1AA47F96} = {D2A597DE-98AD-43C0-95B3-97D3A4310E4B}
-		{B1BB5F5A-C2A6-4AB1-8593-C90976DEF050} = {1F7D896A-889D-415D-BC8F-159816415236}
-		{8A512179-5EC4-43ED-ABA7-5F70BFAAA8E2} = {1F7D896A-889D-415D-BC8F-159816415236}
-		{3205C646-2EF6-4025-9188-A5055486A920} = {1F7D896A-889D-415D-BC8F-159816415236}
-		{6694A6FE-21D3-4230-AD60-7093E8A578E5} = {B1BB5F5A-C2A6-4AB1-8593-C90976DEF050}
-	EndGlobalSection
-	GlobalSection(SourceCodeControl) = preSolution
-		SccNumberOfProjects = 3
-		SccProjectUniqueName0 = Flash\\UDKGame\u0020Flash.vcxproj
-		SccProjectTopLevelParentUniqueName0 = UE3.sln
-		SccProjectName0 = Perforce\u0020Project
-		SccLocalPath0 = .
-		SccProvider0 = MSSCCI:Perforce\u0020SCM
-		SccProjectFilePathRelativizedFromConnection0 = Flash\\
-		SccProjectUniqueName1 = Flash\\Flash.vcxproj
-		SccProjectTopLevelParentUniqueName1 = UE3.sln
-		SccProjectName1 = Perforce\u0020Project
-		SccLocalPath1 = .
-		SccProvider1 = MSSCCI:Perforce\u0020SCM
-		SccProjectFilePathRelativizedFromConnection1 = Flash\\
-		SccProjectUniqueName2 = Flash\\LaunchFlash.vcxproj
-		SccProjectTopLevelParentUniqueName2 = UE3.sln
-		SccProjectName2 = Perforce\u0020Project
-		SccLocalPath2 = .
-		SccProvider2 = MSSCCI:Perforce\u0020SCM
-		SccProjectFilePathRelativizedFromConnection2 = Flash\\
+		{B1BB5F5A-C2A6-4AB1-8593-C90976DEF050} = {D07E2FE4-D89E-48B3-9D41-65CBA72C4995}
+		{3933DD39-0C20-494C-9A48-BD319A2F55E6} = {D07E2FE4-D89E-48B3-9D41-65CBA72C4995}
+		{86922020-EFDB-11D9-8CD6-0800200C9A66} = {D07E2FE4-D89E-48B3-9D41-65CBA72C4995}
+		{12CD901D-1671-4F1C-B597-9B8B5B7E8392} = {B1BB5F5A-C2A6-4AB1-8593-C90976DEF050}
 	EndGlobalSection
 EndGlobal

@@ -24,6 +24,10 @@ It verifies new files by SHA-256 and leaves existing content alone. Once present
 run `Setup.cmd` without an argument. Setup downloads pinned dependencies and initializes
 wxWidgets and FCollada. The archive's binaries, caches and SDKs are not installed.
 
+For Visual Studio 2022, run `Setup.cmd` as above, open `Development\Src\UE3.sln`,
+select **Release | Win32** and set **ExampleGame Win32** as the startup project.
+Build Solution calls `BuildEditor.cmd`. F5 starts the editor from `Binaries\Win32`.
+
 `BuildEditor.cmd` builds the dependencies, shader worker, UnrealBuildTool and editor,
 then runs `make -full`. The first editor launch compiles shaders. Omit the map argument
 for normal editor startup. Logs are under `ExampleGame\Logs`.

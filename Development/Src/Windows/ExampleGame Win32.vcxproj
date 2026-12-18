@@ -21,11 +21,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{12CD901D-1671-4F1C-B597-9B8B5B7E8392}</ProjectGuid>
     <RootNamespace>ExampleGame Win32</RootNamespace>
-    <SccProjectName>SAK</SccProjectName>
-    <SccLocalPath>SAK</SccLocalPath>
-    <SccProvider>SAK</SccProvider>
     <Keyword>MakeFileProj</Keyword>
-    <SccAuxPath>SAK</SccAuxPath>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Test|Win32'" Label="Configuration">
@@ -36,6 +32,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Makefile</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Makefile</ConfigurationType>
@@ -75,14 +72,20 @@
     <NMakeForcedUsingAssemblies Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(NMakeForcedUsingAssemblies)</NMakeForcedUsingAssemblies>
     <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">..\..\Intermediate\Unused\</OutDir>
     <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">..\..\Intermediate\Unused\</IntDir>
-    <NMakeBuildCommandLine Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">@cd ..
-@call Targets/Build.bat $(ProjectName) $(Configuration) -output "../../Binaries/Win32/ExampleGame.exe"</NMakeBuildCommandLine>
-    <NMakeReBuildCommandLine Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">@cd ..
-@call Targets/CleanGame.bat $(ProjectName) $(Configuration) "../../Binaries/Win32/ExampleGame.exe"
-@call Targets/Build.bat $(ProjectName) $(Configuration) -output "../../Binaries/Win32/ExampleGame.exe"</NMakeReBuildCommandLine>
-    <NMakeCleanCommandLine Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">@cd ..
-@call Targets/CleanGame.bat $(ProjectName) $(Configuration) "../../Binaries/Win32/ExampleGame.exe"</NMakeCleanCommandLine>
-    <NMakeOutput Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../../Binaries/Win32/ExampleGame.exe</NMakeOutput>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <EditorRoot>$(ProjectDir)..\..\..\</EditorRoot>
+    <NMakeOutput>$(EditorRoot)Binaries\Win32\ExampleGame.exe</NMakeOutput>
+    <NMakeBuildCommandLine>call "$(EditorRoot)BuildEditor.cmd"</NMakeBuildCommandLine>
+    <NMakeCleanCommandLine>cd /d "$(ProjectDir).."
+call Targets\CleanGame.bat ExampleGame Win32 Release "$(NMakeOutput)"</NMakeCleanCommandLine>
+    <NMakeReBuildCommandLine>$(NMakeCleanCommandLine) &amp;&amp; $(NMakeBuildCommandLine)</NMakeReBuildCommandLine>
+    <LocalDebuggerCommand>$(NMakeOutput)</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(EditorRoot)Binaries\Win32</LocalDebuggerWorkingDirectory>
+    <LocalDebuggerCommandArguments>editor</LocalDebuggerCommandArguments>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <PropertyGroup>
     <NMakePreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(NMakePreprocessorDefinitions)</NMakePreprocessorDefinitions>
     <NMakeIncludeSearchPath Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(NMakeIncludeSearchPath)</NMakeIncludeSearchPath>
     <NMakeForcedIncludes Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(NMakeForcedIncludes)</NMakeForcedIncludes>
@@ -140,7 +143,7 @@
     </BuildLog>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ProjectReference Include="..\UnrealBuildTool\UnrealBuildTool.csproj">
+    <ProjectReference Include="..\UnrealBuildTool\UnrealBuildTool.csproj" Condition="'$(Configuration)'!='Release'">
       <Project>{fd7c5e1a-cfe4-4fd5-a525-1eb1599a39ac}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
